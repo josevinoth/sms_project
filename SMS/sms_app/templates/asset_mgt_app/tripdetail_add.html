@@ -126,6 +126,16 @@
                             <label class="form-label-modern small mb-1">Tracking Link</label>
                             {% render_field trip_det_form.tr_track_link id="tr_track_link" class="form-control form-control-modern form-control-sm" placeholder="Paste your Sim-Track link here" %}
                         </div>
+                        {% if is_brandix and brandix_enq %}
+                        <div class="form-group-modern mb-2">
+                            <label class="form-label-modern small mb-1">Buyer / PO ({{ brandix_enq.en_plant_code|default:"Brandix" }})</label>
+                            <input type="text" class="form-control form-control-modern form-control-sm" value="{{ brandix_enq.en_buyer_name|default:'-' }} / {{ brandix_enq.en_po_numbers|default:'-' }}" readonly>
+                        </div>
+                        <div class="form-group-modern mb-2">
+                            <label class="form-label-modern small mb-1">Shipment / Vessel</label>
+                            <input type="text" class="form-control form-control-modern form-control-sm" value="{{ brandix_enq.en_shipment_type|default:'-' }} / {{ brandix_enq.en_vessel_name|default:'-' }}" readonly>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -161,6 +171,12 @@
                             {% render_field trip_det_form.tr_category id="tr_category" class="form-control form-control-modern form-control-sm" onchange="trip_type()" %}
                             {% endif %}
                         </div>
+                        {% if is_brandix and brandix_enq %}
+                        <div class="form-group-modern mb-2">
+                            <label class="form-label-modern small mb-1">Req Delivery / OTD / BL Cut-Off</label>
+                            <input type="text" class="form-control form-control-modern form-control-sm" value="{{ brandix_enq.en_requested_delivery_time|date:'d-m-Y H:i'|default:'-' }} | {{ brandix_enq.en_otd_cutoff|date:'d-m-Y H:i'|default:'-' }} | {{ brandix_enq.en_bl_cutoff|date:'d-m-Y H:i'|default:'-' }}" readonly>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -394,6 +410,15 @@
                                  <input type="hidden" name="pod_signature_data" id="pod-signature-data">
                              </div>
                          </div>
+                         {% if is_brandix and brandix_enq %}
+                         <input type="hidden" name="brandix_gate_present" value="1">
+                         <div class="row mt-3 pt-2 border-top">
+                             <div class="col-md-6 mb-2">
+                                 <label class="form-label-modern small mb-1">Demurrage / Detention Reason</label>
+                                 <input type="text" name="tr_demurrage_reason" class="form-control form-control-modern form-control-sm" value="{{ trip_det_form.instance.tr_demurrage_reason|default:'' }}">
+                             </div>
+                         </div>
+                         {% endif %}
                      </div>
                  </div>
 
@@ -1047,7 +1072,9 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (g_unloadingReportedDateSaved || g_unloadingSent) {
 			enableUnloadingStage2();
 		}
-		validateStatusRestriction();
+		if (typeof validateStatusRestriction === 'function') {
+			validateStatusRestriction();
+		}
 	}
 	function enableUnloadingStage2() {
 		// Stage 2: Unlock Unloading Dock-In Time only
@@ -1154,7 +1181,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (status == "1") {
 				enableLoadingFields();
 			}
+			if (typeof validateStatusRestriction === 'function') {
 			validateStatusRestriction();
+		}
 		});
 
 	// Run on page load to show banner if status is already a cancellation status
@@ -1162,7 +1191,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	// Trigger validation on date change
 	$("#tr_reporteddate_pickup").on("change input", function() {
-		validateStatusRestriction();
+		if (typeof validateStatusRestriction === 'function') {
+			validateStatusRestriction();
+		}
 	});
 
 	function validateStatusRestriction() {
@@ -1211,7 +1242,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (cat === "2" || cat === "3" || g_hasLoadingStartedSaved) {
 				enableUnloadingStage1();
 			}
+			if (typeof validateStatusRestriction === 'function') {
 			validateStatusRestriction();
+		}
 		}
 
 		// ---- 7. Existing Logic Integration ----
