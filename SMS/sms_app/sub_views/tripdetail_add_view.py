@@ -974,15 +974,19 @@ def tripdetail_add(request, tripdetail_id=0):
                         trigger_alert(trip_send_trip_closed_mail, "Trip Closed")
 
                 if request.POST.get('brandix_gate_present') == '1':
-                    trip.tr_seal_number = request.POST.get('tr_seal_number', '').strip() or None
-                    trip.tr_eseal_number = request.POST.get('tr_eseal_number', '').strip() or None
-                    trip.tr_dan_aod_no = request.POST.get('tr_dan_aod_no', '').strip() or None
-                    trip.tr_client_invoice_no = request.POST.get('tr_client_invoice_no', '').strip() or None
+                    if 'tr_seal_number' in request.POST:
+                        trip.tr_seal_number = request.POST.get('tr_seal_number', '').strip() or None
+                    if 'tr_eseal_number' in request.POST:
+                        trip.tr_eseal_number = request.POST.get('tr_eseal_number', '').strip() or None
+                    if 'tr_dan_aod_no' in request.POST:
+                        trip.tr_dan_aod_no = request.POST.get('tr_dan_aod_no', '').strip() or None
+                    if 'tr_client_invoice_no' in request.POST:
+                        trip.tr_client_invoice_no = request.POST.get('tr_client_invoice_no', '').strip() or None
                     inv_dt = request.POST.get('tr_client_invoice_date') or None
                     if inv_dt:
                         trip.tr_client_invoice_date = inv_dt
-                    trip.tr_demurrage_reason = request.POST.get('tr_demurrage_reason', '').strip() or None
-                    trip.tr_return_job = (request.POST.get('tr_return_job') == 'on')
+                    if 'tr_demurrage_reason' in request.POST:
+                        trip.tr_demurrage_reason = request.POST.get('tr_demurrage_reason', '').strip() or None
                     trip.save()
                     if trip.tr_consignmentnumber:
                         cn_obj = trip.tr_consignmentnumber
@@ -1284,15 +1288,19 @@ def tripdetail_add(request, tripdetail_id=0):
                         trigger_alert(trip_send_trip_closed_mail, "Trip Closed")
 
                 if request.POST.get('brandix_gate_present') == '1':
-                    trip.tr_seal_number = request.POST.get('tr_seal_number', '').strip() or None
-                    trip.tr_eseal_number = request.POST.get('tr_eseal_number', '').strip() or None
-                    trip.tr_dan_aod_no = request.POST.get('tr_dan_aod_no', '').strip() or None
-                    trip.tr_client_invoice_no = request.POST.get('tr_client_invoice_no', '').strip() or None
+                    if 'tr_seal_number' in request.POST:
+                        trip.tr_seal_number = request.POST.get('tr_seal_number', '').strip() or None
+                    if 'tr_eseal_number' in request.POST:
+                        trip.tr_eseal_number = request.POST.get('tr_eseal_number', '').strip() or None
+                    if 'tr_dan_aod_no' in request.POST:
+                        trip.tr_dan_aod_no = request.POST.get('tr_dan_aod_no', '').strip() or None
+                    if 'tr_client_invoice_no' in request.POST:
+                        trip.tr_client_invoice_no = request.POST.get('tr_client_invoice_no', '').strip() or None
                     inv_dt = request.POST.get('tr_client_invoice_date') or None
                     if inv_dt:
                         trip.tr_client_invoice_date = inv_dt
-                    trip.tr_demurrage_reason = request.POST.get('tr_demurrage_reason', '').strip() or None
-                    trip.tr_return_job = (request.POST.get('tr_return_job') == 'on')
+                    if 'tr_demurrage_reason' in request.POST:
+                        trip.tr_demurrage_reason = request.POST.get('tr_demurrage_reason', '').strip() or None
                     trip.save()
                     if trip.tr_consignmentnumber:
                         cn_obj = trip.tr_consignmentnumber
