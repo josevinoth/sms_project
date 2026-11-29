@@ -672,8 +672,9 @@ def tripclosure_list_ajax(request):
         8: 'tc_unloadingcost',
         9: 'tc_weighmentcost',
         10: 'tc_handlingcost',
-        11: 'tc_pod',
-        12: 'tc_financestatus__status',
+        11: 'tc_total_halting_cost',
+        12: 'tc_pod',
+        13: 'tc_financestatus__status',
     }
     order_field = col_map.get(order_col, 'id')
     if order_dir == 'desc':
@@ -699,10 +700,11 @@ def tripclosure_list_ajax(request):
             str(t.tc_unloadingcost) if t.tc_unloadingcost is not None else '0',
             str(t.tc_weighmentcost) if t.tc_weighmentcost is not None else '0',
             str(t.tc_handlingcost) if t.tc_handlingcost is not None else '0',
+            str(t.tc_total_halting_cost or t.tc_haltingcost or 0),
             str(t.tc_pod) if t.tc_pod else '',
             str(t.tc_financestatus) if t.tc_financestatus else '',
-            t.id,  # for edit URL (index 13)
-            t.id,  # for delete URL (index 14)
+            t.id,  # for edit URL (index 14)
+            t.id,  # for delete URL (index 15)
         ])
 
     return JsonResponse({

@@ -127,6 +127,7 @@ def trip_settlement_list_ajax_view(request):
             13: 'tc_unloadingcost',
             14: 'tc_weighmentcost',
             15: 'tc_handlingcost',
+            16: 'tc_total_halting_cost',
         }
 
         order_field = col_map.get(order_col, '-tr_tripnumber')
@@ -176,6 +177,7 @@ def trip_settlement_list_ajax_view(request):
                 '' if trip.tc_unloadingcost is None else str(trip.tc_unloadingcost),
                 '' if trip.tc_weighmentcost is None else str(trip.tc_weighmentcost),
                 '' if trip.tc_handlingcost is None else str(trip.tc_handlingcost),
+                '' if (trip.tc_total_halting_cost is None and trip.tc_haltingcost is None) else str(trip.tc_total_halting_cost or trip.tc_haltingcost or 0),
                 str(trip.tc_financestatus.status) if trip.tc_financestatus else '',
                 edit_btn
             ])

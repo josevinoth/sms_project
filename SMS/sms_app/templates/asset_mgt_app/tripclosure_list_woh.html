@@ -19,6 +19,7 @@
                     <th>Un-Loading Cost</th>
                     <th>Weighment Cost</th>
                     <th>Handling Cost</th>
+                    <th>Halting Cost</th>
                     <th>Status</th>
                     <th>Edit</th>
                     <th>Delete</th>
@@ -39,6 +40,7 @@
                         <td>{{tripclosureinfo.tc_unloadingcost|default:"0"}}</td>
                         <td>{{tripclosureinfo.tc_weighmentcost|default:"0"}}</td>
                         <td>{{tripclosureinfo.tc_handlingcost|default:"0"}}</td>
+                        <td>{{tripclosureinfo.tc_total_halting_cost|default:tripclosureinfo.tc_haltingcost|default:"0"}}</td>
                         <td>
                             {% if tripclosureinfo.tc_financestatus %}
                                 <span class="badge badge-success">{{tripclosureinfo.tc_financestatus}}</span>
