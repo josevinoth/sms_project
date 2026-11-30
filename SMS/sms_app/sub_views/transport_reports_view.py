@@ -1073,7 +1073,7 @@ TIME_ANALYSIS_HEADERS = [
 VENDOR_PL_ATTACHED_HEADERS = [
     "S No", "Date", "Cnote", "From", "To", "Customer", "Veh No", "Veh Type",
     "Trip Charges", "Toll charges", "Parking Charges", "Loading charges", "Unloading Charges",
-    "Weighment charges", "Halting Charges", "Handling Charges", "Selling", "Invoice No",
+    "Weighment charges", "Halting Charges", "Handling Charges", "Cancellation Charges", "Selling", "Invoice No",
     "Vendor Name", "Bill No", "Buy cost", "Toll Cost", "Parking Cost",
     "Loading cost", "Unloading cost", "Weighment cost", "Handling cost",
     "Halting cost", "RTO cost", "Batta cost",
@@ -4608,6 +4608,7 @@ def vendor_p_l_attached_report_ajax_view(request):
             selling_weighment,
             selling_halting,
             selling_handling,
+            selling_cancellation,
             total_selling,
             safe_str(inv.ti_inv_no) if inv else "",
             vendor_name,
