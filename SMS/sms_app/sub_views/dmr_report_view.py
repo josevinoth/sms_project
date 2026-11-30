@@ -419,16 +419,16 @@ DMR_TEMPLATES = {
 }
 
 DEFAULT_HEADERS = [
-    "S.NO", "CUSTOMER NAME", "CNOTE NO", "PICKUP LOCATION", "DELIVERY LOCATION", "DEPARTMENT", "SHIPPER NAME",
+    "S.NO", "Pickup Date", "CUSTOMER NAME", "CNOTE NO", "DEPARTMENT", "PICKUP LOCATION", "DELIVERY LOCATION", "SHIPPER NAME",
     "Reference No", "TRUCK NO", "TRUCK TYPE", "No.of PKGS", "ACTUAL WEIGHT",
-    "SEAL No", "DRIVER MOBILE", "Pickup Date",
+    "SEAL No", "DRIVER MOBILE",
     "VEHICLE Reported Date &Time at Loading Point",
     "VEHICLE Started Date &Time at Loading Point",
     "VEHICLE Reported Date &Time at UnLoading Point",
     "VEHICLE Started Date &Time at UnLoading Point",
     "NO OF HALTING Days", "Trip Charges", "Parking Charges",
     "Loading Charges", "Unloading Charges", "WEIGHTMENT CHARGES",
-    "Halting Charges", "Handling/Additional Charges", "TOTAL CHARGES", "REMARKS"
+    "Handling/Additional Charges", "Halting Charges", "TOTAL CHARGES", "REMARKS"
 ]
 
 CUSTOMER_DMR_TEMPLATES = {
