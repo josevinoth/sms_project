@@ -200,17 +200,29 @@ def dispatch_list(request):
 # Delete Dispatch Job
 @login_required(login_url='login_page')
 def dispatch_delete(request, dispatch_id):
-    dispatch_num = Dispatch_info.objects.get(pk=dispatch_id).dispatch_num
-    stock_list = list(
-        Warehouse_goods_info.objects.filter(wh_dispatch_num=dispatch_num).values_list('wh_qr_rand_num', flat=True))
-    for i in stock_list:
-        Warehouse_goods_info.objects.filter(wh_qr_rand_num=i).update(wh_dispatch_num=None)
-        Warehouse_goods_info.objects.filter(wh_qr_rand_num=i).update(wh_check_in_out=1)
-    # wh_job_id = request.session.get('ses_dispatch_id_nam')
-    dispatch_del = Dispatch_info.objects.get(pk=dispatch_id)
+    dispatch_del = get_object_or_404(Dispatch_info, pk=dispatch_id)
+    dispatch_num = dispatch_del.dispatch_num
+
+    GoodsPartialDispatchInfo.objects.filter(pd_dispatch_info=dispatch_del).delete()
+
+    # Detach and reset goods BEFORE deleting Dispatch_info so on_delete=CASCADE doesn't delete stock rows
+    Warehouse_goods_info.objects.filter(
+        Q(wh_dispatch_id=dispatch_del) | Q(wh_dispatch_num=dispatch_num)
+    ).update(
+        wh_dispatch_num=None,
+        wh_dispatch_id=None,
+        wh_dispatch_qty=0,
+        wh_check_in_out=1,
+        wh_storage_time=0,
+        wh_checkout_time=None,
+        wh_truck_type=None,
+        wh_storage_cost_total=0,
+        wh_storage_cost_per_day=0,
+    )
+
     dispatch_del.delete()
-    return redirect(request.META['HTTP_REFERER'])
-    # return redirect('/SMS/dispatch_list')
+    warehousevolme_area_calc(request)
+    return redirect(request.META.get('HTTP_REFERER', '/SMS/dispatch_list/'))
 
 
 @login_required(login_url='login_page')

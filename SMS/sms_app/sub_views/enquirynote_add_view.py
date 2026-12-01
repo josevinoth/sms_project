@@ -123,6 +123,14 @@ def enquirynote_add(request, enquirynote_id=0, enquirynotevehicle_id=0):
             user_ext = User_extInfo.objects.filter(user_id=user_id).first()
             user_role = user_ext.emp_role.role_name if user_ext and user_ext.emp_role else "User"
 
+            is_brandix = bool(
+                enquirynote and (
+                    enquirynote.en_agent_name == 'Brandix'
+                    or enquirynote.en_plant_code
+                    or (enquirynote.en_customername and 'EXPO FREIGHT' in (enquirynote.en_customername.cu_name or '').upper())
+                )
+            )
+
             context = {
                 'user_id': user_id,
                 'form': form,
@@ -133,6 +141,8 @@ def enquirynote_add(request, enquirynote_id=0, enquirynotevehicle_id=0):
                 'enquiry_num_id': enquiry_num_id,
                 'is_invoiced': is_invoiced,
                 'user_role': user_role,
+                'is_brandix': is_brandix,
+                'brandix_enq': enquirynote,
             }
         return render(request, "asset_mgt_app/enquirynote_add.html", context)
     else:
@@ -235,7 +245,8 @@ from django.db.models import Q
 def enquirynote_list(request):
     first_name = request.session.get('first_name')
     user_id = request.session.get('ses_userID')
-    user_role = User_extInfo.objects.get(user_id=user_id).emp_role
+    user_ext = User_extInfo.objects.select_related('emp_role').get(user_id=user_id)
+    user_role = user_ext.emp_role
 
     enquiry_number = request.GET.get('enquiry_number', '')
     consignment_number = request.GET.get('consignment_number', '')
@@ -245,7 +256,8 @@ def enquirynote_list(request):
     select_all = request.GET.get('select_all', '')
 
     # Use select_related for foreign keys to reduce queries
-    enquirynote_queryset = EnquirynoteInfo.objects.select_related(
+    # Strict Approval Gate: exclude unapproved Child Factory requests until Logistics approves
+    enquirynote_queryset = EnquirynoteInfo.objects.filter(en_is_approved=True).select_related(
         'en_customername', 'en_fromlocaion', 'en_tolocation', 'en_assignedto', 'en_status'
     )
 
@@ -280,9 +292,7 @@ def enquirynote_list(request):
         )
 
     created_by_filter = request.GET.get('created_by', '')
-
-    user_ext = User_extInfo.objects.get(user_id=user_id)
-    user_role_obj = user_ext.emp_role  # This is RoleInfo object
+    user_role_obj = user_role  # This is RoleInfo object
 
     # Extract actual role name safely
     role_name = str(user_role_obj).lower()
@@ -326,13 +336,13 @@ def enquirynote_list(request):
     )
 
     if has_search_filter:
-        total_filtered = enquirynote_queryset.count()
         # When searching/filtering (by date, enquiry no, vehicle, etc.), show ALL matching records without limit
-        paginator = Paginator(enquirynote_queryset, max(total_filtered, 1))
+        enquirynote_rows = list(enquirynote_queryset)
+        paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
     else:
         # Show only top 50 data records without pagination
-        enquirynote_slice = enquirynote_queryset[:50]
-        paginator = Paginator(enquirynote_slice, max(enquirynote_slice.count(), 1))
+        enquirynote_rows = list(enquirynote_queryset[:50])
+        paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
 
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number if page_number and str(page_number).isdigit() else 1)

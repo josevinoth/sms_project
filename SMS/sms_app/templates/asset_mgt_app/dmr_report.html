@@ -104,6 +104,15 @@
                 </div>
 
                 <div class="form-group-modern mb-0" style="flex: 1 1 140px;">
+                    <label class="form-label-modern">Branch</label>
+                    <select name="branch" id="id_branch" class="form-control form-control-modern">
+                        <option value="">All Branches</option>
+                        <option value="MAA" {% if selected_branch == "MAA" %}selected{% endif %}>MAA</option>
+                        <option value="BLR" {% if selected_branch == "BLR" %}selected{% endif %}>BLR</option>
+                    </select>
+                </div>
+
+                <div class="form-group-modern mb-0" style="flex: 1 1 140px;">
                     <label class="form-label-modern">From Date</label>
                     <input type="date" name="from_date" id="id_from_date" class="form-control form-control-modern" value="{{ from_date }}">
                 </div>
@@ -113,12 +122,12 @@
                     <input type="date" name="to_date" id="id_to_date" class="form-control form-control-modern" value="{{ to_date }}">
                 </div>
 
-                <div class="form-group-modern mb-0" style="flex: 1 1 180px;">
+                <div class="form-group-modern mb-0" style="flex: 0 0 200px; width: 200px;">
                     <label class="form-label-modern">From Location</label>
                     {% render_field form.from_location class="form-control form-control-modern" value=from_location %}
                 </div>
 
-                <div class="form-group-modern mb-0" style="flex: 1 1 180px;">
+                <div class="form-group-modern mb-0" style="flex: 0 0 200px; width: 200px;">
                     <label class="form-label-modern">To Location</label>
                     {% render_field form.to_location class="form-control form-control-modern" value=to_location %}
                 </div>
@@ -159,6 +168,7 @@
                         <input type="hidden" name="year" value="{{ selected_year }}">
                         <input type="hidden" name="from_location" value="{{ from_location }}">
                         <input type="hidden" name="to_location" value="{{ to_location }}">
+                        <input type="hidden" name="branch" id="modal_branch" value="{{ selected_branch }}">
 
                         <div class="form-group-modern mb-3">
                             <label class="form-label-modern">Customer</label>
@@ -248,6 +258,7 @@ function initTripTable() {
                 d.dmr_customer = $('#id_dmr_customer').val();
                 d.customer_department = $('#id_customer_department').val();
                 d.dmr_template = $('#id_dmr_template').val();
+                d.branch = $('#id_branch').val() || '';
                 d.from_date = $('#id_from_date').val();
                 d.to_date = $('#id_to_date').val();
                 d.month = $('#id_month').val() || '';
@@ -313,6 +324,7 @@ function downloadDmrExcel() {
         customer_id: custId,
         customer_department: $('#id_customer_department').val() || "{{ dept_id }}",
         dmr_template: $('#id_dmr_template').val() || "{{ selected_template_id }}",
+        branch: $('#id_branch').val() || "{{ selected_branch }}",
         from_date: $('#id_from_date').val() || "{{ from_date }}",
         to_date: $('#id_to_date').val() || "{{ to_date }}",
         month: $('#id_month').val() || "{{ selected_month }}",
@@ -359,6 +371,7 @@ $(document).ready(function () {
             dmr_customer: $('#id_dmr_customer').val(),
             customer_department: $('#id_customer_department').val(),
             dmr_template: $('#id_dmr_template').val(),
+            branch: $('#id_branch').val() || '',
             from_date: $('#id_from_date').val(),
             to_date: $('#id_to_date').val(),
             month: $('#id_month').val() || '',
@@ -493,6 +506,7 @@ $(document).ready(function () {
         const year = $("#id_year").val() || "";
         const fromLoc = $("#id_from_location").val();
         const toLoc = $("#id_to_location").val();
+        const branch = $("#id_branch").val() || "";
 
         console.log("customerId =", customerId);
         console.log("departmentId =", departmentId);
@@ -512,6 +526,7 @@ $(document).ready(function () {
         $("#sendDmrEmailModal input[name='year']").val(year);
         $("#sendDmrEmailModal input[name='from_location']").val(fromLoc);
         $("#sendDmrEmailModal input[name='to_location']").val(toLoc);
+        $("#sendDmrEmailModal input[name='branch']").val(branch);
 
         // Update the visual disabled dropdown in the modal
         $("#dmr_customer").val(customerId);

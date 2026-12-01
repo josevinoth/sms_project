@@ -419,16 +419,16 @@ DMR_TEMPLATES = {
 }
 
 DEFAULT_HEADERS = [
-    "S.NO", "CUSTOMER NAME", "PICKUP LOCATION", "DELIVERY LOCATION", "DEPARTMENT", "SHIPPER NAME",
+    "S.NO", "Pickup Date", "CUSTOMER NAME", "CNOTE NO", "DEPARTMENT", "PICKUP LOCATION", "DELIVERY LOCATION", "SHIPPER NAME",
     "Reference No", "TRUCK NO", "TRUCK TYPE", "No.of PKGS", "ACTUAL WEIGHT",
-    "SEAL No", "DRIVER MOBILE", "Pickup Date",
+    "SEAL No", "DRIVER MOBILE",
     "VEHICLE Reported Date &Time at Loading Point",
     "VEHICLE Started Date &Time at Loading Point",
     "VEHICLE Reported Date &Time at UnLoading Point",
     "VEHICLE Started Date &Time at UnLoading Point",
     "NO OF HALTING Days", "Trip Charges", "Parking Charges",
     "Loading Charges", "Unloading Charges", "WEIGHTMENT CHARGES",
-    "Halting Charges", "Handling/Additional Charges", "TOTAL CHARGES", "REMARKS"
+    "Handling/Additional Charges", "Halting Charges", "TOTAL CHARGES", "REMARKS"
 ]
 
 CUSTOMER_DMR_TEMPLATES = {
@@ -1062,7 +1062,7 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                     row.append(_safe_fmt(v, fmt));
                     continue
 
-                if "consignment note" in hh or "cnote" in hh:
+                if "consignment note" in hh or "cnote" in hh or "c note" in hh or "c-note" in hh:
                     row.append(get_trip_cnote_or_fallback(trip, cons_detail));
                     continue
                 if hh == "trip sheet no":
@@ -1386,6 +1386,7 @@ def trip_report(request):
     selected_year = request.POST.get('year') or request.GET.get('year')
     from_loc = request.POST.get('from_location') or request.GET.get('from_location')
     to_loc = request.POST.get('to_location') or request.GET.get('to_location')
+    branch = (request.POST.get('branch') or request.GET.get('branch') or '').strip().upper()
 
     # -------------------------
     # GET CUSTOMER + DEPT NAMES
@@ -1437,6 +1438,11 @@ def trip_report(request):
         trips = trips.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
     if to_loc:
         trips = trips.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if branch in ('MAA', 'BLR'):
+        trips = trips.filter(
+            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
+            Q(tr_tripnumber__icontains=branch)
+        )
 
     # -------------------------
     # PAGINATION
@@ -1504,6 +1510,7 @@ def trip_report(request):
         'years': range(current_year - 5, current_year + 1),
         'from_location': int(from_loc) if from_loc else '',
         'to_location': int(to_loc) if to_loc else '',
+        'selected_branch': branch,
     }
     return render(request, "asset_mgt_app/dmr_report.html", context)
 
@@ -1670,6 +1677,7 @@ def export_dmr_excel(request):
     year = request.GET.get('year')
     from_loc = request.GET.get('from_location')
     to_loc = request.GET.get('to_location')
+    branch = (request.GET.get('branch') or '').strip().upper()
 
     customer_obj = None
     if customer_id:
@@ -1706,6 +1714,11 @@ def export_dmr_excel(request):
 
     if from_loc: qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
     if to_loc: qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if branch in ('MAA', 'BLR'):
+        qs = qs.filter(
+            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
+            Q(tr_tripnumber__icontains=branch)
+        )
 
     search_value = request.GET.get('search', '').strip()
     if search_value:
@@ -1807,6 +1820,7 @@ def trip_send_email(request):
     year = request.POST.get('year')
     from_loc = request.POST.get('from_location')
     to_loc = request.POST.get('to_location')
+    branch = (request.POST.get('branch') or '').strip().upper()
     recipient = request.POST.get('recipient', "")
     cc = request.POST.get('cc', "") or request.POST.get('cc_emails', "") or request.POST.get('cc_recipient', "")
     subject = request.POST.get('subject', "")
@@ -1849,6 +1863,11 @@ def trip_send_email(request):
 
     if from_loc: qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
     if to_loc: qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if branch in ('MAA', 'BLR'):
+        qs = qs.filter(
+            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
+            Q(tr_tripnumber__icontains=branch)
+        )
 
     trips = list(qs)
 
@@ -1994,6 +2013,7 @@ def trip_report_ajax(request):
     selected_year = request.GET.get('year')
     from_loc = request.GET.get('from_location')
     to_loc = request.GET.get('to_location')
+    branch = (request.GET.get('branch') or '').strip().upper()
     search_value = request.GET.get('search[value]', '').strip()
 
     # Base queryset
@@ -2023,6 +2043,11 @@ def trip_report_ajax(request):
         trips = trips.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
     if to_loc:
         trips = trips.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if branch in ('MAA', 'BLR'):
+        trips = trips.filter(
+            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
+            Q(tr_tripnumber__icontains=branch)
+        )
 
     # Determine headers/template_key for this filter set (use customer/dept names if available)
     cust_name = ''
