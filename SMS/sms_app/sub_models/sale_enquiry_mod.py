@@ -121,19 +121,39 @@ class SaleEnquiry(models.Model):
     @property
     def get_product_names(self):
         products = []
-        if self.wh_customer_type:
+        if self.wh_customer_type_id:
             products.append("Warehouse")
-        if self.tr_customer_type:
+        if self.tr_customer_type_id:
             products.append("Transport")
-        if self.pa_customer_type:
+        if self.pa_customer_type_id:
             products.append("Packing")
-        if self.ex_customer_type:
+        if self.ex_customer_type_id:
             products.append("Express")
-        if self.su_customer_type:
+        if self.su_customer_type_id:
             products.append("Support")
-        if self.mc_customer_type:
+        if self.mc_customer_type_id:
             products.append("MC Tours&Travels")
         return ", ".join(products)
 
     def __str__(self):
         return self.enquiry_id or str(self.id)
+
+
+class SaleEnquiryTransportLane(models.Model):
+    enquiry = models.ForeignKey(SaleEnquiry, on_delete=models.CASCADE, related_name='transport_lanes')
+    sr_no = models.PositiveIntegerField(default=1)
+    customer_type = models.ForeignKey(Trans_info, on_delete=models.SET_NULL, null=True, blank=True)
+    veh_type = models.CharField(max_length=100, default='', blank=True, null=True)
+    from_location = models.CharField(max_length=150, default='', blank=True, null=True)
+    to_location = models.CharField(max_length=150, default='', blank=True, null=True)
+    no_of_vehicles = models.IntegerField(blank=True, null=True)
+    avg_trips_per_month = models.IntegerField(blank=True, null=True)
+    tonnage = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+    rfq_closed_date = models.DateField(blank=True, null=True)
+    remarks = models.TextField(default='', blank=True, null=True)
+
+    class Meta:
+        ordering = ['sr_no', 'id']
+
+    def __str__(self):
+        return f"{self.enquiry_id} - {self.veh_type}: {self.from_location} -> {self.to_location}"
