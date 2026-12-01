@@ -23,6 +23,38 @@ from .send_department_email import send_department_email
 from ..forms import DispatchaddForm
 from django.contrib.auth.decorators import login_required
 from ..models import Check_in_out, Warehouse_goods_info, Dispatch_info, GoodsPartialDispatchInfo
+
+
+def _get_dispatch_checkout_dt(dispatch_info):
+    """Return dispatch_depature_date (timezone-aware), or now() if not set."""
+    dt = getattr(dispatch_info, 'dispatch_depature_date', None) if dispatch_info else None
+    if dt is None:
+        return now()
+    if timezone.is_naive(dt):
+        dt = timezone.make_aware(dt, timezone.get_current_timezone())
+    return dt
+
+
+def _calc_storage_days(check_in_dt, check_out_dt):
+    """Compute inclusive storage days (>= 1) between check-in and check-out datetimes."""
+    if not check_in_dt or not check_out_dt:
+        return 1
+    in_date = timezone.localtime(check_in_dt).date() if timezone.is_aware(check_in_dt) else check_in_dt.date()
+    out_date = timezone.localtime(check_out_dt).date() if timezone.is_aware(check_out_dt) else check_out_dt.date()
+    return max((out_date - in_date).days + 1, 1)
+
+
+def _sync_attached_goods_checkout_time(dispatch_info):
+    """Sync wh_checkout_time and wh_storage_time on attached goods to dispatch_depature_date."""
+    if not dispatch_info or not dispatch_info.dispatch_depature_date:
+        return
+    checkout_dt = _get_dispatch_checkout_dt(dispatch_info)
+    attached_goods = list(Warehouse_goods_info.objects.filter(wh_dispatch_id=dispatch_info))
+    for g in attached_goods:
+        g.wh_checkout_time = checkout_dt
+        g.wh_storage_time = _calc_storage_days(g.wh_checkin_time, checkout_dt)
+    if attached_goods:
+        Warehouse_goods_info.objects.bulk_update(attached_goods, ['wh_checkout_time', 'wh_storage_time'])
 from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id, \
     get_base64_image
 from django.contrib import messages
@@ -145,6 +177,7 @@ def dispatch_add(request, dispatch_id=0):
                         print(f"Error saving supervisor signature file: {e}")
 
                 dispatch.save()
+                _sync_attached_goods_checkout_time(dispatch)
                 print("Form Saved")
                 messages.success(request, 'Record Updated Successfully')
 
@@ -440,17 +473,15 @@ def dispatch_add_goods(request):
             )
 
         # Update goods_info fields
+        checkout_dt = _get_dispatch_checkout_dt(dispatch_info)
         goods_info.wh_dispatch_qty = total_dispatched + remaining_qty
         goods_info.wh_dispatch_num = dispatch_num_val
         goods_info.wh_dispatch_id = dispatch_info
         goods_info.wh_check_in_out = check_in_out_instance
-        goods_info.wh_checkout_time = current_date
+        goods_info.wh_checkout_time = checkout_dt
         goods_info.wh_truck_type = vehicle_type
 
-        check_in_date = goods_info.wh_checkin_time.date()
-        check_out_date = current_date.date()
-        date_diff = (check_out_date - check_in_date).days + 1
-        goods_info.wh_storage_time = max(date_diff, 1)
+        goods_info.wh_storage_time = _calc_storage_days(goods_info.wh_checkin_time, checkout_dt)
 
         goods_to_update.append(goods_info)
 
@@ -545,18 +576,18 @@ def qr_dispatch_decoder(request, dispatch_id):
                 cap.release()
                 cv2.destroyAllWindows()
 
+                dispatch_obj = Dispatch_info.objects.filter(dispatch_num=dispatch_num_val).first()
+                checkout_dt = _get_dispatch_checkout_dt(dispatch_obj)
                 Warehouse_goods_info.objects.filter(pk=dispatch_id).update(
                     wh_check_in_out=2,
                     wh_dispatch_num=dispatch_num_val,
-                    wh_checkout_time=datetime.datetime.now()
+                    wh_checkout_time=checkout_dt
                 )
 
                 messages.success(request, 'Stock Matching. Approved for Dispatch')
 
                 goods = Warehouse_goods_info.objects.get(pk=dispatch_id)
-                check_in_date = goods.wh_checkin_time.date() if hasattr(goods.wh_checkin_time, 'date') else goods.wh_checkin_time
-                check_out_date = goods.wh_checkout_time.date() if hasattr(goods.wh_checkout_time, 'date') else goods.wh_checkout_time
-                date_diff_days = max((check_out_date - check_in_date).days + 1, 1)
+                date_diff_days = _calc_storage_days(goods.wh_checkin_time, goods.wh_checkout_time)
 
                 Warehouse_goods_info.objects.filter(pk=dispatch_id).update(
                     wh_storage_time=date_diff_days
@@ -785,12 +816,10 @@ def dispatch_partial_goods(request):
     )
     goods.wh_dispatch_num = dispatch_info.dispatch_num
     goods.wh_dispatch_id = dispatch_info
-    current_checkout = now()
+    current_checkout = _get_dispatch_checkout_dt(dispatch_info)
     goods.wh_checkout_time = current_checkout
     if goods.wh_checkin_time:
-        check_in_date = goods.wh_checkin_time.date()
-        check_out_date = current_checkout.date()
-        goods.wh_storage_time = max((check_out_date - check_in_date).days + 1, 1)
+        goods.wh_storage_time = _calc_storage_days(goods.wh_checkin_time, current_checkout)
 
     new_total_dispatched = total_dispatched + dispatch_qty
     if new_total_dispatched >= goods.wh_goods_pieces:
