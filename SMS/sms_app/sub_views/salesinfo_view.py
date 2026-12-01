@@ -8,7 +8,7 @@ from django.db.models.functions import Concat
 from django.http import JsonResponse
 
 from ..forms import SalescommentForm,SalesinfoaddForm,SalesmultipleitemForm
-from ..models import RoleInfo,Sales_Comments_Info,User_extInfo,SalesInfo,SalesmultipleitemInfo,CustomertypeInfo,NewCustomerMaster
+from ..models import RoleInfo,Sales_Comments_Info,User_extInfo,SalesInfo,SalesmultipleitemInfo,QuoteMetadata,TmsQuoteItem,CustomertypeInfo,NewCustomerMaster,SaleEnquiry,VehicletypeInfo,VehiclecategoryInfo,Places,VendorratemasterInfo1,RtratemasterInfo,RtratemasterHistory,CustomerdepartmentInfo,AgreementType
 from django.shortcuts import render, redirect
 from random import randint
 from django.utils import timezone
@@ -526,54 +526,566 @@ def sales_reports(request):
                }
     return render(request,"asset_mgt_app/sales_reports.html",context)
 
+COMPANY_QUOTE_CONFIG = {
+    'transport': {
+        'label': 'Transport (TMS)',
+        'template': 'asset_mgt_app/quote_transport.html',
+    },
+    'warehouse': {
+        'label': 'Warehouse',
+        'template': None,
+    },
+    'packing': {
+        'label': 'Packing',
+        'template': None,
+    },
+    'express': {
+        'label': 'Express',
+        'template': None,
+    },
+    'support': {
+        'label': 'Support',
+        'template': None,
+    },
+    'mc': {
+        'label': 'MC Tours & Travels',
+        'template': None,
+    },
+}
+
+
+def _get_enquiry_active_companies(enquiry):
+    """Return ordered list of active company tabs for a SaleEnquiry instance."""
+    if not enquiry:
+        return []
+    active = []
+    if enquiry.wh_customer_type_id or enquiry.wh_sqft_req:
+        active.append({'key': 'warehouse', 'label': COMPANY_QUOTE_CONFIG['warehouse']['label']})
+    if enquiry.tr_customer_type_id or enquiry.tr_veh_type_req or enquiry.tr_from or enquiry.tr_to:
+        active.append({'key': 'transport', 'label': COMPANY_QUOTE_CONFIG['transport']['label']})
+    if enquiry.pa_customer_type_id or enquiry.pa_no_of_boxes_per_month:
+        active.append({'key': 'packing', 'label': COMPANY_QUOTE_CONFIG['packing']['label']})
+    if enquiry.ex_customer_type_id or enquiry.ex_pickup or enquiry.ex_delivery:
+        active.append({'key': 'express', 'label': COMPANY_QUOTE_CONFIG['express']['label']})
+    if enquiry.su_customer_type_id or enquiry.su_no_of_manpowers:
+        active.append({'key': 'support', 'label': COMPANY_QUOTE_CONFIG['support']['label']})
+    if enquiry.mc_customer_type_id or enquiry.mc_from or enquiry.mc_to:
+        active.append({'key': 'mc', 'label': COMPANY_QUOTE_CONFIG['mc']['label']})
+    return active
+
+
+def _save_tms_quote_items(quote_instance, post_data):
+    """Replace TMS line items on a quote from submitted form arrays."""
+    from decimal import Decimal, InvalidOperation
+
+    veh_types = post_data.getlist('tms_veh_type[]')
+    veh_cats = post_data.getlist('tms_veh_category[]')
+    from_locs = post_data.getlist('tms_from[]')
+    to_locs = post_data.getlist('tms_to[]')
+    touch_pts = post_data.getlist('tms_touch_points[]')
+    rates = post_data.getlist('tms_rate[]')
+    buy_rates = post_data.getlist('tms_buy_rate[]')
+
+    row_count = max(len(veh_types), len(veh_cats), len(from_locs), len(to_locs), len(touch_pts), len(rates), 0)
+    TmsQuoteItem.objects.filter(quote=quote_instance).delete()
+
+    items_to_create = []
+    sr = 1
+    for i in range(row_count):
+        vt = (veh_types[i] if i < len(veh_types) else '').strip()
+        vc = (veh_cats[i] if i < len(veh_cats) else '').strip()
+        fl = (from_locs[i] if i < len(from_locs) else '').strip()
+        tl = (to_locs[i] if i < len(to_locs) else '').strip()
+        tp = (touch_pts[i] if i < len(touch_pts) else '').strip()
+        rt_raw = (rates[i] if i < len(rates) else '').strip()
+        br_raw = (buy_rates[i] if i < len(buy_rates) else '').strip()
+
+        if not any([vt, vc, fl, tl, tp, rt_raw]):
+            continue
+
+        rate_val = None
+        if rt_raw:
+            try:
+                rate_val = Decimal(rt_raw)
+            except (InvalidOperation, ValueError):
+                rate_val = None
+
+        buy_rate_val = None
+        if br_raw:
+            try:
+                buy_rate_val = Decimal(br_raw)
+            except (InvalidOperation, ValueError):
+                buy_rate_val = None
+
+        items_to_create.append(
+            TmsQuoteItem(
+                quote=quote_instance,
+                sr_no=sr,
+                veh_type=vt,
+                veh_category=vc,
+                from_location=fl,
+                to_location=tl,
+                touch_points=tp,
+                rate=rate_val,
+                buy_rate=buy_rate_val,
+            )
+        )
+        sr += 1
+
+    if items_to_create:
+        TmsQuoteItem.objects.bulk_create(items_to_create)
+
+
+def _resolve_or_create_customer_for_quote(quote_obj, user_obj=None):
+    """Return CustomerInfo for a quote, auto-creating from SaleEnquiry/SalesInfo new_customer_name if needed."""
+    enquiry = quote_obj.sm_enquiry_num
+    sale = quote_obj.sm_sales_num
+
+    if enquiry and enquiry.customer_name_id:
+        return enquiry.customer_name
+    if sale and sale.s_customer_name_id:
+        return sale.s_customer_name
+
+    new_name = ''
+    if enquiry and enquiry.new_customer_name:
+        new_name = enquiry.new_customer_name.strip()
+    elif sale and sale.s_customer_new_name:
+        new_name = sale.s_customer_new_name.strip()
+
+    if not new_name:
+        return None
+
+    cust_obj = CustomerInfo.objects.filter(cu_name__iexact=new_name).first()
+    if not cust_obj:
+        cust_type = CustomertypeInfo.objects.first()
+        cust_obj = CustomerInfo.objects.create(
+            cu_name=new_name[:100],
+            cu_nameshort=new_name[:100],
+            cu_customercode=(enquiry.customer_code if enquiry and enquiry.customer_code else new_name[:50]),
+            cu_type=cust_type,
+            cu_customerperson=(enquiry.contact_person_name if enquiry else '') or '',
+            cu_contactno=((enquiry.contact_no if enquiry else '') or '')[:10],
+            cu_email=(enquiry.mail if enquiry else '') or '',
+            cu_address=(enquiry.address if enquiry else '') or '',
+            cu_lastmodifiedby=user_obj,
+            cu_gstexcepmtion_id=1,
+            cu_gstmodel_id=1,
+            cu_paymenttype_id=1,
+            cu_creditcountfrom_id=1,
+            cu_businessmodel_id=1,
+        )
+
+    if enquiry and enquiry.customer_name_id != cust_obj.id:
+        SaleEnquiry.objects.filter(pk=enquiry.pk).update(customer_name=cust_obj)
+        enquiry.customer_name = cust_obj
+
+    won_date = quote_obj.sm_Date_of_Quote or timezone.now().date()
+    ncm_records = NewCustomerMaster.objects.filter(customer_name__iexact=new_name)
+    if ncm_records.exists():
+        ncm_records.update(
+            is_active=False,
+            is_business_won=True,
+            business_won_date=won_date,
+            linked_customer=cust_obj,
+        )
+    return cust_obj
+
+
+def sync_won_quote_to_route_master(quote_obj, user_obj=None):
+    """When a TMS quote is marked Business Won, create/update RtratemasterInfo rows and log RtratemasterHistory."""
+    status_text = (str(quote_obj.sm_quote_status) if quote_obj.sm_quote_status_id else '').strip().lower()
+    if status_text != 'business won':
+        return 0, []
+
+    tms_items = list(quote_obj.tms_items.all())
+    if not tms_items:
+        return 0, []
+
+    warnings = []
+    meta = QuoteMetadata.objects.filter(quote=quote_obj).select_related('customer_department', 'agreement_type').first()
+    department = meta.customer_department if meta else None
+    if not department:
+        warnings.append('Business Won quote not added to Route Rate Master: please select a Customer Department.')
+        return 0, warnings
+
+    customer = _resolve_or_create_customer_for_quote(quote_obj, user_obj=user_obj)
+    if not customer:
+        warnings.append('Business Won quote not added to Route Rate Master: no customer linked to this quote/enquiry.')
+        return 0, warnings
+
+    synced = 0
+    for item in tms_items:
+        if item.rate is None:
+            warnings.append(f'Row {item.sr_no}: Rate (Sell) is empty, skipped Route Rate Master sync.')
+            continue
+
+        from_place = Places.objects.filter(place_name__iexact=(item.from_location or '').strip()).first()
+        to_place = Places.objects.filter(place_name__iexact=(item.to_location or '').strip()).first()
+        veh_type = VehicletypeInfo.objects.filter(vt_vehicletype__iexact=(item.veh_type or '').strip()).first()
+        veh_cat = VehiclecategoryInfo.objects.filter(vc_vehiclecategory__iexact=(item.veh_category or '').strip()).first()
+
+        missing = []
+        if not from_place:
+            missing.append(f'From "{item.from_location}"')
+        if not to_place:
+            missing.append(f'To "{item.to_location}"')
+        if not veh_type:
+            missing.append(f'Veh Type "{item.veh_type}"')
+        if not veh_cat:
+            missing.append(f'Veh Category "{item.veh_category}"')
+        if missing:
+            warnings.append(f'Row {item.sr_no}: skipped Route Rate Master sync (not found in master: {", ".join(missing)}).')
+            continue
+
+        tp_names = [t.strip() for t in (item.touch_points or '').split(',') if t.strip()][:4]
+        tp_objs = [Places.objects.filter(place_name__iexact=name).first() for name in tp_names]
+        while len(tp_objs) < 4:
+            tp_objs.append(None)
+
+        rate_int = int(round(item.rate))
+        val_from = (meta.validity_from if meta else None) or quote_obj.sm_Date_of_Quote
+        val_to = meta.validity_to if meta else None
+        ag_type = meta.agreement_type if meta else None
+
+        existing = RtratemasterInfo.objects.filter(
+            ro_fromlocation=from_place,
+            ro_tolocation=to_place,
+            ro_vehicletype=veh_type,
+            ro_customer=customer,
+            ro_customerdepartment=department,
+            ro_vehiclecategory=veh_cat,
+            ro_touchpoint=tp_objs[0],
+            ro_touchpoint2=tp_objs[1],
+            ro_touchpoint3=tp_objs[2],
+            ro_touchpoint4=tp_objs[3],
+        ).first()
+
+        if existing:
+            old_rate = existing.ro_rate
+            old_ag = existing.ro_agreement_type
+            old_vf = existing.ro_validity_from
+            old_vt = existing.ro_validity_to
+
+            existing.ro_rate = rate_int
+            if ag_type:
+                existing.ro_agreement_type = ag_type
+            if val_from:
+                existing.ro_validity_from = val_from
+            if val_to:
+                existing.ro_validity_to = val_to
+            existing.ro_status = 'Active'
+            if user_obj:
+                existing.ro_updated_by = user_obj
+            existing.save()
+
+            RtratemasterHistory.objects.create(
+                rate_master=existing,
+                old_rate=old_rate,
+                new_rate=existing.ro_rate,
+                old_agreement_type=old_ag,
+                new_agreement_type=existing.ro_agreement_type,
+                old_validity_from=old_vf,
+                new_validity_from=existing.ro_validity_from,
+                old_validity_to=old_vt,
+                new_validity_to=existing.ro_validity_to,
+                action_type='UPDATE',
+                changed_by=user_obj,
+                remarks=f'Updated from Business Won Quote {quote_obj.sm_Quote_Ref}',
+            )
+            rm_obj = existing
+        else:
+            rm_obj = RtratemasterInfo.objects.create(
+                ro_fromlocation=from_place,
+                ro_tolocation=to_place,
+                ro_vehicletype=veh_type,
+                ro_customer=customer,
+                ro_customerdepartment=department,
+                ro_rate=rate_int,
+                ro_vehiclecategory=veh_cat,
+                ro_touchpoint=tp_objs[0],
+                ro_touchpoint2=tp_objs[1],
+                ro_touchpoint3=tp_objs[2],
+                ro_touchpoint4=tp_objs[3],
+                ro_updated_by=user_obj,
+                ro_agreement_type=ag_type,
+                ro_validity_from=val_from,
+                ro_validity_to=val_to,
+                ro_status='Active',
+            )
+            RtratemasterHistory.objects.create(
+                rate_master=rm_obj,
+                old_rate=None,
+                new_rate=rm_obj.ro_rate,
+                old_agreement_type=None,
+                new_agreement_type=rm_obj.ro_agreement_type,
+                old_validity_from=None,
+                new_validity_from=rm_obj.ro_validity_from,
+                old_validity_to=None,
+                new_validity_to=rm_obj.ro_validity_to,
+                action_type='CREATE',
+                changed_by=user_obj,
+                remarks=f'Auto-created from Business Won Quote {quote_obj.sm_Quote_Ref}',
+            )
+
+        if item.generated_route_rate_id != rm_obj.id:
+            item.generated_route_rate = rm_obj
+            item.save(update_fields=['generated_route_rate'])
+        synced += 1
+
+    return synced, warnings
+
+
+@login_required(login_url='login_page')
+def get_tms_buy_rate(request):
+    """Fetch all matching market buy rates in tier format (L1, L2, ...) from VendorratemasterInfo1."""
+    veh_type = (request.GET.get('veh_type') or '').strip()
+    veh_category = (request.GET.get('veh_category') or '').strip()
+    from_location = (request.GET.get('from_location') or '').strip()
+    to_location = (request.GET.get('to_location') or '').strip()
+    touch_points_raw = (request.GET.get('touch_points') or '').strip()
+
+    if not (veh_type and from_location and to_location):
+        return JsonResponse({'found': False, 'min_rate': None, 'avg_rate': None, 'vendors': []})
+
+    qs = VendorratemasterInfo1.objects.filter(
+        vr1_vehicletype__vt_vehicletype__iexact=veh_type,
+        vr1_fromlocation__place_name__iexact=from_location,
+        vr1_tolocation__place_name__iexact=to_location,
+    ).select_related(
+        'vr1_vendor', 'vr1_vehiclecategory', 'vr1_agreement_type',
+        'vr1_touchpoint', 'vr1_touchpoint2', 'vr1_touchpoint3', 'vr1_touchpoint4',
+    )
+
+    if veh_category:
+        qs = qs.filter(vr1_vehiclecategory__vc_vehiclecategory__iexact=veh_category)
+
+    if touch_points_raw:
+        tp_list = [tp.strip() for tp in touch_points_raw.split(',') if tp.strip()]
+        for tp in tp_list:
+            qs = qs.filter(
+                Q(vr1_touchpoint__place_name__iexact=tp) |
+                Q(vr1_touchpoint2__place_name__iexact=tp) |
+                Q(vr1_touchpoint3__place_name__iexact=tp) |
+                Q(vr1_touchpoint4__place_name__iexact=tp)
+            )
+
+    qs = qs.order_by('vr1_rate', 'vr1_status')
+    records = list(qs[:20])
+    if not records:
+        return JsonResponse({'found': False, 'min_rate': None, 'avg_rate': None, 'vendors': []})
+
+    active_rates = [r.vr1_rate for r in records if r.vr1_rate is not None and r.vr1_status == 'Active']
+    all_rates = [r.vr1_rate for r in records if r.vr1_rate is not None]
+    rates_for_calc = active_rates or all_rates
+
+    min_rate = min(rates_for_calc) if rates_for_calc else None
+    avg_rate = round(sum(rates_for_calc) / len(rates_for_calc), 2) if rates_for_calc else None
+
+    vendors = []
+    tier_num = 0
+    prev_rate = object()
+    for r in records:
+        if r.vr1_rate != prev_rate:
+            tier_num += 1
+            prev_rate = r.vr1_rate
+        tps = [
+            str(tp) for tp in (r.vr1_touchpoint, r.vr1_touchpoint2, r.vr1_touchpoint3, r.vr1_touchpoint4)
+            if tp
+        ]
+        vendors.append({
+            'tier': f'L{tier_num}',
+            'vendor': str(r.vr1_vendor) if r.vr1_vendor else '-',
+            'rate': r.vr1_rate,
+            'category': str(r.vr1_vehiclecategory) if r.vr1_vehiclecategory else '-',
+            'touch_points': ', '.join(tps) if tps else '-',
+            'agreement': str(r.vr1_agreement_type) if r.vr1_agreement_type else '-',
+            'validity_to': r.vr1_validity_to.strftime('%d-%m-%Y') if r.vr1_validity_to else '-',
+            'status': r.vr1_status or 'Active',
+        })
+
+    return JsonResponse({
+        'found': True,
+        'min_rate': min_rate,
+        'avg_rate': avg_rate,
+        'vendors': vendors,
+    })
+
+
 @login_required(login_url='login_page')
 def sales_multiple_item_add(request, sales_multiple_id=0, enquiry_id=0):
     first_name = request.session.get('first_name')
     user_id = request.session.get('ses_userID')
     sales_id = request.session.get('ses_sales_id')
-    print('sales_id',sales_id)
+
+    salesmultiple = None
+    if sales_multiple_id != 0:
+        try:
+            salesmultiple = SalesmultipleitemInfo.objects.get(pk=sales_multiple_id)
+            if enquiry_id == 0 and salesmultiple.sm_enquiry_num_id:
+                enquiry_id = salesmultiple.sm_enquiry_num_id
+        except SalesmultipleitemInfo.DoesNotExist:
+            messages.error(request, 'Sales multiple item not found.')
+            return redirect('/SMS/salesmultipleitem_list')
+
+    enquiry = None
+    if enquiry_id and int(enquiry_id) != 0:
+        enquiry = SaleEnquiry.objects.filter(pk=enquiry_id).first()
+
+    active_companies = _get_enquiry_active_companies(enquiry)
+    requested_company = (request.GET.get('company') or request.POST.get('sm_company') or '').strip().lower()
+    quote_meta = QuoteMetadata.objects.filter(quote=salesmultiple).first() if salesmultiple else None
+
+    if requested_company in COMPANY_QUOTE_CONFIG:
+        selected_company = requested_company
+    elif quote_meta and quote_meta.company in COMPANY_QUOTE_CONFIG:
+        selected_company = quote_meta.company
+    elif salesmultiple and salesmultiple.tms_items.exists():
+        selected_company = 'transport'
+    elif active_companies:
+        selected_company = active_companies[0]['key']
+    else:
+        selected_company = ''
+
+    company_cfg = COMPANY_QUOTE_CONFIG.get(selected_company, {})
+    company_template = company_cfg.get('template')
+
     if request.method == "GET":
         if sales_multiple_id == 0:
             form = SalesmultipleitemForm()
         else:
-            salesmultiple = SalesmultipleitemInfo.objects.get(pk=sales_multiple_id)
             form = SalesmultipleitemForm(instance=salesmultiple)
-        context={
-                    'form': form,
-                    'first_name': first_name,
-                    'sales_id': sales_id,
-                    'enquiry_id': enquiry_id,
-                    'user_id': user_id
-                }
+
+        tms_items = []
+        enquiry_lanes = []
+        selected_lane = (request.GET.get('lane') or '').strip()
+        if selected_company == 'transport':
+            if enquiry:
+                if enquiry.tr_veh_type_req or enquiry.tr_from or enquiry.tr_to:
+                    enquiry_lanes.append({
+                        'id': 'primary',
+                        'label': f"{enquiry.tr_veh_type_req or '-'} | {enquiry.tr_from or '-'} → {enquiry.tr_to or '-'}",
+                        'veh_type': enquiry.tr_veh_type_req or '',
+                        'from_location': enquiry.tr_from or '',
+                        'to_location': enquiry.tr_to or '',
+                    })
+                for ln in enquiry.transport_lanes.all():
+                    enquiry_lanes.append({
+                        'id': str(ln.id),
+                        'label': f"{ln.veh_type or '-'} | {ln.from_location or '-'} → {ln.to_location or '-'}",
+                        'veh_type': ln.veh_type or '',
+                        'from_location': ln.from_location or '',
+                        'to_location': ln.to_location or '',
+                    })
+
+            if enquiry_lanes and (not selected_lane or selected_lane == 'all'):
+                selected_lane = enquiry_lanes[0]['id']
+
+            if salesmultiple:
+                tms_items = list(salesmultiple.tms_items.all())
+            if not tms_items and enquiry_lanes:
+                matched = [l for l in enquiry_lanes if l['id'] == selected_lane]
+                lane_to_load = matched[0] if matched else enquiry_lanes[0]
+                tms_items.append({
+                    'sr_no': 1,
+                    'veh_type': lane_to_load['veh_type'],
+                    'veh_category': '',
+                    'from_location': lane_to_load['from_location'],
+                    'to_location': lane_to_load['to_location'],
+                    'touch_points': '',
+                    'rate': '',
+                })
+            elif not tms_items:
+                tms_items = [{
+                    'sr_no': 1,
+                    'veh_type': '',
+                    'veh_category': '',
+                    'from_location': '',
+                    'to_location': '',
+                    'touch_points': '',
+                    'rate': '',
+                }]
+
+        context = {
+            'form': form,
+            'first_name': first_name,
+            'sales_id': sales_id,
+            'enquiry_id': enquiry_id,
+            'user_id': user_id,
+            'sales_multiple_id': sales_multiple_id,
+            'selected_company': selected_company,
+            'selected_company_label': company_cfg.get('label', ''),
+            'active_companies': active_companies,
+            'all_companies': [{'key': k, 'label': v['label']} for k, v in COMPANY_QUOTE_CONFIG.items()],
+            'company_template': company_template,
+            'tms_items': tms_items,
+            'enquiry_lanes': enquiry_lanes,
+            'selected_lane': selected_lane,
+            'veh_types': VehicletypeInfo.objects.all().order_by('vt_vehicletype'),
+            'veh_categories': VehiclecategoryInfo.objects.all().order_by('vc_vehiclecategory'),
+            'places': Places.objects.all().order_by('place_name'),
+            'quote_meta': quote_meta,
+            'customer_departments': CustomerdepartmentInfo.objects.all().order_by('ct_customerdepartment'),
+            'agreement_types': AgreementType.objects.all().order_by('agreement_name'),
+        }
         return render(request, "asset_mgt_app/salesmultipleitem_add.html", context)
     else:
-        if sales_multiple_id == 0:
-            form = SalesmultipleitemForm(request.POST,request.FILES)
-            if form.is_valid():
-                form.save()
-                sales_id = (SalesmultipleitemInfo.objects.latest('id')).id
-                messages.success(request, 'saved successfully')
-                return redirect('/SMS/sales_multiple_item_update/' + str(sales_id))  # Use the new item's ID
-            else:
-                messages.error(request, 'Form is not valid')
-                print(form.errors)  # Debugging
-                return redirect('/SMS/sales_multiple_item_add')
-        else:
-            try:
-                salesmultiple = SalesmultipleitemInfo.objects.get(pk=sales_multiple_id)
-            except SalesmultipleitemInfo.DoesNotExist:
-                messages.error(request, 'Sales multiple item not found.')
-                return redirect('/SMS/salesmultipleitem_list')
+        def _save_quote_meta(quote_obj):
+            dept_id = (request.POST.get('sm_customer_department') or '').strip() or None
+            ag_id = (request.POST.get('sm_agreement_type') or '').strip() or None
+            vf = (request.POST.get('sm_validity_from') or '').strip() or None
+            vt = (request.POST.get('sm_validity_to') or '').strip() or None
+            QuoteMetadata.objects.update_or_create(
+                quote=quote_obj,
+                defaults={
+                    'company': selected_company or None,
+                    'customer_department_id': dept_id,
+                    'agreement_type_id': ag_id,
+                    'validity_from': vf,
+                    'validity_to': vt,
+                },
+            )
 
-            form = SalesmultipleitemForm(request.POST,request.FILES, instance=salesmultiple)
+        if sales_multiple_id == 0:
+            form = SalesmultipleitemForm(request.POST, request.FILES)
             if form.is_valid():
-                form.save()
-                messages.success(request, ' updated successfully')
-                return redirect(request.META.get('HTTP_REFERER', '/SMS/salesmultipleitem_list'))
+                quote_obj = form.save()
+                _save_quote_meta(quote_obj)
+                if selected_company == 'transport':
+                    _save_tms_quote_items(quote_obj, request.POST)
+                curr_user = MyUser.objects.filter(pk=user_id).first() if user_id else None
+                synced_count, sync_warnings = sync_won_quote_to_route_master(quote_obj, user_obj=curr_user)
+                messages.success(request, 'saved successfully')
+                if synced_count:
+                    messages.success(request, f'{synced_count} route rate(s) added/updated in Route Rate Master.')
+                for w in sync_warnings:
+                    messages.warning(request, w)
+                return redirect(f'/SMS/sales_multiple_item_update/{quote_obj.id}/')
             else:
                 messages.error(request, 'Form is not valid')
-                print(form.errors)  # Debugging
-                return redirect(request.META.get('HTTP_REFERER', '/SMS/salesmultipleitem_list'))
+                print(form.errors)
+                if enquiry_id and int(enquiry_id) != 0:
+                    suffix = f'?company={selected_company}' if selected_company else ''
+                    return redirect(f'/SMS/sales_multiple_item_add/{enquiry_id}/{suffix}')
+                return redirect('/SMS/sales_multiple_item_add/')
+        else:
+            form = SalesmultipleitemForm(request.POST, request.FILES, instance=salesmultiple)
+            if form.is_valid():
+                quote_obj = form.save()
+                _save_quote_meta(quote_obj)
+                if selected_company == 'transport':
+                    _save_tms_quote_items(quote_obj, request.POST)
+                curr_user = MyUser.objects.filter(pk=user_id).first() if user_id else None
+                synced_count, sync_warnings = sync_won_quote_to_route_master(quote_obj, user_obj=curr_user)
+                messages.success(request, 'updated successfully')
+                if synced_count:
+                    messages.success(request, f'{synced_count} route rate(s) added/updated in Route Rate Master.')
+                for w in sync_warnings:
+                    messages.warning(request, w)
+                return redirect(f'/SMS/sales_multiple_item_update/{quote_obj.id}/')
+            else:
+                messages.error(request, 'Form is not valid')
+                print(form.errors)
+                return redirect(request.META.get('HTTP_REFERER', f'/SMS/sales_multiple_item_update/{sales_multiple_id}/'))
 
 
 @login_required(login_url='login_page')
@@ -604,3 +1116,21 @@ def sales_multiple_item_cancel(request, sales_id=0):
     salesmultiple_id = request.session.get('sales_multiple_id')
     sales_id = request.session.get('ses_sales_id')
     return redirect(f'/SMS/sales_update/{sales_id}')
+
+
+@login_required(login_url='login_page')
+def quoted_rates_history(request):
+    """Display all quoted TMS rates across enquiries/quotes with Route Rate Master sync status."""
+    first_name = request.session.get('first_name')
+    items = TmsQuoteItem.objects.select_related(
+        'quote',
+        'quote__sm_enquiry_num',
+        'quote__sm_enquiry_num__customer_name',
+        'quote__sm_quote_status',
+        'quote__sm_lastmodifiedby',
+        'generated_route_rate',
+    ).order_by('-quote__sm_Date_of_Quote', '-id')
+    return render(request, "asset_mgt_app/quoted_rates_history.html", {
+        'first_name': first_name,
+        'quoted_items': items,
+    })

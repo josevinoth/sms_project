@@ -211,9 +211,9 @@ from .sub_models.support_info_mod import Support_info
 from .sub_models.shipment_type_mod import Shipment_type
 from .sub_models.delivery_type_mod import Delivery_type
 from .sub_models.travel_type_mod import Travel_type
-from .sub_models.sale_enquiry_mod import SaleEnquiry
+from .sub_models.sale_enquiry_mod import SaleEnquiry, SaleEnquiryTransportLane
 from .sub_models.quote_status_mod import Quote_status
-from .sub_models.salesmultipleitem_mod import SalesmultipleitemInfo
+from .sub_models.salesmultipleitem_mod import SalesmultipleitemInfo, QuoteMetadata, TmsQuoteItem
 from .sub_models.part_code_mod import PkpartcodeInfo
 from .sub_models.pkweightconvention_mod import Pkweightconvention
 from .sub_models.pk_wood_description import Pkwooddescription
@@ -253,7 +253,7 @@ from .sub_models.maintenance_bill_mod import MaintenanceBillInfo
 from .sub_models.attached_bill_mod import AttachedBillInfo
 from .sub_models.trans_customer_claims_mod import TransCustomerClaimsInfo
 from .sub_models.charge_master_mod import ChargeMasterInfo
-from .sub_models.sale_enquiry_mod import SaleEnquiry
+from .sub_models.sale_enquiry_mod import SaleEnquiry, SaleEnquiryTransportLane
 from .sub_models.tour_type_mod import Tour_type
 from .sub_models.transport_mode_mod import Transport_mode
 from .sub_models.driver_salary_mod import DriverSalaryInfo
