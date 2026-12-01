@@ -51,7 +51,7 @@
 
             <div class="form-group-modern">
               <label class="form-label-modern">Invoice No</label>
-              {% render_field form.sri_ref_invoice class="form-control form-control-modern" %}
+              {% render_field form.sri_ref_invoices class="form-control form-control-modern" %}
             </div>
 
             <div class="form-group-modern">
@@ -222,8 +222,18 @@
 
     <!-- TABLE 2: MANUAL EDITED (CHARGES ONLY - REFLECTS IN ABOVE FIELDS) -->
     <div class="table-container-modern p-4">
-      <div class="split-table-title">
-        <i class="fas fa-edit text-success"></i> Manual Edited
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="split-table-title mb-0">
+          <i class="fas fa-edit text-success"></i> Manual Edited
+        </div>
+        <div class="d-flex" style="gap: 8px;">
+          <button type="button" id="btn_clone_actual" class="btn btn-sm btn-outline-primary" style="border-radius: 8px; font-weight: 600;">
+            <i class="fas fa-clone mr-1"></i> Clone
+          </button>
+          <button type="button" id="btn_revert_manual" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px; font-weight: 600;">
+            <i class="fas fa-undo mr-1"></i> Revert
+          </button>
+        </div>
       </div>
       <div class="table-responsive">
         <table id="manual_edited_table" class="table table-striped table-bordered modern-table w-100">
@@ -253,15 +263,15 @@
                 <td>{{ item.sri_trip.tr_enquirynumber.en_pickupdatetime|date:"d/m/Y"|default:"-" }}</td>
                 <td>{% if item.sri_source_item and item.sri_source_item.ti_consignment %}{{ item.sri_source_item.ti_consignment.co_consignmentnumber }}{% else %}-{% endif %}</td>
                 <td>{{ item.sri_trip.tr_vehiclenumber|default:"-" }}</td>
-                <td><input type="number" step="0.01" min="0" name="manual_transportation_charges[]" data-charge="transportation_charges" class="form-control manual-charge-input" value="{{ item.sri_transportation_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_toll_charges[]" data-charge="toll_charges" class="form-control manual-charge-input" value="{{ item.sri_toll_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_parking_charges[]" data-charge="parking_charges" class="form-control manual-charge-input" value="{{ item.sri_parking_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_loading_charges[]" data-charge="loading_charges" class="form-control manual-charge-input" value="{{ item.sri_loading_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_unloading_charges[]" data-charge="unloading_charges" class="form-control manual-charge-input" value="{{ item.sri_unloading_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_halting_charges[]" data-charge="halting_charges" class="form-control manual-charge-input" value="{{ item.sri_halting_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_weighment_charges[]" data-charge="weighment_charges" class="form-control manual-charge-input" value="{{ item.sri_weighment_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_handling_charges[]" data-charge="handling_charges" class="form-control manual-charge-input" value="{{ item.sri_handling_charges|default:0 }}"></td>
-                <td><input type="number" step="0.01" min="0" name="manual_cancellation_charges[]" data-charge="cancellation_charges" class="form-control manual-charge-input" value="{{ item.sri_cancellation_charges|default:0 }}"></td>
+                <td><input type="number" step="0.01" min="0" name="manual_transportation_charges[]" data-charge="transportation_charges" data-actual="{{ item.sri_source_item.ti_transportation_charges|default:0 }}" data-initial="{{ item.sri_transportation_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_transportation_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_transportation_charges or item.sri_source_item.ti_transportation_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_toll_charges[]" data-charge="toll_charges" data-actual="{{ item.sri_source_item.ti_toll_charges|default:0 }}" data-initial="{{ item.sri_toll_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_toll_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_toll_charges or item.sri_source_item.ti_toll_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_parking_charges[]" data-charge="parking_charges" data-actual="{{ item.sri_source_item.ti_parking_charges|default:0 }}" data-initial="{{ item.sri_parking_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_parking_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_parking_charges or item.sri_source_item.ti_parking_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_loading_charges[]" data-charge="loading_charges" data-actual="{{ item.sri_source_item.ti_loading_charges|default:0 }}" data-initial="{{ item.sri_loading_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_loading_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_loading_charges or item.sri_source_item.ti_loading_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_unloading_charges[]" data-charge="unloading_charges" data-actual="{{ item.sri_source_item.ti_unloading_charges|default:0 }}" data-initial="{{ item.sri_unloading_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_unloading_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_unloading_charges or item.sri_source_item.ti_unloading_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_halting_charges[]" data-charge="halting_charges" data-actual="{{ item.sri_source_item.ti_halting_charges|default:0 }}" data-initial="{{ item.sri_halting_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_halting_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_halting_charges or item.sri_source_item.ti_halting_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_weighment_charges[]" data-charge="weighment_charges" data-actual="{{ item.sri_source_item.ti_weighment_charges|default:0 }}" data-initial="{{ item.sri_weighment_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_weighment_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_weighment_charges or item.sri_source_item.ti_weighment_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_handling_charges[]" data-charge="handling_charges" data-actual="{{ item.sri_source_item.ti_handling_charges|default:0 }}" data-initial="{{ item.sri_handling_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_handling_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_handling_charges or item.sri_source_item.ti_handling_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
+                <td><input type="number" step="0.01" min="0" name="manual_cancellation_charges[]" data-charge="cancellation_charges" data-actual="{{ item.sri_source_item.ti_cancellation_charges|default:0 }}" data-initial="{{ item.sri_cancellation_charges|default:0 }}" class="form-control manual-charge-input" value="{{ item.sri_cancellation_charges|default:0 }}" {% if not item.sri_source_item or not item.sri_source_item.ti_cancellation_charges or item.sri_source_item.ti_cancellation_charges <= 0 %}readonly style="background-color:#e9ecef; cursor:not-allowed;"{% endif %}></td>
                 <td class="manual-row-total font-weight-bold text-right">{{ item.sri_total|floatformat:2 }}</td>
               </tr>
               {% endfor %}
@@ -291,7 +301,7 @@
       'cancellation_charges'
     ];
 
-    const initialRefInvoiceId = "{{ invoice.sri_ref_invoice_id|default:'' }}";
+    const initialRefInvoiceIds = {{ initial_ref_invoice_ids_json|default:"[]"|safe }};
     const isEditMode = {{ is_edit|yesno:"true,false" }};
 
     let actualDt = null;
@@ -379,6 +389,19 @@
     }
 
     function renderSplitTables(items) {
+      // Preserve any already-entered manual values by source_item_id
+      const existingValues = {};
+      getManualRows().each(function () {
+        const $r = $(this);
+        const srcId = $r.find('input[name="manual_source_id[]"]').val();
+        if (srcId) {
+          existingValues[srcId] = {};
+          CHARGE_KEYS.forEach(k => {
+            existingValues[srcId][k] = $r.find(`input[data-charge="${k}"]`).val();
+          });
+        }
+      });
+
       destroySplitDataTables();
       const $actualBody = $('#actual_trip_tbody');
       const $manualBody = $('#manual_edited_tbody');
@@ -410,8 +433,12 @@
           <td>${cnoteNo}</td>
           <td>${vehicleNo}</td>
         `;
+        const savedRow = item.source_item_id ? existingValues[String(item.source_item_id)] : null;
         CHARGE_KEYS.forEach(k => {
-          manualCells += `<td><input type="number" step="0.01" min="0" name="manual_${k}[]" data-charge="${k}" class="form-control manual-charge-input" value="0"></td>`;
+          const actualVal = parseFloat(item[k] || 0);
+          const curVal = (savedRow && savedRow[k] !== undefined) ? savedRow[k] : 0;
+          const readonlyAttr = actualVal > 0 ? '' : 'readonly style="background-color:#e9ecef; cursor:not-allowed;"';
+          manualCells += `<td><input type="number" step="0.01" min="0" name="manual_${k}[]" data-charge="${k}" data-actual="${actualVal}" data-initial="0" class="form-control manual-charge-input" value="${curVal}" ${readonlyAttr}></td>`;
         });
         manualCells += `<td class="manual-row-total font-weight-bold text-right">0.00</td>`;
         $manualBody.append(`<tr class="manual-row">${manualCells}</tr>`);
@@ -420,6 +447,27 @@
       initSplitDataTables();
       recalculateFromManualTable();
     }
+
+    $('#btn_clone_actual').on('click', function () {
+      getManualRows().each(function () {
+        $(this).find('.manual-charge-input').each(function () {
+          const actualVal = parseFloat($(this).attr('data-actual')) || 0;
+          $(this).val(actualVal > 0 ? actualVal : 0);
+        });
+      });
+      recalculateFromManualTable();
+    });
+
+    $('#btn_revert_manual').on('click', function () {
+      getManualRows().each(function () {
+        $(this).find('.manual-charge-input').each(function () {
+          const initAttr = $(this).attr('data-initial');
+          const initVal = initAttr !== undefined ? initAttr : 0;
+          $(this).val(initVal);
+        });
+      });
+      recalculateFromManualTable();
+    });
 
     $('#sales_return_invoice_form').on('submit', function () {
       if (manualDt) {
@@ -442,20 +490,22 @@
       recalculateFromManualTable();
     });
 
-    function loadCustomerInvoices(customerId, preselectInvoiceId) {
-      const $invSelect = $('#id_sri_ref_invoice');
-      $invSelect.empty().append('<option value="">--Select Invoice--</option>');
+    function loadCustomerInvoices(customerId, preselectInvoiceIds) {
+      const $invSelect = $('#id_sri_ref_invoices');
+      $invSelect.empty();
       if (!customerId) {
         $invSelect.trigger('change.select2');
         return;
       }
+
+      const preselectSet = new Set((preselectInvoiceIds || []).map(id => String(id)));
 
       $.ajax({
         url: "{% url 'fetch_customer_invoices' %}",
         data: { customer_id: customerId },
         success: function (data) {
           (data.invoices || []).forEach(inv => {
-            const selected = (preselectInvoiceId && String(inv.id) === String(preselectInvoiceId)) ? 'selected' : '';
+            const selected = preselectSet.has(String(inv.id)) ? 'selected' : '';
             $invSelect.append(`<option value="${inv.id}" ${selected}>${inv.ti_inv_no}</option>`);
           });
           $invSelect.trigger('change.select2');
@@ -469,10 +519,11 @@
       width: '100%'
     });
 
-    $('#id_sri_ref_invoice').select2({
+    $('#id_sri_ref_invoices').select2({
       placeholder: '--Select Invoice--',
       allowClear: true,
-      width: '100%'
+      width: '100%',
+      closeOnSelect: false
     });
 
     // CUSTOMER CHANGE LOGIC
@@ -485,7 +536,7 @@
         $('#id_sri_customer_short_name').val('');
         $('#id_sri_state').val('');
         $('#id_sri_pincode').val('');
-        loadCustomerInvoices(null, null);
+        loadCustomerInvoices(null, []);
         renderSplitTables([]);
         return;
       }
@@ -501,26 +552,26 @@
         }
       });
 
-      if (!initialLoadDone && isEditMode && initialRefInvoiceId) {
-        loadCustomerInvoices(customerId, initialRefInvoiceId);
+      if (!initialLoadDone && isEditMode && initialRefInvoiceIds.length > 0) {
+        loadCustomerInvoices(customerId, initialRefInvoiceIds);
       } else {
-        loadCustomerInvoices(customerId, null);
+        loadCustomerInvoices(customerId, []);
         renderSplitTables([]);
       }
       initialLoadDone = true;
     });
 
     // INVOICE NO CHANGE LOGIC -> FETCH ACTUAL TRIP DETAILS & POPULATE SPLIT TABLES
-    $('#id_sri_ref_invoice').change(function () {
-      const invoiceId = $(this).val();
-      if (!invoiceId) {
+    $('#id_sri_ref_invoices').change(function () {
+      const invoiceIds = $(this).val() || [];
+      if (invoiceIds.length === 0) {
         renderSplitTables([]);
         return;
       }
 
       $.ajax({
         url: "{% url 'fetch_invoice_trip_charges' %}",
-        data: { invoice_id: invoiceId },
+        data: { 'invoice_ids[]': invoiceIds },
         success: function (data) {
           renderSplitTables(data.items || []);
         }
@@ -607,6 +658,52 @@
 
     .trans-invoice-modern .select2-container--default .select2-selection--single .select2-selection__arrow {
         height: 30px !important;
+    }
+
+    .trans-invoice-modern .select2-container--default .select2-selection--multiple {
+        min-height: 32px !important;
+        border-radius: 8px !important;
+        border: 1px solid #ced4da !important;
+        font-size: 0.75rem !important;
+        padding: 1px 4px !important;
+    }
+
+    .trans-invoice-modern .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        font-size: 0.72rem !important;
+        margin: 2px 4px 2px 0 !important;
+        padding: 2px 6px !important;
+        border-radius: 5px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        line-height: 1.2 !important;
+        height: auto !important;
+    }
+
+    .trans-invoice-modern .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+        position: static !important;
+        top: auto !important;
+        left: auto !important;
+        bottom: auto !important;
+        transform: none !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        color: #dc2626 !important;
+        font-weight: 700 !important;
+        font-size: 0.85rem !important;
+        line-height: 1 !important;
+        height: auto !important;
+        width: auto !important;
+        border: none !important;
+        padding: 0 2px 0 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+    }
+
+    .trans-invoice-modern .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+        color: #b91c1c !important;
+        background: transparent !important;
     }
 
     .trans-invoice-modern .btn-modern {

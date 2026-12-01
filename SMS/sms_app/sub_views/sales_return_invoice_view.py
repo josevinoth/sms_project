@@ -1,3 +1,5 @@
+import json
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Value
@@ -55,12 +57,17 @@ def _apply_customer_metadata(invoice):
         invoice.sri_state = invoice.sri_state or ""
 
 
-def _get_actual_trip_items(customer, inv_no):
-    """Return actual trip rows from TransInvoiceInfo for the selected customer & invoice no."""
-    if not customer or not inv_no:
+def _get_actual_trip_items(customer, inv_nos):
+    """Return actual trip rows from TransInvoiceInfo for the selected customer & invoice number(s)."""
+    if not customer or not inv_nos:
+        return TransInvoiceInfo.objects.none()
+    if isinstance(inv_nos, str):
+        inv_nos = [inv_nos]
+    inv_nos = [n for n in inv_nos if n]
+    if not inv_nos:
         return TransInvoiceInfo.objects.none()
     return (
-        TransInvoiceInfo.objects.filter(ti_customer=customer, ti_inv_no=inv_no)
+        TransInvoiceInfo.objects.filter(ti_customer=customer, ti_inv_no__in=inv_nos)
         .exclude(ti_trip_id__isnull=True)
         .select_related("ti_trip", "ti_trip__tr_enquirynumber", "ti_consignment")
         .annotate(
@@ -126,10 +133,9 @@ def _render_sales_return_form(request, instance=None):
         form = SalesReturnInvoiceForm(request.POST, instance=instance)
         if form.is_valid():
             invoice = form.save(commit=False)
-            if invoice.sri_ref_invoice:
-                invoice.sri_ref_inv_no = invoice.sri_ref_invoice.ti_inv_no
-            else:
-                invoice.sri_ref_inv_no = ""
+            selected_invs = list(form.cleaned_data.get("sri_ref_invoices") or [])
+            invoice.sri_ref_invoice = selected_invs[0] if selected_invs else None
+            invoice.sri_ref_inv_no = ", ".join(inv.ti_inv_no for inv in selected_invs if inv.ti_inv_no)
 
             _apply_customer_metadata(invoice)
 
@@ -149,6 +155,7 @@ def _render_sales_return_form(request, instance=None):
                 invoice.sri_updated_by = None
 
             invoice.save()
+            invoice.sri_ref_invoices.set(selected_invs)
 
             # Replace manual-edited child rows
             invoice.items.all().delete()
@@ -179,10 +186,17 @@ def _render_sales_return_form(request, instance=None):
 
     actual_items = []
     manual_items = []
-    if is_edit and instance.sri_customer and instance.sri_ref_inv_no:
-        actual_items = list(
-            _get_actual_trip_items(instance.sri_customer, instance.sri_ref_inv_no)
-        )
+    initial_ref_invoice_ids = []
+    if is_edit and instance.sri_customer:
+        selected_invs = list(instance.sri_ref_invoices.all())
+        if not selected_invs and instance.sri_ref_invoice:
+            selected_invs = [instance.sri_ref_invoice]
+        initial_ref_invoice_ids = [inv.id for inv in selected_invs]
+        inv_nos = [inv.ti_inv_no for inv in selected_invs if inv.ti_inv_no]
+        if not inv_nos and instance.sri_ref_inv_no:
+            inv_nos = [s.strip() for s in instance.sri_ref_inv_no.split(",") if s.strip()]
+        if inv_nos:
+            actual_items = list(_get_actual_trip_items(instance.sri_customer, inv_nos))
         manual_items = list(
             instance.items.select_related(
                 "sri_source_item__ti_consignment", "sri_trip__tr_enquirynumber"
@@ -197,6 +211,7 @@ def _render_sales_return_form(request, instance=None):
         "total_charges": instance.sri_total if is_edit else 0,
         "actual_items": actual_items,
         "manual_items": manual_items,
+        "initial_ref_invoice_ids_json": json.dumps(initial_ref_invoice_ids),
     }
     return render(request, "asset_mgt_app/sales_return_invoice_add.html", context)
 
@@ -249,15 +264,22 @@ def fetch_customer_invoices(request):
 
 @login_required(login_url="login_page")
 def fetch_invoice_trip_charges(request):
-    invoice_id = request.GET.get("invoice_id")
-    if not invoice_id:
+    invoice_ids = request.GET.getlist("invoice_ids[]") or request.GET.getlist("invoice_ids")
+    if not invoice_ids:
+        single_id = request.GET.get("invoice_id")
+        if single_id:
+            invoice_ids = [s.strip() for s in single_id.split(",") if s.strip()]
+    invoice_ids = [int(i) for i in invoice_ids if str(i).isdigit()]
+    if not invoice_ids:
         return JsonResponse({"items": []})
 
-    master = TransInvoiceInfo.objects.filter(id=invoice_id).first()
-    if not master:
+    masters = list(TransInvoiceInfo.objects.filter(id__in=invoice_ids).select_related("ti_customer"))
+    if not masters:
         return JsonResponse({"items": []})
 
-    trip_items = _get_actual_trip_items(master.ti_customer, master.ti_inv_no)
+    customer = masters[0].ti_customer
+    inv_nos = [m.ti_inv_no for m in masters if m.ti_inv_no]
+    trip_items = _get_actual_trip_items(customer, inv_nos)
     items_data = []
     for item in trip_items:
         pickup_dt = (

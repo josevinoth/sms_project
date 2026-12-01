@@ -434,9 +434,7 @@ def check_trip_is_invoiced(trip):
     if trip.tr_consignmentnumber_id:
         if TransInvoiceInfo.objects.filter(ti_consignment_id=trip.tr_consignmentnumber_id).exists():
             return True
-        from ..sub_models.consignmentgoods_mod import ConsignmentgoodsInfo
-        invoiced_goods_ids = TransInvoiceInfo.objects.filter(ti_goods__isnull=False).values_list('ti_goods_id', flat=True)
-        if ConsignmentgoodsInfo.objects.filter(id__in=invoiced_goods_ids, cg_consignmentnumber_id=trip.tr_consignmentnumber_id).exists():
+        if TransInvoiceInfo.objects.filter(ti_goods__cg_consignmentnumber_id=trip.tr_consignmentnumber_id).exists():
             return True
     return False
 

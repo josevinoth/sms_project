@@ -9,6 +9,7 @@ class SalesReturnInvoiceForm(forms.ModelForm):
         exclude = (
             'sri_branch',
             'sri_total',
+            'sri_ref_invoice',
             'sri_ref_inv_no',
             'sri_created_at',
             'sri_created_by',
@@ -17,6 +18,7 @@ class SalesReturnInvoiceForm(forms.ModelForm):
         )
         widgets = {
             "sri_inv_date": forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+            "sri_ref_invoices": forms.SelectMultiple(attrs={"class": "form-control", "multiple": "multiple"}),
             "sri_type_of_rate": forms.Select(attrs={"class": "form-control"}),
             "sri_sow": forms.Select(attrs={"class": "form-control"}),
             "sri_aai_sno": forms.TextInput(attrs={"class": "form-control"}),
@@ -39,9 +41,8 @@ class SalesReturnInvoiceForm(forms.ModelForm):
             )
             self.fields['sri_customer'].empty_label = "--Select--"
 
-        if 'sri_ref_invoice' in self.fields:
-            self.fields['sri_ref_invoice'].required = False
-            self.fields['sri_ref_invoice'].empty_label = "--Select Invoice--"
+        if 'sri_ref_invoices' in self.fields:
+            self.fields['sri_ref_invoices'].required = False
             cust_id = None
             if self.data and self.data.get('sri_customer'):
                 cust_id = self.data.get('sri_customer')
@@ -49,11 +50,11 @@ class SalesReturnInvoiceForm(forms.ModelForm):
                 cust_id = self.instance.sri_customer_id
 
             if cust_id:
-                self.fields['sri_ref_invoice'].queryset = TransInvoiceInfo.objects.filter(
+                self.fields['sri_ref_invoices'].queryset = TransInvoiceInfo.objects.filter(
                     ti_customer_id=cust_id, is_woh=False
                 ).order_by('-id')
             else:
-                self.fields['sri_ref_invoice'].queryset = TransInvoiceInfo.objects.none()
+                self.fields['sri_ref_invoices'].queryset = TransInvoiceInfo.objects.none()
 
     def clean_sri_inv_no(self):
         inv_no = (self.cleaned_data.get("sri_inv_no") or "").strip()

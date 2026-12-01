@@ -306,7 +306,11 @@
                         <div class="d-flex align-items-center justify-content-between mb-2">
                             <label class="form-label-modern small mb-0 w-50" style="line-height:1; font-size: 0.8rem;">
                                 POD
-                                {% if tripclosurefiles_form.instance.tcf_pod %}<a href="{{ tripclosurefiles_form.instance.tcf_pod.url }}" target="_blank" class="text-success ml-1"><i class="fas fa-eye"></i></a>{% endif %}
+                                {% if tripclosurefiles_form.instance.tcf_pod %}
+                                    <a href="{{ tripclosurefiles_form.instance.tcf_pod.url }}" target="_blank" class="text-success ml-1"><i class="fas fa-eye"></i></a>
+                                {% elif trip.tc_pod_attachment %}
+                                    <a href="{{ trip.tc_pod_attachment.url }}" target="_blank" class="text-success ml-1"><i class="fas fa-eye"></i></a>
+                                {% endif %}
                             </label>
                             <div class="w-50">
                                 {% render_field tripclosurefiles_form.tcf_pod id="tcf_pod" class="form-control-file small m-0" style="font-size:0.7rem;" %}
