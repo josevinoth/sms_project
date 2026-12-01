@@ -245,7 +245,8 @@ from django.db.models import Q
 def enquirynote_list(request):
     first_name = request.session.get('first_name')
     user_id = request.session.get('ses_userID')
-    user_role = User_extInfo.objects.get(user_id=user_id).emp_role
+    user_ext = User_extInfo.objects.select_related('emp_role').get(user_id=user_id)
+    user_role = user_ext.emp_role
 
     enquiry_number = request.GET.get('enquiry_number', '')
     consignment_number = request.GET.get('consignment_number', '')
@@ -291,9 +292,7 @@ def enquirynote_list(request):
         )
 
     created_by_filter = request.GET.get('created_by', '')
-
-    user_ext = User_extInfo.objects.get(user_id=user_id)
-    user_role_obj = user_ext.emp_role  # This is RoleInfo object
+    user_role_obj = user_role  # This is RoleInfo object
 
     # Extract actual role name safely
     role_name = str(user_role_obj).lower()
@@ -337,13 +336,13 @@ def enquirynote_list(request):
     )
 
     if has_search_filter:
-        total_filtered = enquirynote_queryset.count()
         # When searching/filtering (by date, enquiry no, vehicle, etc.), show ALL matching records without limit
-        paginator = Paginator(enquirynote_queryset, max(total_filtered, 1))
+        enquirynote_rows = list(enquirynote_queryset)
+        paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
     else:
         # Show only top 50 data records without pagination
-        enquirynote_slice = enquirynote_queryset[:50]
-        paginator = Paginator(enquirynote_slice, max(enquirynote_slice.count(), 1))
+        enquirynote_rows = list(enquirynote_queryset[:50])
+        paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
 
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number if page_number and str(page_number).isdigit() else 1)

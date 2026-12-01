@@ -318,7 +318,9 @@ def vehicle_allotment_nav(request, vehicle_allotment_id=0):
 def _render_vehicle_allotment_add(request, enquiry_id, form):
     user_id = request.session.get('ses_userID')
     first_name = request.session.get('first_name')
-    enquiry = EnquirynoteInfo.objects.filter(id=enquiry_id).first()
+    enquiry = EnquirynoteInfo.objects.select_related(
+        'en_customername', 'en_fromlocaion', 'en_tolocation'
+    ).filter(id=enquiry_id).first()
     if not enquiry:
         return redirect('enquirynote_list')
 
@@ -331,7 +333,7 @@ def _render_vehicle_allotment_add(request, enquiry_id, form):
 
     # Adding a new vehicle allotment to an enquiry should not be blocked by other trips
     is_invoiced = False
-    user_ext = User_extInfo.objects.filter(user_id=user_id).first()
+    user_ext = User_extInfo.objects.select_related('emp_role').filter(user_id=user_id).first()
     user_role = user_ext.emp_role.role_name if user_ext and user_ext.emp_role else "User"
 
     return render(request, "asset_mgt_app/vehicle_allotment_add.html", {
@@ -341,8 +343,11 @@ def _render_vehicle_allotment_add(request, enquiry_id, form):
         'enquiry_num_id': enquiry_id,
         'vehicle_allotment_list': Vehicle_allotmentInfo.objects.filter(
             va_enquirynumber=enquiry_id
+        ).select_related(
+            'va_enquirynumber', 'va_status', 'va_vehicletype', 'va_vehicletype_placed',
+            'va_vehiclenumber', 'va_vendor', 'va_vehiclesource', 'va_updated_by'
         ).order_by('-id'),
-        'vehicles_data': VehiclemasterInfo.objects.only('id', 'vm_registrationnumber').order_by(
+        'vehicles_data': VehiclemasterInfo.objects.only('id', 'vm_registrationnumber', 'vm_policyexpirydate').order_by(
             'vm_registrationnumber'),
         'customer_name': enquiry.en_customername.cu_name if enquiry.en_customername else "",
         'from_location': enquiry.en_fromlocaion.place_name if enquiry.en_fromlocaion else "",
@@ -375,8 +380,15 @@ def _render_vehicle_allotment_update(request, va, form):
     vehicle_category_name = env.env_vehiclecategory.vc_vehiclecategory if (env and env.env_vehiclecategory) else ""
     vehicle_category_id = env.env_vehiclecategory.id if (env and env.env_vehiclecategory) else ""
 
+    if env:
+        form.initial['va_sale'] = env.env_sale
+        form.initial['va_special_sale'] = env.env_special_sale
+        va.va_sale = env.env_sale
+        va.va_special_sale = env.env_special_sale
+
     curr_v_num = str(va.va_vehiclenumber.vm_registrationnumber if va.va_vehiclenumber else (va.va_vehiclenumber_mkt or '')).strip()
     is_invoiced = False
+    active_trip = None
     if curr_v_num:
         allotment_trips = TripdetailInfo.objects.filter(
             tr_enquirynumber=enquiry_id,
@@ -384,21 +396,14 @@ def _render_vehicle_allotment_update(request, va, form):
         )
         is_invoiced = TransInvoiceInfo.objects.filter(ti_trip__in=allotment_trips).exists() or allotment_trips.filter(
             tc_financestatus_id=10).exists()
-    user_ext = User_extInfo.objects.filter(user_id=user_id).first()
-    user_role = user_ext.emp_role.role_name if user_ext and user_ext.emp_role else "User"
+        active_trip = allotment_trips.exclude(
+            Q(tc_financestatus_id__in=[2, 3, 4, 5, 7, 9, 10, 11]) |
+            Q(tc_financestatus__status__icontains='Closed') |
+            Q(tr_operational_status_id__in=[2, 3, 4, 5, 7, 9, 10, 11])
+        ).select_related('tr_departedlocation', 'tr_reportedlocation').first()
 
-    active_trip = None
-    if va:
-        curr_v_num = str(va.va_vehiclenumber.vm_registrationnumber if va.va_vehiclenumber else (va.va_vehiclenumber_mkt or '')).strip()
-        if curr_v_num:
-            active_trip = TripdetailInfo.objects.filter(
-                tr_enquirynumber=enquiry_id,
-                tr_vehiclenumber__iexact=curr_v_num
-            ).exclude(
-                Q(tc_financestatus_id__in=[2, 3, 4, 5, 7, 9, 10, 11]) |
-                Q(tc_financestatus__status__icontains='Closed') |
-                Q(tr_operational_status_id__in=[2, 3, 4, 5, 7, 9, 10, 11])
-            ).select_related('tr_departedlocation', 'tr_reportedlocation').first()
+    user_ext = User_extInfo.objects.select_related('emp_role').filter(user_id=user_id).first()
+    user_role = user_ext.emp_role.role_name if user_ext and user_ext.emp_role else "User"
 
     return render(request, "asset_mgt_app/vehicle_allotment_add.html", {
         'first_name': first_name,
@@ -406,13 +411,15 @@ def _render_vehicle_allotment_update(request, va, form):
         'vehicle_allotment_form': form,
         'va': va,
         'active_trip': active_trip,
-        'all_places': Places.objects.all().order_by('place_name'),
+        'all_places': Places.objects.only('id', 'place_name').order_by('place_name'),
         'enquiry_num_id': enquiry_id,
         'vehicle_allotment_list': Vehicle_allotmentInfo.objects.filter(
             va_enquirynumber=enquiry_id
-        ).select_related('va_status', 'va_vehicletype', 'va_vehicletype_placed', 'va_vendor',
-                         'va_vehiclesource').order_by('-id'),
-        'vehicles_data': VehiclemasterInfo.objects.only('id', 'vm_registrationnumber').order_by(
+        ).select_related(
+            'va_enquirynumber', 'va_status', 'va_vehicletype', 'va_vehicletype_placed',
+            'va_vehiclenumber', 'va_vendor', 'va_vehiclesource', 'va_updated_by'
+        ).order_by('-id'),
+        'vehicles_data': VehiclemasterInfo.objects.only('id', 'vm_registrationnumber', 'vm_policyexpirydate').order_by(
             'vm_registrationnumber'),
         'customer_name': enquiry.en_customername.cu_name if enquiry.en_customername else "",
         'from_location': enquiry.en_fromlocaion.place_name if enquiry.en_fromlocaion else "",
@@ -443,51 +450,13 @@ def vehicle_allotment_add(request, enquiry_id=None, vehicle_allotment_id=0):
         va = Vehicle_allotmentInfo.objects.select_related(
             'va_enquirynumber', 'va_enquirynumber__en_customername',
             'va_enquirynumber__en_fromlocaion', 'va_enquirynumber__en_tolocation',
-            'va_status'
+            'va_status', 'va_vehiclenumber'
         ).get(pk=vehicle_allotment_id)
         enquiry_id = va.va_enquirynumber.id
 
         # Store correct enquiry ID in session
         request.session['ses_enquiry_id'] = enquiry_id
-        enquiry = va.va_enquirynumber  # ⬅ Fetch enquiry
-
         form = VehicleallotmentForm(instance=va)
-
-        # Override legacy DB values to always display live rate from Enquiry Note
-        env = Enquirynotevehicle.objects.filter(
-            env_enquirynumber_id=enquiry_id,
-            env_vehicletype_id=va.va_vehicletype_id or va.va_vehicletype_placed_id
-        ).select_related('env_vehiclecategory').first()
-        if not env:
-            env = Enquirynotevehicle.objects.filter(
-                env_enquirynumber_id=enquiry_id
-            ).select_related('env_vehiclecategory').first()
-
-        vehicle_category_name = env.env_vehiclecategory.vc_vehiclecategory if (env and env.env_vehiclecategory) else ""
-        vehicle_category_id = env.env_vehiclecategory.id if (env and env.env_vehiclecategory) else ""
-
-        if env:
-            form.initial['va_sale'] = env.env_sale
-            form.initial['va_special_sale'] = env.env_special_sale
-            # Override on the instance as well so the template directly rendering {{ va.va_sale }} gets the live rate
-            va.va_sale = env.env_sale
-            va.va_special_sale = env.env_special_sale
-
-        # (Invoicing check is handled inside _render_vehicle_allotment_update)
-
-        active_trip = None
-        if va:
-            curr_v_num = str(va.va_vehiclenumber.vm_registrationnumber if va.va_vehiclenumber else (va.va_vehiclenumber_mkt or '')).strip()
-            if curr_v_num:
-                active_trip = TripdetailInfo.objects.filter(
-                    tr_enquirynumber=enquiry_id,
-                    tr_vehiclenumber__iexact=curr_v_num
-                ).exclude(
-                    Q(tc_financestatus_id__in=[2, 3, 4, 5, 7, 9, 10, 11]) |
-                    Q(tc_financestatus__status__icontains='Closed') |
-                    Q(tr_operational_status_id__in=[2, 3, 4, 5, 7, 9, 10, 11])
-                ).select_related('tr_departedlocation', 'tr_reportedlocation').first()
-
         return _render_vehicle_allotment_update(request, va, form)
 
     # ---------- POST SAVE (ADD + UPDATE) ----------
