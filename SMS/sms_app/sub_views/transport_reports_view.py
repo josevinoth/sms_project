@@ -701,7 +701,10 @@ def get_trip_pl_data(trip, inv, trip_expenses, va_info, ab_bill, mb_bill, prorat
                 safe_num(details.get('loading_cost', 0)) +
                 safe_num(details.get('unloading_cost', 0)) +
                 safe_num(details.get('parking_cost', 0)) +
-                safe_num(details.get('halting_cost', 0))
+                safe_num(details.get('halting_cost', 0)) +
+                safe_num(details.get('weighment_cost', 0)) +
+                safe_num(details.get('handling_cost', 0)) +
+                safe_num(details.get('cancellation_cost', 0))
             )
         else:
             if va_info and trip.tr_vehiclenumber:
@@ -815,7 +818,7 @@ VENDOR_PL_MKT_MKT_HEADERS = [
     "Cancellation Charges","Selling", "Invoice No", "Vendor Name", "Bill No", "Trip Cost",
     "Toll Expenses", "Loading Expenses", "Unloading Expenses",
     "Weighment Expenses", "Halting Expenses", "Handling Expenses", "Parking Expenses",
-    "Buying", "Profit", "Profit % with Selling", "Profit % with Buying"
+    "Cancellation Expenses", "Buying", "Profit", "Profit % with Selling", "Profit % with Buying"
 ]
 
 OWN_VEHICLE_PL_HEADERS = [
@@ -1073,7 +1076,7 @@ TIME_ANALYSIS_HEADERS = [
 VENDOR_PL_ATTACHED_HEADERS = [
     "S No", "Date", "Cnote", "From", "To", "Customer", "Veh No", "Veh Type",
     "Trip Charges", "Toll charges", "Parking Charges", "Loading charges", "Unloading Charges",
-    "Weighment charges", "Halting Charges", "Handling Charges", "Selling", "Invoice No",
+    "Weighment charges", "Halting Charges", "Handling Charges", "Cancellation Charges", "Selling", "Invoice No",
     "Vendor Name", "Bill No", "Buy cost", "Toll Cost", "Parking Cost",
     "Loading cost", "Unloading cost", "Weighment cost", "Handling cost",
     "Halting cost", "RTO cost", "Batta cost",
@@ -3017,7 +3020,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
         'mb_bill_no', 'mb_selected_trips', 'mb_trip_details',
         'mb_trip_cost', 'mb_loading_cost', 'mb_unloading_cost',
         'mb_parking_cost', 'mb_halting_cost', 'mb_weighment_cost',
-        'mb_handling_cost', 'mb_total_cost', 'mb_vendor'
+        'mb_handling_cost', 'mb_cancellation_cost', 'mb_total_cost', 'mb_vendor'
     )
     bill_obj_map = {}
     for b in all_bills:
@@ -3087,7 +3090,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
 
         buying_trip_cost = 0.0
         buying_loading = buying_unloading = buying_weighment = buying_aai = 0.0
-        buying_toll = buying_halting = buying_handling = buying_parking = buying_rto = buying_batta = 0.0
+        buying_toll = buying_halting = buying_handling = buying_parking = buying_cancellation = buying_rto = buying_batta = 0.0
 
         if mb_bill:
             # Pull Buying Trip Cost and Expenses from Market Bill
@@ -3100,6 +3103,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
                 buying_halting = safe_num(details.get('halting_cost', 0))
                 buying_weighment = safe_num(details.get('weighment_cost', 0))
                 buying_handling = safe_num(details.get('handling_cost', 0))
+                buying_cancellation = safe_num(details.get('cancellation_cost', 0))
             else:
                 buying_trip_cost = safe_num(mb_bill.mb_trip_cost)
                 buying_loading = safe_num(mb_bill.mb_loading_cost)
@@ -3108,6 +3112,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
                 buying_halting = safe_num(mb_bill.mb_halting_cost)
                 buying_weighment = safe_num(getattr(mb_bill, 'mb_weighment_cost', 0))
                 buying_handling = safe_num(getattr(mb_bill, 'mb_handling_cost', 0))
+                buying_cancellation = safe_num(getattr(mb_bill, 'mb_cancellation_cost', 0))
         else:
             # Fallback when trip does not have a Market Bill yet
             if allotment:
@@ -3157,6 +3162,8 @@ def vendor_p_l_mkt_report_ajax_view(request):
                     if not e.de_weighmentcost: buying_weighment += cost_val
                 elif "bata" in exp_type_str or "batta" in exp_type_str:
                     if not e.de_battacost: buying_batta += cost_val
+                elif "cancel" in exp_type_str:
+                    buying_cancellation += cost_val
 
             if trip.tr_vehiclesource_id == 3:  # MARKET
                 buying_loading += safe_num(trip.tc_loadingcost)
@@ -3166,11 +3173,12 @@ def vendor_p_l_mkt_report_ajax_view(request):
                 buying_parking += safe_num(trip.tc_parkingcost)
                 buying_halting += (safe_num(trip.tc_haltingcost))
                 buying_handling += safe_num(trip.tc_handlingcost)
+                buying_cancellation += safe_num(trip.tc_cancellation)
 
         total_buying = (
                 buying_trip_cost + buying_loading + buying_unloading +
                 buying_weighment + buying_toll + buying_halting +
-                buying_handling + buying_parking + buying_rto + buying_batta
+                buying_handling + buying_parking + buying_cancellation + buying_rto + buying_batta
         )
 
         profit = total_selling - total_buying
@@ -3212,6 +3220,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
             buying_halting,
             buying_handling,
             buying_parking,
+            buying_cancellation,
             total_buying,
             round(profit, 2),
             f"{round(profit_pct_selling, 2)}%",
@@ -3409,7 +3418,7 @@ def vendor_p_l_mkt_report_export_view(request):
             'id', 'mb_bill_no', 'mb_selected_trips', 'mb_trip_details',
             'mb_trip_cost', 'mb_loading_cost', 'mb_unloading_cost',
             'mb_parking_cost', 'mb_halting_cost', 'mb_weighment_cost',
-            'mb_handling_cost', 'mb_total_cost', 'mb_vendor__vend_name'
+            'mb_handling_cost', 'mb_cancellation_cost', 'mb_total_cost', 'mb_vendor__vend_name'
         ):
             if b['mb_selected_trips']:
                 ids = [tid.strip() for tid in b['mb_selected_trips'].split(',') if tid.strip()]
@@ -3423,6 +3432,7 @@ def vendor_p_l_mkt_report_export_view(request):
                 d.mb_halting_cost = b['mb_halting_cost']
                 d.mb_weighment_cost = b.get('mb_weighment_cost', 0)
                 d.mb_handling_cost = b.get('mb_handling_cost', 0)
+                d.mb_cancellation_cost = b.get('mb_cancellation_cost', 0)
                 d.mb_vendor = b['mb_vendor__vend_name']
                 for tid in ids:
                     try:
@@ -3460,7 +3470,7 @@ def vendor_p_l_mkt_report_export_view(request):
             'A': 8, 'B': 14, 'C': 24, 'D': 22, 'E': 22, 'F': 28, 'G': 16, 'H': 20,
             'I': 14, 'J': 14, 'K': 14, 'L': 14, 'M': 14, 'N': 14, 'O': 14, 'P': 14, 'Q': 14, 'R': 16,
             'S': 16, 'T': 24, 'U': 16, 'V': 14, 'W': 14, 'X': 14, 'Y': 14, 'Z': 14,
-            'AA': 14, 'AB': 14, 'AC': 14, 'AD': 16, 'AE': 16, 'AF': 12, 'AG': 12
+            'AA': 14, 'AB': 14, 'AC': 14, 'AD': 14, 'AE': 16, 'AF': 16, 'AG': 12, 'AH': 12
         }
         for col_letter, width in col_widths.items():
             ws.column_dimensions[col_letter].width = width
@@ -3589,7 +3599,9 @@ def vendor_p_l_mkt_report_export_view(request):
             selling_unloading = safe_num(inv.ti_unloading_charges) if inv else (safe_num(trip.tc_unloadingcost) if getattr(trip, 'tc_unloadingcost_check', True) else 0.0)
             selling_weighment = safe_num(inv.ti_weighment_charges) if inv else (safe_num(trip.tc_weighmentcost) if getattr(trip, 'tc_weighmentcost_check', True) else 0.0)
 
-            halting_days = safe_num(trip.tc_no_of_days_halting) or 1.0
+            halting_days = safe_num(trip.tc_no_of_days_halting)
+            if halting_days <= 0:
+                halting_days = 1.0
             tc_day_cost = safe_num(trip.tc_haltingcost)
             if (getattr(trip, 'tc_total_halting_cost_check', False) or getattr(trip, 'tc_haltingcost_check', False)) and tc_day_cost > 0:
                 selling_halting = tc_day_cost * halting_days
@@ -3598,13 +3610,16 @@ def vendor_p_l_mkt_report_export_view(request):
             else:
                 selling_halting = 0.0
 
+            selling_supervisor = safe_num(inv.ti_docket_charges) if inv else (safe_num(trip.tc_supervisorcost) if getattr(trip, 'tc_supervisorcost_check', True) else 0.0)
             selling_handling = safe_num(inv.ti_handling_charges) if inv else (safe_num(trip.tc_handlingcost) if getattr(trip, 'tc_handlingcost_check', True) else 0.0)
             selling_parking = safe_num(inv.ti_parking_charges) if inv else (safe_num(trip.tc_parkingcost) if getattr(trip, 'tc_parkingcost_check', True) else 0.0)
+            selling_rto = safe_num(trip.tc_rtocost) if getattr(trip, 'tc_rtocost_check', True) else 0.0
+            selling_beta = safe_num(trip.tc_betacost) if getattr(trip, 'tc_betacost_check', True) else 0.0
             selling_cancellation = safe_num(inv.ti_cancellation_charges) if inv else (safe_num(trip.tc_cancellation) if getattr(trip, 'tc_cancellation_check', True) else 0.0)
 
-            total_selling = (selling_trip + selling_toll + selling_loading + selling_unloading +
+            total_selling = (selling_trip + selling_toll + selling_supervisor + selling_loading + selling_unloading +
                              selling_weighment + selling_halting + selling_handling + selling_parking +
-                             selling_cancellation)
+                             selling_rto + selling_beta + selling_cancellation)
 
             mb_bill = bill_obj_map.get(trip.id)
             bill_no_val = mb_bill.mb_bill_no if mb_bill else ""
@@ -3618,7 +3633,7 @@ def vendor_p_l_mkt_report_export_view(request):
 
             buying_trip_cost = 0.0
             buying_loading = buying_unloading = buying_weighment = 0.0
-            buying_toll = buying_halting = buying_handling = buying_parking = 0.0
+            buying_toll = buying_halting = buying_handling = buying_parking = buying_cancellation = buying_rto = buying_batta = 0.0
 
             if mb_bill:
                 if mb_bill.mb_trip_details and str(trip.id) in mb_bill.mb_trip_details:
@@ -3628,12 +3643,18 @@ def vendor_p_l_mkt_report_export_view(request):
                     buying_unloading = safe_num(details.get('unloading_cost', 0))
                     buying_parking = safe_num(details.get('parking_cost', 0))
                     buying_halting = safe_num(details.get('halting_cost', 0))
+                    buying_weighment = safe_num(details.get('weighment_cost', 0))
+                    buying_handling = safe_num(details.get('handling_cost', 0))
+                    buying_cancellation = safe_num(details.get('cancellation_cost', 0))
                 else:
                     buying_trip_cost = safe_num(mb_bill.mb_trip_cost)
                     buying_loading = safe_num(mb_bill.mb_loading_cost)
                     buying_unloading = safe_num(mb_bill.mb_unloading_cost)
                     buying_parking = safe_num(mb_bill.mb_parking_cost)
                     buying_halting = safe_num(mb_bill.mb_halting_cost)
+                    buying_weighment = safe_num(getattr(mb_bill, 'mb_weighment_cost', 0))
+                    buying_handling = safe_num(getattr(mb_bill, 'mb_handling_cost', 0))
+                    buying_cancellation = safe_num(getattr(mb_bill, 'mb_cancellation_cost', 0))
             else:
                 if allotment:
                     if allotment.va_vendor:
@@ -3656,27 +3677,46 @@ def vendor_p_l_mkt_report_export_view(request):
                     buying_loading += safe_num(e.de_loadingcost)
                     buying_unloading += safe_num(e.de_unloadingcost)
                     buying_weighment += safe_num(e.de_weighmentcost)
+                    buying_handling += safe_num(e.de_supervisorcost) + safe_num(getattr(e, 'de_handlingcost', 0))
                     buying_parking += safe_num(e.de_parkingcost)
+                    buying_rto += safe_num(e.de_rtocost)
+                    buying_batta += safe_num(e.de_battacost)
+
                     exp_type_str = str(e.de_expense_type).lower() if e.de_expense_type else ""
                     cost_val = safe_num(e.de_total_cost)
+
                     if "toll" in exp_type_str:
                         if not e.de_rtocost: buying_toll += cost_val
                     elif "halting" in exp_type_str:
                         buying_halting += cost_val
                     elif "handling" in exp_type_str or "supervisor" in exp_type_str:
                         if not (e.de_supervisorcost or getattr(e, 'de_handlingcost', 0)): buying_handling += cost_val
+                    elif "parking" in exp_type_str:
+                        if not e.de_parkingcost: buying_parking += cost_val
+                    elif "loading" in exp_type_str:
+                        if not e.de_loadingcost: buying_loading += cost_val
+                    elif "unloading" in exp_type_str:
+                        if not e.de_unloadingcost: buying_unloading += cost_val
+                    elif "weighment" in exp_type_str:
+                        if not e.de_weighmentcost: buying_weighment += cost_val
+                    elif "bata" in exp_type_str or "batta" in exp_type_str:
+                        if not e.de_battacost: buying_batta += cost_val
+                    elif "cancel" in exp_type_str:
+                        buying_cancellation += cost_val
 
-                buying_loading += safe_num(trip.tc_loadingcost)
-                buying_unloading += safe_num(trip.tc_unloadingcost)
-                buying_weighment += safe_num(trip.tc_weighmentcost)
-                buying_parking += safe_num(trip.tc_parkingcost)
-                buying_halting += safe_num(trip.tc_haltingcost)
-                buying_handling += safe_num(trip.tc_handlingcost)
+                if trip.tr_vehiclesource_id == 3:  # MARKET
+                    buying_loading += safe_num(trip.tc_loadingcost)
+                    buying_unloading += safe_num(trip.tc_unloadingcost)
+                    buying_weighment += safe_num(trip.tc_weighmentcost)
+                    buying_parking += safe_num(trip.tc_parkingcost)
+                    buying_halting += safe_num(trip.tc_haltingcost)
+                    buying_handling += safe_num(trip.tc_handlingcost)
+                    buying_cancellation += safe_num(trip.tc_cancellation)
 
             total_buying = (
                 buying_trip_cost + buying_loading + buying_unloading +
                 buying_weighment + buying_toll + buying_halting +
-                buying_handling + buying_parking
+                buying_handling + buying_parking + buying_cancellation + buying_rto + buying_batta
             )
 
             profit = total_selling - total_buying
@@ -3718,6 +3758,7 @@ def vendor_p_l_mkt_report_export_view(request):
                 round(buying_halting, 2),
                 round(buying_handling, 2),
                 round(buying_parking, 2),
+                round(buying_cancellation, 2),
                 round(total_buying, 2),
                 round(profit, 2),
                 f"{round(profit_pct_selling, 2)}%",
@@ -4595,6 +4636,7 @@ def vendor_p_l_attached_report_ajax_view(request):
             selling_weighment,
             selling_halting,
             selling_handling,
+            selling_cancellation,
             total_selling,
             safe_str(inv.ti_inv_no) if inv else "",
             vendor_name,
@@ -8305,7 +8347,10 @@ def customerwise_pl_report_export_view(request):
                         safe_num(details.get('loading_cost', 0)) +
                         safe_num(details.get('unloading_cost', 0)) +
                         safe_num(details.get('parking_cost', 0)) +
-                        safe_num(details.get('halting_cost', 0))
+                        safe_num(details.get('halting_cost', 0)) +
+                        safe_num(details.get('weighment_cost', 0)) +
+                        safe_num(details.get('handling_cost', 0)) +
+                        safe_num(details.get('cancellation_cost', 0))
                     )
                 else:
                     tc_tripcost = safe_num(va_info.va_specialbuy) if (va_info and safe_num(va_info.va_specialbuy) > 0) else 0.0

@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect
 
 from ..forms import SaleEnquiryForm
-from ..models import SaleEnquiry, RoleInfo, User_extInfo, SalesmultipleitemInfo, Mc_vehicletype
+from ..models import SaleEnquiry, SaleEnquiryTransportLane, RoleInfo, User_extInfo, SalesmultipleitemInfo, Mc_vehicletype, Places, VehicletypeInfo, Trans_info
 from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id
 from ..sub_models.customer_mod import CustomerInfo
 
@@ -19,7 +19,9 @@ def sale_enquiry_list(request):
     role_info = RoleInfo.objects.filter(role_name=role).first() if role else None
     role_id = role_info.id if role_info else 1
 
-    sale_enquiry_query = SaleEnquiry.objects.all()
+    sale_enquiry_query = SaleEnquiry.objects.select_related(
+        'customer_name', 'enquiry_source', 'branch', 'created_by', 'updated_by'
+    )
 
     if role_id not in [1, 3]:
         from django.db.models import Q
@@ -40,17 +42,27 @@ def sale_enquiry_list(request):
         sale_enquiry_query = sale_enquiry_query.filter(enquiry_date_time__date__lte=to_date)
 
     enquiry_list = sale_enquiry_query.order_by('-created_at')
-    
-    from ..models import SalesmultipleitemInfo
-    for enquiry in enquiry_list:
-        quotes = SalesmultipleitemInfo.objects.filter(sm_enquiry_num=enquiry)
-        enquiry.quote_count = quotes.count()
-        latest_quote = quotes.order_by('-sm_updated_at').first()
-        enquiry.latest_quote_status = latest_quote.sm_quote_status if latest_quote else '-'
 
     page_number = request.GET.get('page')
-    paginator = Paginator(enquiry_list, 10000)
+    paginator = Paginator(enquiry_list, 50)
     page_obj = paginator.get_page(page_number)
+
+    # Efficient batch quote fetching for the current page only
+    enquiry_ids = [e.id for e in page_obj]
+    if enquiry_ids:
+        from collections import defaultdict
+        quotes = SalesmultipleitemInfo.objects.filter(
+            sm_enquiry_num_id__in=enquiry_ids
+        ).select_related('sm_quote_status').order_by('sm_enquiry_num_id', '-sm_updated_at')
+
+        quotes_by_enquiry = defaultdict(list)
+        for q in quotes:
+            quotes_by_enquiry[q.sm_enquiry_num_id].append(q)
+
+        for enquiry in page_obj:
+            eq_quotes = quotes_by_enquiry.get(enquiry.id, [])
+            enquiry.quote_count = len(eq_quotes)
+            enquiry.latest_quote_status = eq_quotes[0].sm_quote_status if eq_quotes else '-'
     
     context = {
         'first_name': first_name,
@@ -58,6 +70,73 @@ def sale_enquiry_list(request):
         'page_obj': page_obj,
     }
     return render(request, "asset_mgt_app/sale_enquiry_list.html", context)
+
+
+def _save_transport_lanes(enquiry_instance, post_data):
+    """Save additional Transport lanes submitted with a SaleEnquiry."""
+    from decimal import Decimal, InvalidOperation
+
+    cust_types = post_data.getlist('tr_lane_customer_type[]')
+    veh_types = post_data.getlist('tr_lane_veh_type[]')
+    from_locs = post_data.getlist('tr_lane_from[]')
+    to_locs = post_data.getlist('tr_lane_to[]')
+    no_vehs = post_data.getlist('tr_lane_no_veh[]')
+    avg_trips = post_data.getlist('tr_lane_trips[]')
+    tonnages = post_data.getlist('tr_lane_tonnage[]')
+    rfq_dates = post_data.getlist('tr_lane_rfq_closed_date[]')
+    remarks_list = post_data.getlist('tr_lane_remarks[]')
+
+    row_count = max(
+        len(cust_types), len(veh_types), len(from_locs), len(to_locs),
+        len(no_vehs), len(avg_trips), len(tonnages), len(rfq_dates), len(remarks_list), 0
+    )
+    SaleEnquiryTransportLane.objects.filter(enquiry=enquiry_instance).delete()
+
+    lanes_to_create = []
+    sr = 1
+    for i in range(row_count):
+        ct_raw = (cust_types[i] if i < len(cust_types) else '').strip()
+        vt = (veh_types[i] if i < len(veh_types) else '').strip()
+        fl = (from_locs[i] if i < len(from_locs) else '').strip()
+        tl = (to_locs[i] if i < len(to_locs) else '').strip()
+        nv_raw = (no_vehs[i] if i < len(no_vehs) else '').strip()
+        tr_raw = (avg_trips[i] if i < len(avg_trips) else '').strip()
+        tn_raw = (tonnages[i] if i < len(tonnages) else '').strip()
+        rfq_raw = (rfq_dates[i] if i < len(rfq_dates) else '').strip()
+        rem = (remarks_list[i] if i < len(remarks_list) else '').strip()
+
+        if not any([ct_raw, vt, fl, tl, nv_raw, tr_raw, tn_raw, rfq_raw, rem]):
+            continue
+
+        ct_id = int(ct_raw) if ct_raw.isdigit() else None
+        nv_val = int(nv_raw) if nv_raw.isdigit() else None
+        tr_val = int(tr_raw) if tr_raw.isdigit() else None
+        tn_val = None
+        if tn_raw:
+            try:
+                tn_val = Decimal(tn_raw)
+            except (InvalidOperation, ValueError):
+                tn_val = None
+
+        lanes_to_create.append(
+            SaleEnquiryTransportLane(
+                enquiry=enquiry_instance,
+                sr_no=sr,
+                customer_type_id=ct_id,
+                veh_type=vt,
+                from_location=fl,
+                to_location=tl,
+                no_of_vehicles=nv_val,
+                avg_trips_per_month=tr_val,
+                tonnage=tn_val,
+                rfq_closed_date=rfq_raw or None,
+                remarks=rem,
+            )
+        )
+        sr += 1
+
+    if lanes_to_create:
+        SaleEnquiryTransportLane.objects.bulk_create(lanes_to_create)
 
 
 @login_required(login_url='login_page')
@@ -81,6 +160,10 @@ def sale_enquiry_add(request, enquiry_id=0):
             'enquiry_id': enquiry_id,
             'first_name': first_name,
             'mc_vehicle_types': Mc_vehicletype.objects.all().order_by('mc_vehicletype'),
+            'places': Places.objects.all().order_by('place_name'),
+            'veh_types': VehicletypeInfo.objects.all().order_by('vt_vehicletype'),
+            'tr_customer_types': Trans_info.objects.all(),
+            'transport_lanes': enquiry.transport_lanes.all() if enquiry_id != 0 else [],
         }
         
         if enquiry_id != 0:
@@ -108,6 +191,7 @@ def sale_enquiry_add(request, enquiry_id=0):
                 
                 enquiry_instance.created_by_id = user_id
                 enquiry_instance.save()
+                _save_transport_lanes(enquiry_instance, request.POST)
                 
                 messages.success(request, 'Record Saved Successfully')
                 return redirect(f'/SMS/sale_enquiry_update/{enquiry_instance.id}')
@@ -128,6 +212,7 @@ def sale_enquiry_add(request, enquiry_id=0):
                         enquiry_instance.mc_vehicle_type = dropdown_val
                 enquiry_instance.updated_by_id = user_id
                 enquiry_instance.save()
+                _save_transport_lanes(enquiry_instance, request.POST)
                 messages.success(request, 'Record Updated Successfully')
             else:
                 messages.error(request, 'Record Not Saved. Please Enter All Required Fields')
