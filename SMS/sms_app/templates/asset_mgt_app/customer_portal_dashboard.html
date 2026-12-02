@@ -524,7 +524,27 @@
                 font-size: 0.75rem;
             }
         }
+
+        .factory-tab {
+            padding: 0.45rem 1rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid var(--glass-border);
+            background: var(--glass);
+            color: #cbd5e1;
+            transition: all 0.2s ease;
+        }
+
+        .factory-tab.active {
+            border-color: #00f2fe;
+            background: rgba(0, 242, 254, 0.16);
+            color: #00f2fe;
+        }
     </style>
+    <link id="portalLightTheme" rel="stylesheet" href="{% static 'customer_portal_light.css' %}">
+    <script src="{% static 'customer_portal_theme.js' %}"></script>
 </head>
 
 <body>
@@ -623,6 +643,24 @@
             {{ message }}
         </div>
         {% endfor %}
+        {% endif %}
+
+        {% if factory_tabs %}
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+            <span style="font-size: 0.82rem; color: #94a3b8; font-weight: 600; margin-right: 0.25rem;">
+                <i class="fas fa-industry"></i> Factory:
+            </span>
+            <a href="{% url 'customer_dashboard' %}"
+               class="factory-tab{% if not selected_plant %} active{% endif %}">
+                All
+            </a>
+            {% for plant in factory_tabs %}
+            <a href="{% url 'customer_dashboard' %}?plant={{ plant|urlencode }}"
+               class="factory-tab{% if selected_plant|lower == plant|lower %} active{% endif %}">
+                {{ plant }}
+            </a>
+            {% endfor %}
+        </div>
         {% endif %}
 
         <div class="stats-grid">

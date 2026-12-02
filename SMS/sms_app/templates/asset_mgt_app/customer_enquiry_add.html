@@ -541,6 +541,8 @@
             }
         }
     </style>
+    <link id="portalLightTheme" rel="stylesheet" href="{% static 'customer_portal_light.css' %}">
+    <script src="{% static 'customer_portal_theme.js' %}"></script>
 </head>
 
 <body>
@@ -570,18 +572,24 @@
         </div>
         <ul class="nav-links">
             <li><a href="{% url 'customer_dashboard' %}">Dashboard</a></li>
-            <li><a href="{% url 'customer_enquiry_list' %}">My Shipments</a></li>
+            <li><a href="{% url 'customer_enquiry_list' %}">My Bookings</a></li>
+            <li><a href="{% url 'customer_dmr_report' %}">DMR Report</a></li>
             <li><a href="{% url 'customer_documents' %}">Documents</a></li>
             <li><a href="{% url 'customer_support' %}">Support</a></li>
             <li><a href="{% url 'customer_profile' %}">Profile</a></li>
         </ul>
-        <div style="display: flex; align-items: center; gap: 0.8rem;">
-            <div
-                style="width: 36px; height: 36px; background: linear-gradient(var(--primary), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--dark); font-size: 0.85rem;">
+        <div class="user-profile" style="display: flex; align-items: center; gap: 0.9rem;">
+            <span id="currentTime" style="color: #64748b; font-size: 0.9rem;"></span>
+            <a href="javascript:location.reload();" title="Refresh"
+                style="color: #64748b; text-decoration: none; font-size: 1.05rem;">
+                <i class="fas fa-sync-alt"></i>
+            </a>
+            <div class="user-avatar"
+                style="width: 36px; height: 36px; background: linear-gradient(var(--primary), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #ffffff; font-size: 0.85rem;">
                 {{ request.user.username|make_list|first|upper }}
             </div>
             <a href="{% url 'logout_page' %}?is_customer=1&business_id={{ customer.cu_business_sol.id|default:'2' }}" title="Logout"
-                style="color: #94a3b8; text-decoration: none; font-size: 1.1rem;"><i
+                style="color: #475569; text-decoration: none; font-size: 1.1rem;"><i
                     class="fas fa-sign-out-alt"></i></a>
         </div>
     </nav>
@@ -648,9 +656,23 @@
                             {% if portal_ctx.is_factory and portal_ctx.assigned_plant %}readonly{% endif %}>
                     </div>
                     <div class="form-group">
-                        <label>Buyer Name</label>
-                        <input type="text" name="buyer_name" placeholder="e.g. PVH, GAP"
-                            value="{{ enquiry.en_buyer_name|default:'' }}">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                            <label style="margin-bottom: 0;">Buyer Name</label>
+                            <button type="button" onclick="toggleMasterAdd('buyerAddBox')" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #111827; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; cursor: pointer;">+ Add New</button>
+                        </div>
+                        <select name="buyer_name" id="buyer_name">
+                            <option value="">Select Buyer</option>
+                            {% for b in buyer_masters %}
+                            <option value="{{ b.buyer_name }}" {% if enquiry.en_buyer_name == b.buyer_name %}selected{% endif %}>{{ b.buyer_name }}</option>
+                            {% endfor %}
+                            {% if enquiry.en_buyer_name %}
+                            <option value="{{ enquiry.en_buyer_name }}" id="buyerFallbackOpt">{{ enquiry.en_buyer_name }}</option>
+                            {% endif %}
+                        </select>
+                        <div id="buyerAddBox" style="display: none; margin-top: 6px; gap: 6px;">
+                            <input type="text" id="newBuyerName" placeholder="Enter new buyer name (e.g. PVH, GAP)" style="flex: 1;">
+                            <button type="button" onclick="savePortalMaster('buyer')" style="background: #1e293b; color: #fff; border: none; border-radius: 8px; padding: 0 12px; font-weight: 600; cursor: pointer;">Save</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Reference PO No</label>
@@ -689,51 +711,85 @@
             <!-- Section 3: Route & Contacts -->
             <div class="form-section">
                 <div class="form-grid">
-                    <div class="form-group">
+                    <div class="form-group" style="position: relative;">
                         <label><i class="fas fa-map-marker-alt" style="color: var(--success); margin-right: 4px;"></i>
                             Origin <span style="color: #ef4444;">*</span></label>
-                        <select name="from_location" id="from_location" required>
-                            <option value="">Select Origin</option>
-                            {% for place in places %}
-                            <option value="{{ place.id }}" {% if enquiry.en_fromlocaion_id == place.id %}selected{% endif %}>{{ place.place_name }}</option>
-                            {% endfor %}
-                        </select>
+                        <input type="hidden" name="from_location" id="from_location" value="{{ enquiry.en_fromlocaion_id|default:'' }}">
+                        <div class="searchable-place-wrap">
+                            <input type="text" id="from_location_search" placeholder="Search Origin..." autocomplete="off"
+                                   value="{% if enquiry.en_fromlocaion %}{{ enquiry.en_fromlocaion.place_name }}{% endif %}" required>
+                            <div id="from_location_list" class="searchable-place-list"></div>
+                        </div>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" style="position: relative;">
                         <label><i class="fas fa-map-marker-alt" style="color: #ef4444; margin-right: 4px;"></i>
                             Destination <span style="color: #ef4444;">*</span></label>
-                        <select name="to_location" id="to_location" required>
-                            <option value="">Select Destination</option>
-                            {% for place in places %}
-                            <option value="{{ place.id }}" {% if enquiry.en_tolocation_id == place.id %}selected{% endif %}>{{ place.place_name }}</option>
-                            {% endfor %}
-                        </select>
+                        <input type="hidden" name="to_location" id="to_location" value="{{ enquiry.en_tolocation_id|default:'' }}">
+                        <div class="searchable-place-wrap">
+                            <input type="text" id="to_location_search" placeholder="Search Destination..." autocomplete="off"
+                                   value="{% if enquiry.en_tolocation %}{{ enquiry.en_tolocation.place_name }}{% endif %}" required>
+                            <div id="to_location_list" class="searchable-place-list"></div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="form-grid" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--glass-border);">
-                    <div class="form-group">
-                        <label>Pickup Contact Name</label>
-                        <input type="text" name="pickup_contact_name" placeholder="Contact person at origin" 
-                               value="{{ enquiry.en_pickup_contact_name|default:'' }}">
+                <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--glass-border);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Select Saved Pickup Contact</label>
+                        <button type="button" onclick="toggleMasterAdd('pickupAddBox')" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #111827; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; cursor: pointer;">+ Add New</button>
                     </div>
-                    <div class="form-group">
-                        <label>Pickup Mobile No.</label>
-                        <input type="text" name="pickup_contact_mobile" placeholder="Mobile number at origin" 
-                               value="{{ enquiry.en_pickup_contact_mobile|default:'' }}">
+                    <select id="pickupContactMaster" onchange="applyContactMaster('pickup')" style="margin-bottom: 0.65rem;">
+                        <option value="">-- Select from Pickup Contact Master --</option>
+                        {% for c in pickup_contacts %}
+                        <option value="{{ c.id }}" data-name="{{ c.contact_name }}" data-mobile="{{ c.mobile_no }}" {% if enquiry.en_pickup_contact_name == c.contact_name and enquiry.en_pickup_contact_mobile == c.mobile_no %}selected{% endif %}>{{ c.contact_name }} ({{ c.mobile_no }})</option>
+                        {% endfor %}
+                    </select>
+                    <div id="pickupAddBox" style="display: none; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 0.65rem;">
+                        <input type="text" id="newPickupName" placeholder="Pickup contact name">
+                        <input type="text" id="newPickupMobile" placeholder="Mobile number">
+                        <button type="button" onclick="savePortalMaster('pickup')" style="background: #1e293b; color: #fff; border: none; border-radius: 8px; padding: 0 12px; font-weight: 600; cursor: pointer;">Save</button>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Pickup Contact Name</label>
+                            <input type="text" name="pickup_contact_name" id="pickup_contact_name" placeholder="Contact person at origin" 
+                                   value="{{ enquiry.en_pickup_contact_name|default:'' }}">
+                        </div>
+                        <div class="form-group">
+                            <label>Pickup Mobile No.</label>
+                            <input type="text" name="pickup_contact_mobile" id="pickup_contact_mobile" placeholder="Mobile number at origin" 
+                                   value="{{ enquiry.en_pickup_contact_mobile|default:'' }}">
+                        </div>
                     </div>
                 </div>
                 
-                <div class="form-grid" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--glass-border);">
-                    <div class="form-group">
-                        <label>Delivery Contact Name</label>
-                        <input type="text" name="delivery_contact_name" placeholder="Contact person at destination" 
-                               value="{{ enquiry.en_delivery_contact_name|default:'' }}">
+                <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--glass-border);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Select Saved Delivery Contact</label>
+                        <button type="button" onclick="toggleMasterAdd('deliveryAddBox')" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #111827; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; cursor: pointer;">+ Add New</button>
                     </div>
-                    <div class="form-group">
-                        <label>Delivery Mobile No.</label>
-                        <input type="text" name="delivery_contact_mobile" placeholder="Mobile number at destination" 
-                               value="{{ enquiry.en_delivery_contact_mobile|default:'' }}">
+                    <select id="deliveryContactMaster" onchange="applyContactMaster('delivery')" style="margin-bottom: 0.65rem;">
+                        <option value="">-- Select from Delivery Contact Master --</option>
+                        {% for c in delivery_contacts %}
+                        <option value="{{ c.id }}" data-name="{{ c.contact_name }}" data-mobile="{{ c.mobile_no }}" {% if enquiry.en_delivery_contact_name == c.contact_name and enquiry.en_delivery_contact_mobile == c.mobile_no %}selected{% endif %}>{{ c.contact_name }} ({{ c.mobile_no }})</option>
+                        {% endfor %}
+                    </select>
+                    <div id="deliveryAddBox" style="display: none; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 0.65rem;">
+                        <input type="text" id="newDeliveryName" placeholder="Delivery contact name">
+                        <input type="text" id="newDeliveryMobile" placeholder="Mobile number">
+                        <button type="button" onclick="savePortalMaster('delivery')" style="background: #1e293b; color: #fff; border: none; border-radius: 8px; padding: 0 12px; font-weight: 600; cursor: pointer;">Save</button>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Delivery Contact Name</label>
+                            <input type="text" name="delivery_contact_name" id="delivery_contact_name" placeholder="Contact person at destination" 
+                                   value="{{ enquiry.en_delivery_contact_name|default:'' }}">
+                        </div>
+                        <div class="form-group">
+                            <label>Delivery Mobile No.</label>
+                            <input type="text" name="delivery_contact_mobile" id="delivery_contact_mobile" placeholder="Mobile number at destination" 
+                                   value="{{ enquiry.en_delivery_contact_mobile|default:'' }}">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -792,12 +848,15 @@
                         <input type="text" name="voyage_no" placeholder="Voyage No" value="{{ enquiry.en_voyage_no|default:'' }}">
                     </div>
                     <div class="form-group">
-                        <label>BL Cutoff</label>
+                        <label>Airport/CFS Cutoff Date</label>
                         <input type="datetime-local" name="bl_cutoff" value="{% if enquiry.en_bl_cutoff %}{{ enquiry.en_bl_cutoff|date:'Y-m-d\TH:i' }}{% endif %}">
                     </div>
                 </div>
                 {% endif %}
-                <div class="form-grid-3" style="margin-top: 1rem;">
+                <div style="margin-top: 1rem;">
+                    <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;">Cargo Details</span>
+                </div>
+                <div class="form-grid-3" style="margin-top: 0.65rem;">
                     <div class="form-group">
                         <label>Pieces</label>
                         <input type="number" name="no_of_pcs" id="no_of_pcs" placeholder="0"
@@ -805,22 +864,17 @@
                     </div>
                     <div class="form-group">
                         <label>Weight (Kg)</label>
-                        <input type="text" name="weight" placeholder="e.g. 5000"
+                        <input type="text" name="weight" id="weight" placeholder="e.g. 5000"
                             value="{{ enquiry.en_weight|default:'' }}">
                     </div>
                     <div class="form-group">
-                        <label>Dimensions (LxWxH in mm)</label>
-                        <input type="text" name="dimensions" id="dimensions" placeholder="e.g. 1200x800x1000"
-                            value="{{ enquiry.en_dimensions|default:'' }}">
+                        <label>CBM</label>
+                        <input type="text" name="cbm" id="cbm" placeholder="e.g. 2.5" value="{{ enquiry.en_cbm|default:'' }}">
                     </div>
                 </div>
 
-                <div class="form-grid-3" style="margin-top: 1rem;">
-                    <div class="form-group">
-                        <label>CBM <small style="color:var(--primary);">(Auto-calc)</small></label>
-                        <input type="text" name="cbm" id="cbm" placeholder="e.g. 2.5" value="{{ enquiry.en_cbm|default:'' }}">
-                    </div>
-                    <div class="form-group" style="grid-column: span 2;">
+                <div class="form-grid" style="margin-top: 1rem;">
+                    <div class="form-group" style="grid-column: 1 / -1;">
                         <label>Special Requirements</label>
                         <input type="text" name="cargo_details" placeholder="Any specific cargo or vehicle info"
                             value="{{ enquiry.en_consignmentdetails|default:'' }}">
@@ -881,62 +935,196 @@
             document.body.style.overflow = '';
         }
 
-        // CBM Calculation
-        function calculateCBM() {
-            var dimEl = document.getElementById('dimensions');
-            var pcsEl = document.getElementById('no_of_pcs');
-            var cbmEl = document.getElementById('cbm');
-            
-            if (!dimEl || !pcsEl || !cbmEl) return;
-            
-            // Remove commas (thousands separators), replace non-numeric chars with space
-            var dimStr = dimEl.value.replace(/,/g, '');
-            var pcs = parseInt(pcsEl.value) || 1;
-            
-            // Extract all numbers (including decimals)
-            var numbers = dimStr.match(/[0-9.]+/g);
-            
-            if (numbers && numbers.length >= 3) {
-                var l = parseFloat(numbers[0]);
-                var w = parseFloat(numbers[1]);
-                var h = parseFloat(numbers[2]);
-                
-                if (!isNaN(l) && !isNaN(w) && !isNaN(h)) {
-                    // CBM Formula: (L_mm * W_mm * H_mm * pcs) / 1,000,000,000
-                    var cbm = (l * w * h * pcs) / 1000000000;
-                    cbmEl.value = cbm.toFixed(3);
-                }
-            } else if (!dimEl.value) {
-                cbmEl.value = ""; // Clear CBM if dimensions cleared
-            }
+        function toggleMasterAdd(boxId) {
+            var el = document.getElementById(boxId);
+            if (!el) return;
+            var isHidden = (el.style.display === 'none' || !el.style.display);
+            el.style.display = isHidden ? (boxId === 'buyerAddBox' ? 'flex' : 'grid') : 'none';
         }
 
-        var dimEl = document.getElementById('dimensions');
-        var pcsEl = document.getElementById('no_of_pcs');
-        if(dimEl) dimEl.addEventListener('input', calculateCBM);
-        if(pcsEl) pcsEl.addEventListener('input', calculateCBM);
-    </script>
+        function applyContactMaster(type) {
+            var sel = document.getElementById(type === 'pickup' ? 'pickupContactMaster' : 'deliveryContactMaster');
+            if (!sel) return;
+            var opt = sel.options[sel.selectedIndex];
+            if (!opt || !opt.value) return;
+            var nameInput = document.getElementById(type === 'pickup' ? 'pickup_contact_name' : 'delivery_contact_name');
+            var mobileInput = document.getElementById(type === 'pickup' ? 'pickup_contact_mobile' : 'delivery_contact_mobile');
+            if (nameInput) nameInput.value = opt.getAttribute('data-name') || '';
+            if (mobileInput) mobileInput.value = opt.getAttribute('data-mobile') || '';
+        }
 
-    <!-- jQuery and Select2 -->
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script>
-        $(document).ready(function() {
-            $('#from_location').select2({
-                placeholder: "Select Origin",
-                width: '100%'
-            });
-            $('#to_location').select2({
-                placeholder: "Select Destination",
-                width: '100%'
-            });
+        function savePortalMaster(type) {
+            var csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || '';
+            var fd = new FormData();
+            fd.append('master_type', type);
+            if (type === 'buyer') {
+                var bVal = (document.getElementById('newBuyerName')?.value || '').trim();
+                if (!bVal) { alert('Please enter a buyer name.'); return; }
+                fd.append('name', bVal);
+            } else if (type === 'pickup') {
+                var pName = (document.getElementById('newPickupName')?.value || '').trim();
+                var pMob = (document.getElementById('newPickupMobile')?.value || '').trim();
+                if (!pName || !pMob) { alert('Please enter both pickup contact name and mobile.'); return; }
+                fd.append('name', pName);
+                fd.append('mobile', pMob);
+            } else {
+                var dName = (document.getElementById('newDeliveryName')?.value || '').trim();
+                var dMob = (document.getElementById('newDeliveryMobile')?.value || '').trim();
+                if (!dName || !dMob) { alert('Please enter both delivery contact name and mobile.'); return; }
+                fd.append('name', dName);
+                fd.append('mobile', dMob);
+            }
 
-            // Prevent Select2 from blocking HTML5 required validation
-            $('select').on('select2:close', function (e) {
-                $(this).valid();
+            fetch("{% url 'customer_portal_master_save' %}", {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrf },
+                body: fd
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (!data.success) { alert(data.error || 'Failed to save'); return; }
+                if (type === 'buyer') {
+                    var sel = document.getElementById('buyer_name');
+                    if (sel) {
+                        var existing = Array.from(sel.options).find(function(o) { return o.value === data.name; });
+                        if (!existing) {
+                            existing = new Option(data.name, data.name, true, true);
+                            sel.add(existing);
+                        }
+                        sel.value = data.name;
+                    }
+                    document.getElementById('newBuyerName').value = '';
+                    document.getElementById('buyerAddBox').style.display = 'none';
+                } else {
+                    var selId = type === 'pickup' ? 'pickupContactMaster' : 'deliveryContactMaster';
+                    var sel = document.getElementById(selId);
+                    if (sel) {
+                        var opt = new Option(data.name + ' (' + data.mobile + ')', data.id, true, true);
+                        opt.setAttribute('data-name', data.name);
+                        opt.setAttribute('data-mobile', data.mobile);
+                        sel.add(opt);
+                        sel.value = data.id;
+                        applyContactMaster(type);
+                    }
+                    document.getElementById(type === 'pickup' ? 'newPickupName' : 'newDeliveryName').value = '';
+                    document.getElementById(type === 'pickup' ? 'newPickupMobile' : 'newDeliveryMobile').value = '';
+                    document.getElementById(type === 'pickup' ? 'pickupAddBox' : 'deliveryAddBox').style.display = 'none';
+                }
+            })
+            .catch(function() { alert('Error saving master entry.'); });
+        }
+
+        // Remove duplicate fallback buyer option if already present in master list
+        (function() {
+            var sel = document.getElementById('buyer_name');
+            var fb = document.getElementById('buyerFallbackOpt');
+            if (sel && fb) {
+                var dup = Array.from(sel.options).some(function(o) { return o !== fb && o.value === fb.value; });
+                if (dup) fb.remove();
+            }
+        })();
+        // Clean Searchable Place Dropdown (Origin & Destination)
+        var PORTAL_PLACES = [
+            {% for place in places %}
+            { id: "{{ place.id }}", name: "{{ place.place_name|escapejs }}" }{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        function initSearchablePlace(hiddenId, inputId, listId) {
+            var hiddenEl = document.getElementById(hiddenId);
+            var inputEl = document.getElementById(inputId);
+            var listEl = document.getElementById(listId);
+            if (!hiddenEl || !inputEl || !listEl) return;
+
+            function renderList(filterText) {
+                var q = (filterText || '').trim().toLowerCase();
+                var matches = PORTAL_PLACES.filter(function(p) {
+                    return !q || p.name.toLowerCase().indexOf(q) !== -1;
+                }).slice(0, 80);
+                listEl.innerHTML = '';
+                if (!matches.length) {
+                    var empty = document.createElement('div');
+                    empty.className = 'searchable-place-empty';
+                    empty.textContent = 'No matching location';
+                    listEl.appendChild(empty);
+                } else {
+                    matches.forEach(function(p) {
+                        var item = document.createElement('div');
+                        item.className = 'searchable-place-item' + (hiddenEl.value === p.id ? ' selected' : '');
+                        item.textContent = p.name;
+                        item.addEventListener('mousedown', function(e) {
+                            e.preventDefault();
+                            hiddenEl.value = p.id;
+                            inputEl.value = p.name;
+                            inputEl.setCustomValidity('');
+                            listEl.style.display = 'none';
+                        });
+                        listEl.appendChild(item);
+                    });
+                }
+                listEl.style.display = 'block';
+            }
+
+            inputEl.addEventListener('focus', function() {
+                renderList(inputEl.value);
             });
-        });
+            inputEl.addEventListener('input', function() {
+                hiddenEl.value = '';
+                renderList(inputEl.value);
+            });
+            inputEl.addEventListener('blur', function() {
+                setTimeout(function() {
+                    listEl.style.display = 'none';
+                    if (!hiddenEl.value && inputEl.value.trim()) {
+                        var exact = PORTAL_PLACES.find(function(p) {
+                            return p.name.toLowerCase() === inputEl.value.trim().toLowerCase();
+                        });
+                        if (exact) {
+                            hiddenEl.value = exact.id;
+                            inputEl.value = exact.name;
+                        }
+                    }
+                }, 150);
+            });
+        }
+
+        initSearchablePlace('from_location', 'from_location_search', 'from_location_list');
+        initSearchablePlace('to_location', 'to_location_search', 'to_location_list');
+
+        var bookingFormEl = document.querySelector('form');
+        if (bookingFormEl) {
+            bookingFormEl.addEventListener('submit', function(e) {
+                var fromH = document.getElementById('from_location');
+                var fromS = document.getElementById('from_location_search');
+                var toH = document.getElementById('to_location');
+                var toS = document.getElementById('to_location_search');
+                if (fromH && fromS && !fromH.value) {
+                    e.preventDefault();
+                    fromS.focus();
+                    alert('Please select a valid Origin from the search list.');
+                    return false;
+                }
+                if (toH && toS && !toH.value) {
+                    e.preventDefault();
+                    toS.focus();
+                    alert('Please select a valid Destination from the search list.');
+                    return false;
+                }
+            });
+        }
     </script>
+    <style>
+        .searchable-place-wrap { position: relative; }
+        .searchable-place-list {
+            display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+            max-height: 220px; overflow-y: auto; background: #1e293b; border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); z-index: 999;
+        }
+        .searchable-place-item { padding: 9px 12px; font-size: 0.92rem; color: #f8fafc; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .searchable-place-item:hover, .searchable-place-item.selected { background: rgba(0, 242, 254, 0.16); color: #00f2fe; font-weight: 600; }
+        .searchable-place-empty { padding: 10px 12px; font-size: 0.88rem; color: #94a3b8; }
+    </style>
+
 </body>
 
 </html>

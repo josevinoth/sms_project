@@ -45,7 +45,7 @@
         }
 
         .container {
-            max-width: 98%;
+            max-width: 1380px;
             margin: 0 auto;
             padding: 1rem;
         }
@@ -964,8 +964,8 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 0.45rem;
-            padding-top: 0.5rem;
+            gap: 0.65rem;
+            padding: 0.75rem 1.45rem;
             border-top: 1px solid rgba(255, 255, 255, 0.055);
         }
 
@@ -1076,12 +1076,58 @@
         .sc-right {
             display: flex;
             align-items: center;
-            gap: 1.1rem;
+            gap: 1.5rem;
+            row-gap: 0.75rem;
             flex-wrap: wrap;
         }
 
         .sc-meta-date {
             display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            text-align: left;
+        }
+
+        .sc-dates-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.85rem 2.25rem;
+            padding: 0.75rem 0 0.15rem;
+            margin-top: 0.65rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .toolbar-date-input {
+            padding: 0.5rem 0.65rem;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid var(--glass-border);
+            color: #f8fafc;
+            color-scheme: dark;
+        }
+
+        .toolbar-filter-btn {
+            padding: 0.52rem 0.9rem;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 242, 254, 0.4);
+            background: rgba(0, 242, 254, 0.14);
+            color: #00f2fe;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .toolbar-reset-btn {
+            padding: 0.52rem 0.75rem;
+            border-radius: 10px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
             flex-direction: column;
             gap: 1px;
             text-align: right;
@@ -1167,8 +1213,8 @@
             display: grid;
             grid-template-columns: minmax(140px, 1.1fr) minmax(170px, 1.3fr) minmax(140px, 1fr) auto auto auto;
             align-items: center;
-            gap: 0.9rem;
-            padding: 0.72rem 1.25rem;
+            gap: 1.25rem;
+            padding: 1rem 1.45rem;
             background: rgba(15, 23, 42, 0.52);
             border-top: 1px solid rgba(255, 255, 255, 0.07);
         }
@@ -1198,14 +1244,14 @@
 
         .sc-vehicles-table th {
             background: rgba(255, 255, 255, 0.03);
-            padding: 0.58rem 1.1rem;
+            padding: 0.85rem 1.35rem;
             font-size: 0.7rem;
             color: #94a3b8;
             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
         }
 
         .sc-vehicles-table td {
-            padding: 0.65rem 1.1rem;
+            padding: 0.85rem 1.35rem;
             font-size: 0.85rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.045);
         }
@@ -1232,6 +1278,8 @@
             }
         }
     </style>
+    <link id="portalLightTheme" rel="stylesheet" href="{% static 'customer_portal_light.css' %}">
+    <script src="{% static 'customer_portal_theme.js' %}"></script>
 </head>
 
 <body>
@@ -1326,13 +1374,28 @@
         {% endfor %}
         {% endif %}
 
-        <div class="toolbar-row">
-            <div class="search-box">
-                <form method="GET" action="{% url 'customer_enquiry_list' %}">
+        <div class="toolbar-row" style="flex-wrap: wrap; gap: 0.75rem;">
+            <form method="GET" action="{% url 'customer_enquiry_list' %}" style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; flex: 1;">
+                {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+                {% if approval_filter %}<input type="hidden" name="approval" value="{{ approval_filter }}">{% endif %}
+                <div class="search-box" style="min-width: 240px; flex: 1;">
                     <i class="fas fa-search"></i>
                     <input type="text" name="q" value="{{ search_query }}" placeholder="Search by Trip #, Vehicle, or Location...">
-                </form>
-            </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.45rem;">
+                    <input type="date" name="date_from" value="{{ date_from }}" title="From Date" class="toolbar-date-input">
+                    <span style="color: #94a3b8; font-size: 0.8rem;">to</span>
+                    <input type="date" name="date_to" value="{{ date_to }}" title="To Date" class="toolbar-date-input">
+                    <button type="submit" class="toolbar-filter-btn">
+                        <i class="fas fa-filter"></i> Filter
+                    </button>
+                    {% if date_from or date_to or search_query %}
+                    <a href="{% url 'customer_enquiry_list' %}" class="toolbar-reset-btn">
+                        Reset
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
             <div class="filter-pills">
                 <a href="{% url 'customer_enquiry_list' %}" class="filter-pill {% if not status_filter and not approval_filter %}active{% endif %}">
                     <i class="fas fa-layer-group"></i> All
@@ -1403,38 +1466,6 @@
                         </div>
 
                         <div class="sc-right">
-                            <div class="sc-meta-date">
-                                <span class="sc-meta-label">Booked</span>
-                                <span class="sc-meta-value">{{ item.enq.en_created_at|date:"d M Y" }}</span>
-                            </div>
-                            <div class="sc-meta-date">
-                                <span class="sc-meta-label">Veh Req</span>
-                                <span class="sc-meta-value">{{ item.enq.en_pickupdatetime|date:"d M Y, H:i"|default:"-" }}</span>
-                            </div>
-                            <div class="sc-meta-date">
-                                <span class="sc-meta-label">Req Delivery</span>
-                                <span class="sc-meta-value" style="color: #38bdf8;">{{ item.enq.en_requested_delivery_time|date:"d M Y, H:i"|default:"-" }}</span>
-                            </div>
-                            {% if item.enq.en_otd_cutoff %}
-                            <div class="sc-meta-date">
-                                <span class="sc-meta-label">OTD Cutoff</span>
-                                <span class="sc-meta-value" style="color: #fbbf24;">{{ item.enq.en_otd_cutoff|date:"d M Y, H:i" }}</span>
-                            </div>
-                            {% endif %}
-                            {% if item.enq.en_bl_cutoff %}
-                            <div class="sc-meta-date">
-                                <span class="sc-meta-label">BL Cutoff</span>
-                                <span class="sc-meta-value" style="color: #f472b6;">{{ item.enq.en_bl_cutoff|date:"d M Y, H:i" }}</span>
-                            </div>
-                            {% endif %}
-                            {% if item.consignment_id %}
-                            <a href="{% url 'consignment_note_pdf' item.consignment_id %}" target="_blank" class="sc-action-btn" style="background: rgba(0,242,254,0.1); border: 1px solid rgba(0,242,254,0.3); color: var(--primary);" title="View Consignment Note">
-                                <i class="fas fa-file-pdf"></i> {{ item.cnote }}
-                            </a>
-                            {% elif item.cnote and item.cnote != '-' %}
-                            <span class="sc-dept-badge">{{ item.cnote }}</span>
-                            {% endif %}
-
                             <div class="sc-actions">
                                 {% if item.enq.en_status_id != 8 %}
                                     {% if not item.enq.en_is_approved and portal_ctx.is_logistics %}
@@ -1456,6 +1487,33 @@
                                 {% endif %}
                             </div>
                         </div>
+                    </div>
+
+                    <div class="sc-dates-strip">
+                        <div class="sc-meta-date">
+                            <span class="sc-meta-label">Booked</span>
+                            <span class="sc-meta-value">{{ item.enq.en_created_at|date:"d M Y" }}</span>
+                        </div>
+                        <div class="sc-meta-date">
+                            <span class="sc-meta-label">Veh Req</span>
+                            <span class="sc-meta-value">{{ item.enq.en_pickupdatetime|date:"d M Y, H:i"|default:"-" }}</span>
+                        </div>
+                        <div class="sc-meta-date">
+                            <span class="sc-meta-label">Req Delivery</span>
+                            <span class="sc-meta-value">{{ item.enq.en_requested_delivery_time|date:"d M Y, H:i"|default:"-" }}</span>
+                        </div>
+                        {% if item.enq.en_otd_cutoff %}
+                        <div class="sc-meta-date">
+                            <span class="sc-meta-label">OTD Cutoff</span>
+                            <span class="sc-meta-value">{{ item.enq.en_otd_cutoff|date:"d M Y, H:i" }}</span>
+                        </div>
+                        {% endif %}
+                        {% if item.enq.en_bl_cutoff %}
+                        <div class="sc-meta-date">
+                            <span class="sc-meta-label">Airport/CFS Cutoff</span>
+                            <span class="sc-meta-value">{{ item.enq.en_bl_cutoff|date:"d M Y, H:i" }}</span>
+                        </div>
+                        {% endif %}
                     </div>
 
                     {% if item.enq.en_buyer_name or item.enq.en_po_numbers or item.enq.en_no_of_pcs or item.enq.en_weight or item.enq.en_cbm or item.enq.en_consignmentdetails or item.enq.en_vehicledetails or item.enq.en_shipment_type or item.enq.en_vessel_name %}
@@ -1499,7 +1557,7 @@
                 </div>
 
                 <!-- Card Body: Vehicles / Status (flush, zero dead space when collapsed) -->
-                {% if item.vehicles|length > 1 %}
+                {% if item.vehicles|length > 0 %}
                     <div id="trucks-row-{{ forloop.counter }}" class="sc-vehicles-table-wrap" style="display: block;">
                         <table class="sc-vehicles-table">
                             <thead>
@@ -1539,6 +1597,11 @@
                                         </button>
                                     </td>
                                     <td>
+                                        {% if v.cnote_id %}
+                                        <a href="{% url 'consignment_note_pdf' v.cnote_id %}" target="_blank" style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.3rem 0.7rem; border-radius:8px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; text-decoration:none; font-size:0.78rem; font-weight:600; margin-right:4px;">
+                                            <i class="fas fa-file-invoice"></i> C-Note
+                                        </a>
+                                        {% endif %}
                                         {% if v.pod_trip_id %}
                                         <a href="{% url 'download_pod' v.pod_trip_id %}" style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.3rem 0.7rem; border-radius:8px; background:rgba(239,68,68,0.15); color:#fca5a5; text-decoration:none; font-size:0.78rem; font-weight:600;">
                                             <i class="fas fa-file-pdf"></i> POD
@@ -1549,7 +1612,7 @@
                                         <a href="{{ v.track_link }}" target="_blank" style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.3rem 0.7rem; border-radius:8px; background:rgba(16,185,129,0.15); border:1px solid #10b981; color:#10b981; text-decoration:none; font-size:0.78rem; font-weight:600;">
                                             <i class="fas fa-satellite-dish"></i> Track
                                         </a>
-                                        {% else %}
+                                        {% elif not v.cnote_id %}
                                         <span style="color: #64748b;">-</span>
                                         {% endif %}
                                     </td>
@@ -1582,7 +1645,7 @@
                         </table>
                     </div>
 
-                    {% elif item.vehicles|length == 1 %}
+                    {% elif item.vehicles|length == 99999 %}
                     <div class="sc-single-vehicle-bar">
                         <div style="display: flex; align-items: center; gap: 0.6rem;">
                             <i class="fas fa-truck" style="color: #38bdf8;"></i>
@@ -1607,6 +1670,11 @@
                             </button>
                         </div>
                         <div>
+                            {% if item.vehicles.0.cnote_id %}
+                            <a href="{% url 'consignment_note_pdf' item.vehicles.0.cnote_id %}" target="_blank" style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.32rem 0.75rem; border-radius:8px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; text-decoration:none; font-size:0.8rem; font-weight:600; margin-right:4px;">
+                                <i class="fas fa-file-invoice"></i> C-Note
+                            </a>
+                            {% endif %}
                             {% if item.vehicles.0.pod_trip_id %}
                             <a href="{% url 'download_pod' item.vehicles.0.pod_trip_id %}" style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.32rem 0.75rem; border-radius:8px; background:rgba(239,68,68,0.15); color:#fca5a5; text-decoration:none; font-size:0.8rem; font-weight:600;">
                                 <i class="fas fa-file-pdf"></i> POD
