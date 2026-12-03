@@ -1662,6 +1662,35 @@ def build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc,
     return wb, template_key
 
 
+def _filter_trips_by_global_search(trips_qs, search_value, headers, template_key, cust_name):
+    """Filter trips across all rendered columns in the DMR table, with ORM fallback for very large sets."""
+    sv = (search_value or '').strip().lower()
+    if not sv:
+        return list(trips_qs)
+
+    total = trips_qs.order_by().values('id').distinct().count()
+    if total <= 2500:
+        all_trips = list(trips_qs)
+        if not all_trips:
+            return []
+        rows, trip_groups = get_dmr_rows(
+            all_trips, headers, template_key, cust_name,
+            start_idx=1, return_groups=True, consolidate_merged=True
+        )
+        matched = []
+        for trip, (r_start, r_end) in zip(all_trips, trip_groups):
+            trip_matched = False
+            for r_idx in range(r_start, r_end + 1):
+                if any(sv in str(cell).lower() for cell in rows[r_idx] if cell is not None):
+                    trip_matched = True
+                    break
+            if trip_matched:
+                matched.append(trip)
+        return matched
+
+    return list(trips_qs.filter(build_dmr_search_filter(search_value)).distinct())
+
+
 def _get_filtered_dmr_trips(params, customer_id, dept_id, dept_name, from_loc, to_loc, customer_obj, template_id):
     """Build, filter, sort, and slice the DMR TripdetailInfo queryset to match the UI DataTable."""
     today_dt = date.today()
@@ -1711,12 +1740,10 @@ def _get_filtered_dmr_trips(params, customer_id, dept_id, dept_name, from_loc, t
         )
 
     search_value = (params.get('search') or params.get('search[value]') or '').strip()
-    if search_value:
-        qs = qs.filter(build_dmr_search_filter(search_value)).distinct()
 
     cust_name = customer_obj.cu_name if customer_obj else ""
     cust_id = customer_obj.id if customer_obj else None
-    headers, _ = get_dmr_headers(
+    headers, template_key = get_dmr_headers(
         cust_name, dept_name, from_loc, to_loc,
         customer_id=cust_id, dept_id=dept_id, template_id=template_id
     )
@@ -1767,12 +1794,21 @@ def _get_filtered_dmr_trips(params, customer_id, dept_id, dept_name, from_loc, t
         else:
             qs = qs.order_by(DMR_EFFECTIVE_DATE_EXPR.asc(nulls_last=True))
 
-    if length != -1:
-        trips = list(qs[start : start + length])
-        start_idx = start + 1
+    if search_value:
+        matched_trips = _filter_trips_by_global_search(qs, search_value, headers, template_key, cust_name)
+        if length != -1:
+            trips = matched_trips[start : start + length]
+            start_idx = start + 1
+        else:
+            trips = matched_trips[start:] if start > 0 else matched_trips
+            start_idx = start + 1 if start > 0 else 1
     else:
-        trips = list(qs[start:]) if start > 0 else list(qs)
-        start_idx = start + 1 if start > 0 else 1
+        if length != -1:
+            trips = list(qs[start : start + length])
+            start_idx = start + 1
+        else:
+            trips = list(qs[start:]) if start > 0 else list(qs)
+            start_idx = start + 1 if start > 0 else 1
 
     return trips, start_idx, from_date, month, year
 
@@ -2083,17 +2119,20 @@ def trip_report_ajax(request):
 
     records_total = trips.order_by().values('id').distinct().count()
 
-    # Search filtering
+    # Search filtering across all rendered columns
     if search_value:
-        trips = trips.filter(build_dmr_search_filter(search_value)).distinct()
-
-    records_filtered = trips.order_by().values('id').distinct().count()
-
-    # Pagination
-    if length != -1:
-        paginated = list(trips[start:start + length])
+        matched_trips = _filter_trips_by_global_search(trips, search_value, headers, template_key, cust_name)
+        records_filtered = len(matched_trips)
+        if length != -1:
+            paginated = matched_trips[start:start + length]
+        else:
+            paginated = matched_trips[start:]
     else:
-        paginated = list(trips[start:])
+        records_filtered = records_total
+        if length != -1:
+            paginated = list(trips[start:start + length])
+        else:
+            paginated = list(trips[start:])
 
     # Build rows for current page (consolidate_merged=True respects template merge_identical_cells toggle)
     data_rows = get_dmr_rows(paginated, headers, template_key, cust_name, start_idx=start + 1, consolidate_merged=True)
