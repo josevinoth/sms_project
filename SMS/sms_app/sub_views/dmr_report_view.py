@@ -1662,30 +1662,18 @@ def build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc,
     return wb, template_key
 
 
-@login_required(login_url='login_page')
-def export_dmr_excel(request):
-    customer_id = request.GET.get('customer_id') or request.GET.get('dmr_customer')
-    dept_id = request.GET.get('customer_department') or request.GET.get('dept_id')
+def _get_filtered_dmr_trips(params, customer_id, dept_id, dept_name, from_loc, to_loc, customer_obj, template_id):
+    """Build, filter, sort, and slice the DMR TripdetailInfo queryset to match the UI DataTable."""
     today_dt = date.today()
     default_from_date = date(today_dt.year, today_dt.month, 1).strftime('%Y-%m-%d')
-    if 'from_date' in request.GET:
-        from_date = (request.GET.get('from_date') or '').strip()
+    if 'from_date' in params:
+        from_date = (params.get('from_date') or '').strip()
     else:
         from_date = default_from_date
-    to_date = (request.GET.get('to_date') or '').strip()
-    month = request.GET.get('month')
-    year = request.GET.get('year')
-    from_loc = request.GET.get('from_location')
-    to_loc = request.GET.get('to_location')
-    branch = (request.GET.get('branch') or '').strip().upper()
-
-    customer_obj = None
-    if customer_id:
-        try:
-            customer_obj = CustomerInfo.objects.get(id=customer_id)
-        except CustomerInfo.DoesNotExist:
-            messages.error(request, "Customer not found.")
-            return redirect('trip_report')
+    to_date = (params.get('to_date') or '').strip()
+    month = params.get('month')
+    year = params.get('year')
+    branch = (params.get('branch') or '').strip().upper()
 
     qs = TripdetailInfo.objects.filter(
         BASE_DMR_Q,
@@ -1706,46 +1694,46 @@ def export_dmr_excel(request):
     if dept_id:
         try:
             qs = qs.filter(tr_enquirynumber__en_customerdepartment_id=int(dept_id))
-        except:
+        except Exception:
             qs = qs.filter(tr_enquirynumber__en_customerdepartment__icontains=str(dept_id))
 
     # Filter based on reported date in loading point (tr_departeddate_pickup, fallback to tr_departeddate)
     qs = apply_dmr_date_filter(qs, from_date_str=from_date, to_date_str=to_date, month=month, year=year)
 
-    if from_loc: qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
-    if to_loc: qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if from_loc:
+        qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
+    if to_loc:
+        qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
     if branch in ('MAA', 'BLR'):
         qs = qs.filter(
             Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
             Q(tr_tripnumber__icontains=branch)
         )
 
-    search_value = request.GET.get('search', '').strip()
+    search_value = (params.get('search') or params.get('search[value]') or '').strip()
     if search_value:
         qs = qs.filter(build_dmr_search_filter(search_value)).distinct()
 
-    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first() if dept_id else None
-    dept_name = str(department) if department else None
-
-    template_id = request.GET.get('dmr_template') or request.GET.get('template_id')
     cust_name = customer_obj.cu_name if customer_obj else ""
     cust_id = customer_obj.id if customer_obj else None
-    headers, template_key = get_dmr_headers(cust_name, dept_name, from_loc, to_loc, customer_id=cust_id, dept_id=dept_id, template_id=template_id)
+    headers, _ = get_dmr_headers(
+        cust_name, dept_name, from_loc, to_loc,
+        customer_id=cust_id, dept_id=dept_id, template_id=template_id
+    )
 
-    # Slicing and Ordering based on DataTable view / page length
     try:
-        start = int(request.GET.get('start', 0))
+        start = int(params.get('start', 0))
     except (ValueError, TypeError):
         start = 0
 
     try:
-        length = int(request.GET.get('length', -1))
+        length = int(params.get('length', -1))
     except (ValueError, TypeError):
         length = -1
 
     try:
-        order_col_idx = int(request.GET.get('order[0][column]') or 0)
-        order_dir = request.GET.get('order[0][dir]', 'asc').lower()
+        order_col_idx = int(params.get('order[0][column]') or 0)
+        order_dir = (params.get('order[0][dir]') or 'asc').lower()
     except Exception:
         order_col_idx, order_dir = 0, 'asc'
 
@@ -1786,6 +1774,32 @@ def export_dmr_excel(request):
         trips = list(qs[start:]) if start > 0 else list(qs)
         start_idx = start + 1 if start > 0 else 1
 
+    return trips, start_idx, from_date, month, year
+
+
+@login_required(login_url='login_page')
+def export_dmr_excel(request):
+    customer_id = request.GET.get('customer_id') or request.GET.get('dmr_customer')
+    dept_id = request.GET.get('customer_department') or request.GET.get('dept_id')
+    from_loc = request.GET.get('from_location')
+    to_loc = request.GET.get('to_location')
+
+    customer_obj = None
+    if customer_id:
+        try:
+            customer_obj = CustomerInfo.objects.get(id=customer_id)
+        except CustomerInfo.DoesNotExist:
+            messages.error(request, "Customer not found.")
+            return redirect('trip_report')
+
+    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first() if dept_id else None
+    dept_name = str(department) if department else None
+    template_id = request.GET.get('dmr_template') or request.GET.get('template_id')
+
+    trips, start_idx, _, _, _ = _get_filtered_dmr_trips(
+        request.GET, customer_id, dept_id, dept_name, from_loc, to_loc, customer_obj, template_id
+    )
+
     wb, template_key = build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc, trips, start_idx=start_idx, template_id=template_id)
 
     excel_file = BytesIO()
@@ -1807,86 +1821,49 @@ def trip_send_email(request):
         messages.error(request, "Invalid request.")
         return redirect(request.META.get('HTTP_REFERER', '/'))
 
-    customer_id = request.POST.get('customer_id')
+    customer_id = request.POST.get('customer_id') or request.POST.get('dmr_customer')
     dept_id = request.POST.get('customer_department') or request.POST.get('dept_id')
-    today_dt = date.today()
-    default_from_date = date(today_dt.year, today_dt.month, 1).strftime('%Y-%m-%d')
-    if 'from_date' in request.POST:
-        from_date = (request.POST.get('from_date') or '').strip()
-    else:
-        from_date = default_from_date
-    to_date = (request.POST.get('to_date') or '').strip()
-    month = request.POST.get('month')
-    year = request.POST.get('year')
     from_loc = request.POST.get('from_location')
     to_loc = request.POST.get('to_location')
-    branch = (request.POST.get('branch') or '').strip().upper()
     recipient = request.POST.get('recipient', "")
     cc = request.POST.get('cc', "") or request.POST.get('cc_emails', "") or request.POST.get('cc_recipient', "")
     subject = request.POST.get('subject', "")
     message_body = request.POST.get('message', "")
 
-    if not customer_id:
-        messages.error(request, "Please select a customer.")
-        return redirect('trip_report')
+    recipient_list = [x.strip() for x in recipient.split(",") if x.strip()]
+    if not recipient_list:
+        messages.error(request, "Please enter at least one recipient email.")
+        return redirect(request.META.get('HTTP_REFERER', '/'))
 
-    try:
-        customer_obj = CustomerInfo.objects.get(id=customer_id)
-    except CustomerInfo.DoesNotExist:
-        messages.error(request, "Customer not found.")
-        return redirect('trip_report')
-
-    # Query Trips
-    qs = TripdetailInfo.objects.filter(
-        BASE_DMR_Q,
-        tr_enquirynumber__en_customername_id=customer_id,
-    ).select_related(
-        'tr_enquirynumber',
-        'tr_enquirynumber__en_customername',
-        'tr_enquirynumber__en_customerdepartment',
-        'tr_enquirynumber__en_fromlocaion',
-        'tr_enquirynumber__en_tolocation',
-        'tr_consignmentnumber',
-        'tr_departedlocation',
-        'tr_reportedlocation',
-        'tc_financestatus'
-    ).order_by(DMR_EFFECTIVE_DATE_EXPR.asc(nulls_last=True))
-
-    if dept_id:
+    customer_obj = None
+    if customer_id:
         try:
-            qs = qs.filter(tr_enquirynumber__en_customerdepartment_id=int(dept_id))
-        except:
-            qs = qs.filter(tr_enquirynumber__en_customerdepartment__icontains=str(dept_id))
+            customer_obj = CustomerInfo.objects.get(id=customer_id)
+        except CustomerInfo.DoesNotExist:
+            messages.error(request, "Customer not found.")
+            return redirect('trip_report')
 
-    # Filter based on reported date in loading point (tr_departeddate_pickup, fallback to tr_departeddate)
-    qs = apply_dmr_date_filter(qs, from_date_str=from_date, to_date_str=to_date, month=month, year=year)
-
-    if from_loc: qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
-    if to_loc: qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
-    if branch in ('MAA', 'BLR'):
-        qs = qs.filter(
-            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
-            Q(tr_tripnumber__icontains=branch)
-        )
-
-    trips = list(qs)
-
-    # Identify Template
-    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first()
+    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first() if dept_id else None
     dept_name = str(department) if department else None
-
     template_id = request.POST.get('dmr_template') or request.POST.get('template_id')
-    wb, template_key = build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc, trips, template_id=template_id)
+
+    trips, start_idx, from_date, month, year = _get_filtered_dmr_trips(
+        request.POST, customer_id, dept_id, dept_name, from_loc, to_loc, customer_obj, template_id
+    )
+
+    wb, template_key = build_dmr_excel_workbook(
+        customer_obj, dept_id, dept_name, from_loc, to_loc, trips, start_idx=start_idx, template_id=template_id
+    )
 
     excel_file = BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
 
-    recipient_list = [x.strip() for x in recipient.split(",") if x.strip()]
+    cust_label = customer_obj.cu_name if customer_obj else "All_Customers"
     cc_list = [x.strip() for x in cc.split(",") if x.strip()]
     subject = subject.strip() if subject else ""
     if not subject or "STUDIO" in subject.upper():
-        subject = f"{customer_obj.cu_name} - DMR Report"
+        subject = f"{cust_label} - DMR Report"
     message = message_body.replace("\n", "<br>")
 
     try:
@@ -1897,34 +1874,35 @@ def trip_send_email(request):
             recipient_list=recipient_list,
             attachment=excel_file,
             attachment_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            file_name=f"{customer_obj.cu_name}_DMR_Report.xlsx",
+            file_name=f"{cust_label}_DMR_Report.xlsx",
             cc_list=cc_list
         )
-        # Log DMR send in DmrInfo table
-        try:
-            log_month = int(month) if (month and str(month).isdigit() and int(month) > 0) else None
-            log_year = int(year) if (year and str(year).isdigit() and int(year) > 0) else None
-            if not log_month and from_date:
-                try:
-                    parsed_dt = datetime.strptime(from_date, "%Y-%m-%d").date()
-                    log_month = parsed_dt.month
-                    log_year = parsed_dt.year
-                except Exception:
-                    pass
-            from ..sub_models.DmrInfo_report import DmrInfo
-            DmrInfo.objects.create(
-                dmr_customer=customer_obj,
-                dmr_department=department if isinstance(department, CustomerdepartmentInfo) else None,
-                dmr_month=log_month,
-                dmr_year=log_year,
-                dmr_recipient=", ".join(recipient_list),
-                dmr_cc=", ".join(cc_list),
-                dmr_subject=subject,
-                dmr_trip_count=len(trips),
-                dmr_sent_by=request.user if (request.user and request.user.is_authenticated) else None
-            )
-        except Exception as log_err:
-            print(f"Error logging DMR send: {log_err}")
+        # Log DMR send in DmrInfo table (requires customer_obj)
+        if customer_obj:
+            try:
+                log_month = int(month) if (month and str(month).isdigit() and int(month) > 0) else None
+                log_year = int(year) if (year and str(year).isdigit() and int(year) > 0) else None
+                if not log_month and from_date:
+                    try:
+                        parsed_dt = datetime.strptime(from_date, "%Y-%m-%d").date()
+                        log_month = parsed_dt.month
+                        log_year = parsed_dt.year
+                    except Exception:
+                        pass
+                from ..sub_models.DmrInfo_report import DmrInfo
+                DmrInfo.objects.create(
+                    dmr_customer=customer_obj,
+                    dmr_department=department if isinstance(department, CustomerdepartmentInfo) else None,
+                    dmr_month=log_month,
+                    dmr_year=log_year,
+                    dmr_recipient=", ".join(recipient_list),
+                    dmr_cc=", ".join(cc_list),
+                    dmr_subject=subject,
+                    dmr_trip_count=len(trips),
+                    dmr_sent_by=request.user if (request.user and request.user.is_authenticated) else None
+                )
+            except Exception as log_err:
+                print(f"Error logging DMR send: {log_err}")
 
         messages.success(request, "DMR Report sent successfully.")
     except Exception as e:

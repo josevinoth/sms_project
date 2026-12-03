@@ -169,6 +169,11 @@
                         <input type="hidden" name="from_location" value="{{ from_location }}">
                         <input type="hidden" name="to_location" value="{{ to_location }}">
                         <input type="hidden" name="branch" id="modal_branch" value="{{ selected_branch }}">
+                        <input type="hidden" name="search" id="modal_search" value="">
+                        <input type="hidden" name="start" id="modal_start" value="0">
+                        <input type="hidden" name="length" id="modal_length" value="-1">
+                        <input type="hidden" name="order[0][column]" id="modal_order_col" value="0">
+                        <input type="hidden" name="order[0][dir]" id="modal_order_dir" value="asc">
 
                         <div class="form-group-modern mb-3">
                             <label class="form-label-modern">Customer</label>
@@ -177,7 +182,7 @@
 
                         <div class="form-group-modern mb-3">
                             <label class="form-label-modern">Recipient Emails (comma separated)</label>
-                            <input type="text" name="recipient" id="recipient" class="form-control form-control-modern" placeholder="user@example.com, manager@example.com" autocomplete="section-to email" data-lpignore="true">
+                            <input type="text" name="recipient" id="recipient" class="form-control form-control-modern" placeholder="user@example.com, manager@example.com" autocomplete="section-to email" data-lpignore="true" required>
                         </div>
 
                         <div class="form-group-modern mb-3">
@@ -300,8 +305,7 @@ function initTripTable() {
     });
 }
 
-function downloadDmrExcel() {
-    var custId = $('#id_dmr_customer').val() || "{{ customer_id }}";
+function getTripTableState() {
     var pageInfo = tripTable ? tripTable.page.info() : null;
     var start = pageInfo ? pageInfo.start : 0;
     var length = pageInfo ? pageInfo.length : 10;
@@ -320,6 +324,19 @@ function downloadDmrExcel() {
     var orderCol = (order && order.length && order[0].length) ? order[0][0] : dateColIdx;
     var orderDir = (order && order.length && order[0].length > 1) ? order[0][1] : 'asc';
 
+    return {
+        start: start,
+        length: length,
+        search: searchVal,
+        orderCol: orderCol,
+        orderDir: orderDir
+    };
+}
+
+function downloadDmrExcel() {
+    var custId = $('#id_dmr_customer').val() || "{{ customer_id }}";
+    var tableState = getTripTableState();
+
     var params = {
         customer_id: custId,
         customer_department: $('#id_customer_department').val() || "{{ dept_id }}",
@@ -331,11 +348,11 @@ function downloadDmrExcel() {
         year: $('#id_year').val() || "{{ selected_year }}",
         from_location: $('#id_from_location').val() || "{{ from_location }}",
         to_location: $('#id_to_location').val() || "{{ to_location }}",
-        search: searchVal,
-        start: start,
-        length: length,
-        'order[0][column]': orderCol,
-        'order[0][dir]': orderDir
+        search: tableState.search,
+        start: tableState.start,
+        length: tableState.length,
+        'order[0][column]': tableState.orderCol,
+        'order[0][dir]': tableState.orderDir
     };
 
     var $btn = $('#btn_direct_excel_export');
@@ -507,33 +524,31 @@ $(document).ready(function () {
         const fromLoc = $("#id_from_location").val();
         const toLoc = $("#id_to_location").val();
         const branch = $("#id_branch").val() || "";
-
-        console.log("customerId =", customerId);
-        console.log("departmentId =", departmentId);
-
-        if (!customerId) {
-            alert("Please select customer in the main filter before emailing.");
-            return;
-        }
+        const tableState = getTripTableState();
 
         // Transfer values to the modal's hidden inputs
-        $("#sendDmrEmailModal input[name='customer_id']").val(customerId);
-        $("#sendDmrEmailModal input[name='customer_department']").val(departmentId);
-        $("#sendDmrEmailModal input[name='dmr_template']").val(templateId);
-        $("#sendDmrEmailModal input[name='from_date']").val(fromDate);
-        $("#sendDmrEmailModal input[name='to_date']").val(toDate);
+        $("#sendDmrEmailModal input[name='customer_id']").val(customerId || "");
+        $("#sendDmrEmailModal input[name='customer_department']").val(departmentId || "");
+        $("#sendDmrEmailModal input[name='dmr_template']").val(templateId || "");
+        $("#sendDmrEmailModal input[name='from_date']").val(fromDate || "");
+        $("#sendDmrEmailModal input[name='to_date']").val(toDate || "");
         $("#sendDmrEmailModal input[name='month']").val(month);
         $("#sendDmrEmailModal input[name='year']").val(year);
-        $("#sendDmrEmailModal input[name='from_location']").val(fromLoc);
-        $("#sendDmrEmailModal input[name='to_location']").val(toLoc);
+        $("#sendDmrEmailModal input[name='from_location']").val(fromLoc || "");
+        $("#sendDmrEmailModal input[name='to_location']").val(toLoc || "");
         $("#sendDmrEmailModal input[name='branch']").val(branch);
+        $("#modal_search").val(tableState.search);
+        $("#modal_start").val(tableState.start);
+        $("#modal_length").val(tableState.length);
+        $("#modal_order_col").val(tableState.orderCol);
+        $("#modal_order_dir").val(tableState.orderDir);
 
         // Update the visual disabled dropdown in the modal
-        $("#dmr_customer").val(customerId);
+        $("#dmr_customer").val(customerId || "");
 
         // Pre-fill Subject with Clean Customer DMR Report title
         const custText = $("#id_dmr_customer option:selected").text().trim();
-        if (custText && !custText.toLowerCase().includes("select")) {
+        if (customerId && custText && !custText.toLowerCase().includes("select")) {
             $("#subject").val(`${custText} - DMR Report`);
         } else {
             $("#subject").val("DMR Report");
@@ -541,6 +556,10 @@ $(document).ready(function () {
 
         $("#recipient").val("");
         $("#cc_recipient").val("");
+
+        if (!customerId) {
+            return;
+        }
 
         $.ajax({
             url: "{% url 'get_dmr_email_details' %}",
