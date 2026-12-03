@@ -951,7 +951,9 @@ def invoice_list_ajax(request):
             Q(bill_invoice_ref__icontains=search_value) |
             Q(bill_customer_name__cu_name__icontains=search_value) |
             Q(bill_customer_type__tb_trbusinesstype__icontains=search_value) |
-            Q(bill_status__status_title__icontains=search_value)
+            Q(bill_status__status_title__icontains=search_value) |
+            Q(bill_updated_by__first_name__icontains=search_value) |
+            Q(bill_updated_by__last_name__icontains=search_value)
         )
 
     recordsFiltered = queryset.count()
@@ -964,7 +966,7 @@ def invoice_list_ajax(request):
         'bill_customer_type__tb_trbusinesstype',
         'bill_e_invoice',
         'bill_total_post_gst',
-        'bill_updated_by__username',
+        'bill_updated_by__first_name',
         'bill_updated_at',
         'bill_status',
     ]
@@ -998,7 +1000,7 @@ def invoice_list_ajax(request):
             'bill_customer_type': str(invoiceinfo.bill_customer_type) if invoiceinfo.bill_customer_type else '',
             'bill_e_invoice': invoiceinfo.bill_e_invoice or 'None',
             'bill_total_post_gst': amount_badge,
-            'bill_updated_by': invoiceinfo.bill_updated_by.username if invoiceinfo.bill_updated_by else '',
+            'bill_updated_by': str(invoiceinfo.bill_updated_by) if invoiceinfo.bill_updated_by else '',
             'bill_updated_at': timezone.localtime(invoiceinfo.bill_updated_at).strftime(
                 '%b %d, %Y, %I:%M %p') if invoiceinfo.bill_updated_at else '',
             'bill_status': str(invoiceinfo.bill_status) if invoiceinfo.bill_status else '',
