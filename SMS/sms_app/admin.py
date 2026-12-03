@@ -109,3 +109,17 @@ admin.site.register(Quote_status)
 admin.site.register(Transport_mode)
 admin.site.register(Enquiry_source)
 admin.site.register(Vendor_description)
+
+from .sub_models.customer_portal_master_mod import CustomerBuyerMaster, CustomerContactMaster
+
+@admin.register(CustomerBuyerMaster)
+class CustomerBuyerMasterAdmin(admin.ModelAdmin):
+    list_display = ('buyer_name', 'customer', 'is_active', 'created_at')
+    list_filter = ('is_active', 'customer')
+    search_fields = ('buyer_name', 'customer__cu_name')
+
+@admin.register(CustomerContactMaster)
+class CustomerContactMasterAdmin(admin.ModelAdmin):
+    list_display = ('contact_name', 'mobile_no', 'contact_type', 'customer', 'is_active')
+    list_filter = ('contact_type', 'is_active', 'customer')
+    search_fields = ('contact_name', 'mobile_no', 'customer__cu_name')

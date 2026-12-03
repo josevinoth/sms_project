@@ -21,17 +21,30 @@
     z-index: 0;
   }
 
-  .auth-card {
+  .auth-page-wrapper {
+    position: relative;
     z-index: 1;
-    max-width: 900px;
-    margin: 1rem auto;
+    min-height: calc(100vh - 1rem);
     display: flex;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+  }
+
+  .auth-card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    align-items: stretch;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
     border-radius: 12px;
     overflow: hidden;
-    backdrop-filter: blur(6px);
+    backdrop-filter: blur(8px);
     background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.14);
   }
 
   .auth-left {
@@ -95,15 +108,19 @@
   .auth-right {
     flex: 1;
     background: transparent;
-    padding: 2.5rem;
+    padding: 2.75rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
   .form-group {
-    margin-bottom: 1rem
+    margin-bottom: 1.15rem;
   }
 
   .form-control {
-    padding: 0.85rem 1rem;
+    padding: 0.78rem 1rem;
+    height: auto;
     border-radius: 8px;
     border: none;
     width: 100%;
@@ -197,15 +214,20 @@
   @media (max-width: 992px) {
     .auth-card {
       max-width: 95%;
-      margin: 2rem auto;
+      margin: 0 auto;
     }
   }
 
   @media (max-width: 768px) {
+    .auth-page-wrapper {
+      min-height: 100vh;
+      padding: 1rem 0.5rem;
+    }
+
     .auth-card {
       flex-direction: column;
-      margin: 0.5rem;
-      max-width: calc(100% - 1rem);
+      margin: 0 auto;
+      max-width: 100%;
     }
 
     .auth-left {
@@ -261,6 +283,7 @@
   }
 </style>
 
+<div class="auth-page-wrapper">
 <div class="auth-card">
   <div class="auth-left text-center">
     <div class="logo-row">
@@ -347,6 +370,7 @@
     userIdInput.addEventListener('input', checkUserType);
     window.addEventListener('load', checkUserType);
   </script>
+</div>
 </div>
 
 {% endblock content %}

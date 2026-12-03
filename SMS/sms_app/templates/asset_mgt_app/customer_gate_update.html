@@ -39,6 +39,8 @@
             margin-top: 1rem;
         }
     </style>
+    <link id="portalLightTheme" rel="stylesheet" href="{% static 'customer_portal_light.css' %}">
+    <script src="{% static 'customer_portal_theme.js' %}"></script>
 </head>
 
 <body>
@@ -82,6 +84,37 @@
                     <div class="form-group">
                         <label>Brandix Export Invoice Date</label>
                         <input type="date" name="co_client_invoice_date" value="{% if cn.co_client_invoice_date %}{{ cn.co_client_invoice_date|date:'Y-m-d' }}{% elif trip.tr_client_invoice_date %}{{ trip.tr_client_invoice_date|date:'Y-m-d' }}{% endif %}">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><i class="fas fa-boxes"></i> Goods Details (Factory Dispatch Update)</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Goods / Cargo Type</label>
+                        <select name="cg_description">
+                            <option value="">-- Select Goods Type --</option>
+                            {% for st in stock_types %}
+                            <option value="{{ st.id }}" {% if cg_obj.cg_description_id == st.id %}selected{% endif %}>{{ st.stock_type }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Goods Description / Remarks</label>
+                        <input type="text" name="en_consignmentdetails" value="{{ enquiry.en_consignmentdetails|default:'' }}" placeholder="e.g. Garment Cartons">
+                    </div>
+                    <div class="form-group">
+                        <label>Actual Pieces / Cartons</label>
+                        <input type="number" name="en_no_of_pcs" value="{{ cg_obj.cg_qty|default:enquiry.en_no_of_pcs|default:'' }}" placeholder="0" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Actual Weight (Kg)</label>
+                        <input type="text" name="en_weight" value="{{ cg_obj.cg_weight|default:enquiry.en_weight|default:'' }}" placeholder="e.g. 4800">
+                    </div>
+                    <div class="form-group">
+                        <label>Actual CBM</label>
+                        <input type="text" name="en_cbm" value="{{ cg_obj.cg_cbm|default:enquiry.en_cbm|default:'' }}" placeholder="e.g. 24.0">
                     </div>
                 </div>
             </div>

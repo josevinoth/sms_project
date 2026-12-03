@@ -286,3 +286,4 @@ from .sub_models.mc_vehicletype_mod import Mc_vehicletype
 from .sub_models.trans_mis_mirror_setting_mod import TransportMISMirrorSetting
 from .sub_models.new_customer_master_mod import NewCustomerMaster
 from .sub_models.sales_return_invoice_mod import SalesReturnInvoiceInfo, SalesReturnInvoiceItem
+from .sub_models.customer_portal_master_mod import CustomerBuyerMaster, CustomerContactMaster
