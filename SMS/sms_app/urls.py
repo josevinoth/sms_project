@@ -740,6 +740,7 @@ urlpatterns = [
     path('pregateintruck_delete/<int:pregateintruck_id>', views.pregateintruck_delete, name='pregateintruck_delete'),
     # delete pregateintruck
     path('pregateintruck_cancel/', views.pregateintruck_cancel, name='pregateintruck_cancel'),  # cancel pregateintruck
+    path('load_pregatein_storage_rate/', views.load_pregatein_storage_rate, name='load_pregatein_storage_rate'),
     path('dispatch_gatepass_pdf/<int:dispatch_id>', views.dispatch_gatepass_pdf, name='dispatch_gatepass_pdf'),
     # dispatch_gatepass_pdf
     path('revenue_report/', views.revenue_report, name='revenue_report'),  # Revenue Report
@@ -1224,6 +1225,7 @@ urlpatterns = [
     path('SMS/customer_enquiry_approve/<int:enquiry_id>/', views.customer_enquiry_approve, name='customer_enquiry_approve'),
     path('SMS/customer_enquiry_cancel/<int:enquiry_id>/', views.customer_enquiry_cancel, name='customer_enquiry_cancel'),
     path('SMS/customer_gate_update/<int:enquiry_id>/', views.customer_gate_update, name='customer_gate_update'),
+    path('SMS/customer_portal_master/save/', views.customer_portal_master_save, name='customer_portal_master_save'),
     path('SMS/customer_enquiry_list/', views.customer_enquiry_list, name='customer_enquiry_list'),
     path('SMS/customer_track_vehicle/', views.customer_track_vehicle, name='customer_track_vehicle'),
     path('customer_track_vehicle/', views.customer_track_vehicle, name='customer_track_vehicle_direct'),

@@ -173,7 +173,7 @@
                         </div>
                         {% if is_brandix and brandix_enq %}
                         <div class="form-group-modern mb-2">
-                            <label class="form-label-modern small mb-1">Req Delivery / OTD / BL Cut-Off</label>
+                            <label class="form-label-modern small mb-1">Req Delivery / OTD / Airport-CFS Cut-Off</label>
                             <input type="text" class="form-control form-control-modern form-control-sm" value="{{ brandix_enq.en_requested_delivery_time|date:'d-m-Y H:i'|default:'-' }} | {{ brandix_enq.en_otd_cutoff|date:'d-m-Y H:i'|default:'-' }} | {{ brandix_enq.en_bl_cutoff|date:'d-m-Y H:i'|default:'-' }}" readonly>
                         </div>
                         {% endif %}

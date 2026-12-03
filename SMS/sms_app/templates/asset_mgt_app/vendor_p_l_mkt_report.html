@@ -209,13 +209,19 @@
             var $btn = $(this);
             var dateFrom = $('input[name="date_from"]').val();
             var dateTo = $('input[name="date_to"]').val();
+            var vendorId = $('#vendor_select').val() || '';
+            var vehNo = $('#vehicle_number').val() || '';
+            var fromLoc = $('select[name="from_location"]').val() || '';
+            var toLoc = $('select[name="to_location"]').val() || '';
+            var branch = $('select[name="branch"]').val() || '';
+            var vehicleType = $('#vehicle_type').val() || '';
 
-            if (!dateFrom || !dateTo) {
-                alert('Please select both From Date and To Date before exporting.');
+            if (!dateFrom && !dateTo && !vendorId && !vehNo && !fromLoc && !toLoc && !branch && !vehicleType) {
+                alert('Please select at least one filter (e.g., Date range, Vendor, or Vehicle) before exporting.');
                 return;
             }
 
-            if (new Date(dateFrom) > new Date(dateTo)) {
+            if (dateFrom && dateTo && new Date(dateFrom) > new Date(dateTo)) {
                 alert('From Date cannot be after To Date.');
                 return;
             }
@@ -226,12 +232,12 @@
             var params = new URLSearchParams({
                 date_from: dateFrom,
                 date_to: dateTo,
-                vendor_id: $('#vendor_select').val() || '',
-                veh_no: $('#vehicle_number').val() || '',
-                from_location: $('select[name="from_location"]').val() || '',
-                to_location: $('select[name="to_location"]').val() || '',
-                branch: $('select[name="branch"]').val() || '',
-                vehicle_type: $('#vehicle_type').val() || ''
+                vendor_id: vendorId,
+                veh_no: vehNo,
+                from_location: fromLoc,
+                to_location: toLoc,
+                branch: branch,
+                vehicle_type: vehicleType
             });
 
             window.location.href = "{% url 'vendor_p_l_mkt_report_export' %}?" + params.toString();
