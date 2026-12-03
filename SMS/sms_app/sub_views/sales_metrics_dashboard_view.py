@@ -175,8 +175,12 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
         calls = Sales_Comments_Info.objects.filter(sc_updated_by=u).filter(call_filter)
         total_calls = calls.count()
 
-        # If user has zero calls and zero targets and no single employee filter, skip
-        if (not employee_id or employee_id == 'all') and total_calls == 0 and not target:
+        # Revenue (split by Customer Type: New vs Existing, with legacy fallback for id=210)
+        rev_qs = BusinessrevenueInfo.objects.filter(br_sale_person=u).filter(revenue_filter)
+        total_rev_inr = rev_qs.aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
+
+        # If user has zero calls, zero targets, and zero revenue (and no single employee filter), skip
+        if (not employee_id or employee_id == 'all') and total_calls == 0 and not target and total_rev_inr == 0:
             continue
 
         # CALL TYPE counts (4 columns)
@@ -291,20 +295,12 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
         else:
             act_cust_onboard = won_base.count()
 
-        # Revenue
-        rev_qs = BusinessrevenueInfo.objects.filter(br_sale_person=u).filter(revenue_filter)
-        total_rev_inr = rev_qs.aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
-
-        rev_exist_inr = rev_qs.filter(
-            ~Q(br_customer_name_id=210)
-        ).aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
-
-        rev_new_inr = rev_qs.filter(
-            Q(br_customer_name_id=210)
-        ).aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
-
-        if rev_new_inr == 0 and total_rev_inr > 0 and rev_exist_inr == 0:
-            rev_exist_inr = total_rev_inr
+        # Revenue breakdown (reusing rev_qs & total_rev_inr fetched above)
+        new_rev_q = Q(br_customer_type='New') | (
+            (Q(br_customer_type__isnull=True) | Q(br_customer_type='')) & Q(br_customer_name_id=210)
+        )
+        rev_new_inr = rev_qs.filter(new_rev_q).aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
+        rev_exist_inr = rev_qs.exclude(new_rev_q).aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
 
         act_rev_exist = round(rev_exist_inr / 100000.0, 2)
         act_rev_new = round(rev_new_inr / 100000.0, 2)
@@ -651,8 +647,8 @@ def get_sales_metrics_dashboard_data(request):
         },
         'actual_rev': {
             'val': f"₹ {total_actual_rev:,.2f} L",
-            'sub': f"{overall_rev_pct}% Achieved",
-            'badge': f"Ex: ₹{total_actual_rev_ex:.1f}L",
+            'sub': f"Ex: ₹{total_actual_rev_ex:.1f}L · Nw: ₹{total_actual_rev_new:.1f}L",
+            'badge': f"{overall_rev_pct}% Achieved",
             'icon': "fa-coins"
         },
         'customers_met': {

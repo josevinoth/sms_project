@@ -47,9 +47,11 @@
                     <tr class="filter-row">
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search ID"></th>
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search Customer"></th>
+                        <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search Type"></th>
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search Business"></th>
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search From Date"></th>
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search To Date"></th>
+                        <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search Week"></th>
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search Sale Person"></th>
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search Revenue"></th>
                         <th><input type="text" class="column-search form-control form-control-modern filter-input" placeholder="Search Remarks"></th>
@@ -61,9 +63,11 @@
                     <tr style="white-space: nowrap;">
                         <th>ID</th>
                         <th>Customer Name</th>
+                        <th>Customer Type</th>
                         <th>Business</th>
                         <th>From Date</th>
                         <th>To Date</th>
+                        <th>Week No.</th>
                         <th>Sale Person</th>
                         <th>Revenue</th>
                         <th>Remarks</th>
@@ -78,9 +82,19 @@
                 <tr>
                     <td class="align-middle font-weight-bold">{{ BusinessrevenueInfo.id }}</td>
                     <td class="align-middle font-weight-bold text-primary">{{ BusinessrevenueInfo.br_customer_name|default:"-" }}</td>
+                    <td class="align-middle text-center">
+                        {% if BusinessrevenueInfo.br_customer_type == 'New' %}
+                            <span class="badge badge-info">New Customer</span>
+                        {% else %}
+                            <span class="badge badge-secondary">Existing Customer</span>
+                        {% endif %}
+                    </td>
                     <td class="align-middle">{{ BusinessrevenueInfo.br_business|default:"-" }}</td>
                     <td class="align-middle" style="white-space: nowrap;">{{ BusinessrevenueInfo.br_from_date|date:"M. d, Y"|default:BusinessrevenueInfo.br_from_date }}</td>
                     <td class="align-middle" style="white-space: nowrap;">{{ BusinessrevenueInfo.br_to_date|date:"M. d, Y"|default:BusinessrevenueInfo.br_to_date }}</td>
+                    <td class="align-middle text-center font-weight-bold">
+                        {% if BusinessrevenueInfo.br_week_no %}W{{ BusinessrevenueInfo.br_week_no }}{% else %}-{% endif %}
+                    </td>
                     <td class="align-middle">{{ BusinessrevenueInfo.br_sale_person|default:"-" }}</td>
                     <td class="align-middle text-right font-weight-bold text-success">{{ BusinessrevenueInfo.br_revenue_1|default:"0.0" }}</td>
                     <td class="align-middle">{{ BusinessrevenueInfo.br_remarks|default:"-" }}</td>
