@@ -13,6 +13,23 @@
     <table id="shipper_invoice_master_list" class="table table-hover modern-table w-100">
         <thead class="modern-thead">
         
+        <tr class="filters">
+            <th style="text-align: center; vertical-align: middle;"><input type="checkbox" id="select_all_master" title="Select All" style="cursor: pointer;"></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+        </tr>
         <tr>
             <th>Select Stock</th>
             <th>WH Job Number</th>
@@ -65,6 +82,7 @@
 <script>
 $(document).ready(function () {
     var table = new DataTable('#shipper_invoice_master_list', {
+        orderCellsTop: false,
         columnDefs: [
             {
                 orderable: false,
@@ -92,6 +110,7 @@ $(document).ready(function () {
             $('.dataTables_paginate > .pagination').addClass('pagination-modern');
         },
     });
+    setupDataTableFiltersAndSelectAll(table, '#select_all_master');
     // Handle form submission event
     $('#add_btn').on('click', function (e) {
         e.preventDefault();

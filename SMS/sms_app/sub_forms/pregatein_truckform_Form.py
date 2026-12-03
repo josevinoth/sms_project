@@ -1,7 +1,7 @@
 from django import forms
 from django.forms import DateInput, TextInput
 
-from ..models import Pregateintruckinfo, Transporter_name, VehicletypeInfo
+from ..models import Pregateintruckinfo, Transporter_name, VehicletypeInfo, CustomerInfo
 
 class PregateintruckForm(forms.ModelForm):
     class Meta:
@@ -25,6 +25,9 @@ class PregateintruckForm(forms.ModelForm):
         self.fields['pregatein_approval_status'].empty_label = "--Select--"
         self.fields['pregatein_customer'].empty_label = "--Select--"
         self.fields['pregatein_customer'].required = False
+        self.fields['pregatein_customer'].queryset = CustomerInfo.objects.filter(
+            cu_name__icontains='(W)'
+        ).order_by('cu_name')
         self.fields['pregatein_billing_type'].empty_label = "--Select--"
         self.fields['pregatein_billing_type'].required = False
         self.fields['pregatein_billing_type'].queryset = VehicletypeInfo.objects.filter(
