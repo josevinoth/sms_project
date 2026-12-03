@@ -150,18 +150,33 @@ def driver_expense_add(request, expense_id=0):
                             customer_obj = trip.tr_enquirynumber.en_customername
 
                 # Map Driver Expense fields to standard Petty Cash expense types (Option B)
+                salary_advance_ledger = None
+                if exp.de_salary_advance and float(exp.de_salary_advance) > 0.0:
+                    salary_advance_ledger = (
+                        CreditLedgerInfo.objects.filter(ledger_name__iexact='Staff Salary Advance').first()
+                        or CreditLedgerInfo.objects.filter(ledger_name__icontains='Staff Salary Advance').first()
+                    )
+                    if not salary_advance_ledger:
+                        from django.db.models import Max
+                        max_id = CreditLedgerInfo.objects.aggregate(Max('id'))['id__max'] or 0
+                        salary_advance_ledger = CreditLedgerInfo.objects.create(
+                            id=max_id + 1,
+                            ledger_name='Staff Salary Advance'
+                        )
+
                 expense_mapping = [
-                    (exp.de_parkingcost, 'Parking'),
-                    (exp.de_loadingcost, 'Loading'),
-                    (exp.de_unloadingcost, 'Unloading'),
-                    (exp.de_weighmentcost, 'Weighment'),
-                    (exp.de_supervisorcost, 'Supervisor Cost'),
-                    (exp.de_rtocost, 'RTO Expense'),
-                    (exp.de_battacost, 'Driver Betta'),
-                    (exp.de_handlingcost, 'Handling Cost'),
+                    (exp.de_parkingcost, 'Parking', None),
+                    (exp.de_loadingcost, 'Loading', None),
+                    (exp.de_unloadingcost, 'Unloading', None),
+                    (exp.de_weighmentcost, 'Weighment', None),
+                    (exp.de_supervisorcost, 'Supervisor Cost', None),
+                    (exp.de_rtocost, 'RTO Expense', None),
+                    (exp.de_battacost, 'Driver Betta', None),
+                    (exp.de_handlingcost, 'Handling Cost', None),
+                    (exp.de_salary_advance, 'Salary Advance', salary_advance_ledger),
                 ]
                 
-                for amount, type_name in expense_mapping:
+                for amount, type_name, custom_ledger in expense_mapping:
                     if amount and float(amount) > 0.0:
                         tms_exp_type = TMSExpenseTypeInfo.objects.filter(tms_exp_type_name__iexact=type_name).first()
                         if not tms_exp_type:
@@ -179,7 +194,7 @@ def driver_expense_add(request, expense_id=0):
                             tpc_transaction_date=exp.de_date.date() if exp.de_date else None,
                             tpc_expense_type=tms_exp_type,
                             tpc_amount=float(amount),
-                            tpc_credit_ledger=ledger,
+                            tpc_credit_ledger=custom_ledger or ledger,
                             tpc_trip_date=exp.trip_date,
                             tpc_job_no=trip_no,
                             tpc_vehicle_number=vehicle_obj,

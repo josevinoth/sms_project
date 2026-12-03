@@ -55,6 +55,20 @@ def _sync_attached_goods_checkout_time(dispatch_info):
         g.wh_storage_time = _calc_storage_days(g.wh_checkin_time, checkout_dt)
     if attached_goods:
         Warehouse_goods_info.objects.bulk_update(attached_goods, ['wh_checkout_time', 'wh_storage_time'])
+
+
+def _sync_dispatch_billing_type_from_goods(dispatch_info, goods_list):
+    """Default dispatch_billing_truck_type from attached stock's Pre-GateIn Truck billing type."""
+    if not dispatch_info or dispatch_info.dispatch_billing_truck_type_id not in (None, 3):
+        return
+    for g in goods_list:
+        gatein = getattr(g, 'wh_gate_injob_no_id', None)
+        truck = getattr(gatein, 'gatein_truck_number_n', None) if gatein else None
+        billing_type = getattr(truck, 'pregatein_billing_type', None) if truck else None
+        if billing_type and billing_type.id != 3:
+            dispatch_info.dispatch_billing_truck_type = billing_type
+            dispatch_info.save(update_fields=['dispatch_billing_truck_type'])
+            break
 from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id, \
     get_base64_image
 from django.contrib import messages

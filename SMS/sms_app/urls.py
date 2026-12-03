@@ -740,6 +740,7 @@ urlpatterns = [
     path('pregateintruck_delete/<int:pregateintruck_id>', views.pregateintruck_delete, name='pregateintruck_delete'),
     # delete pregateintruck
     path('pregateintruck_cancel/', views.pregateintruck_cancel, name='pregateintruck_cancel'),  # cancel pregateintruck
+    path('load_pregatein_storage_rate/', views.load_pregatein_storage_rate, name='load_pregatein_storage_rate'),
     path('dispatch_gatepass_pdf/<int:dispatch_id>', views.dispatch_gatepass_pdf, name='dispatch_gatepass_pdf'),
     # dispatch_gatepass_pdf
     path('revenue_report/', views.revenue_report, name='revenue_report'),  # Revenue Report

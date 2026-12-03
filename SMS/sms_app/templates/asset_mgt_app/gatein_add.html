@@ -488,6 +488,9 @@
             document.getElementById("gatein_contact_number").value =Driver_Contact;
             document.getElementById("gatein_driver").value =Driver_Name;
             document.getElementById("gatein_arrival_date").value =dock_in_time;
+            if (data.Customer_Id && data.Customer_Id[0]) {
+                $('#gatein_customer').val(data.Customer_Id[0]).trigger('change');
+            }
         }
       });
 
