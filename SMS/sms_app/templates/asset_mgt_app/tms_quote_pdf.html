@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>TMS Quotation - {{ quote_ref }}</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 8mm 10mm 8mm 10mm;
+        }
+
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 8.5pt;
+            color: #1e293b;
+            line-height: 1.25;
+            margin: 0;
+            padding: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        /* ── Letterhead Header (Annexure-1 Style) ── */
+        .header-table {
+            margin-bottom: 8px;
+            border-bottom: 1.5pt solid #0284c7;
+            padding-bottom: 4px;
+        }
+        .header-table td {
+            vertical-align: middle;
+            border: none;
+            padding: 2px 4px;
+        }
+        .company-title {
+            font-size: 13pt;
+            font-weight: bold;
+            color: #0f172a;
+            letter-spacing: 0.5px;
+        }
+        .company-sub {
+            font-size: 7.5pt;
+            color: #475569;
+            margin-top: 2px;
+        }
+
+        .ann1-badge {
+            border: 1pt solid #0284c7;
+            background-color: #f0f9ff;
+            text-align: center;
+            padding: 5px 6px;
+        }
+        .ann1-title {
+            font-size: 11pt;
+            font-weight: bold;
+            color: #0369a1;
+            letter-spacing: 0.5px;
+        }
+        .ann1-subtitle {
+            font-size: 7pt;
+            font-weight: bold;
+            color: #334155;
+            margin-top: 2px;
+        }
+
+        /* ── Meta Box ── */
+        .meta-table {
+            margin-bottom: 8px;
+            border: 0.5pt solid #cbd5e1;
+            background-color: #f8fafc;
+        }
+        .meta-table td {
+            border: 0.5pt solid #cbd5e1;
+            padding: 4px 6px;
+            font-size: 8pt;
+            vertical-align: middle;
+        }
+        .meta-label {
+            font-weight: bold;
+            color: #475569;
+            width: 14%;
+        }
+        .meta-val {
+            color: #0f172a;
+            font-weight: bold;
+            width: 36%;
+        }
+
+        .section-heading {
+            font-size: 8.5pt;
+            font-weight: bold;
+            color: #0369a1;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin: 8px 0 4px 0;
+            padding-left: 5px;
+            border-left: 2.5pt solid #0284c7;
+        }
+
+        .intro-note {
+            font-size: 8pt;
+            color: #334155;
+            margin: 2px 0 6px 0;
+        }
+
+        /* ── Main Data Grid ── */
+        .data-table {
+            margin-bottom: 8px;
+        }
+        .data-table th {
+            background-color: #e2e8f0;
+            color: #0f172a;
+            font-weight: bold;
+            font-size: 8pt;
+            text-align: center;
+            padding: 5pt 4pt;
+            border: 0.5pt solid #94a3b8;
+            vertical-align: middle;
+        }
+        .data-table td {
+            border: 0.5pt solid #cbd5e1;
+            padding: 4.5pt 5pt;
+            font-size: 8pt;
+            vertical-align: middle;
+        }
+
+        .trip-row-even td { background-color: #ffffff; }
+        .trip-row-odd td { background-color: #f8fafc; }
+
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .bold { font-weight: bold; }
+
+        .footer-box {
+            margin-top: 10px;
+            border-top: 0.5pt solid #cbd5e1;
+            padding-top: 6px;
+            font-size: 7.5pt;
+            color: #475569;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ══ Letterhead Header ══ -->
+    <table class="header-table">
+        <tr>
+            <td width="13%" style="text-align: left;">
+                <img src="media/Company_Logo.png" height="40" alt="BVM Logo">
+            </td>
+            <td width="62%" style="text-align: center;">
+                <div class="company-title">BVM TRANS SOLUTIONS PRIVATE LIMITED</div>
+                <div class="company-sub">No. 70, Adam Nagar Road, Nagalkeni, Chrompet, Chennai - 600 044</div>
+                <div class="company-sub">
+                    <span class="bold">GSTIN:</span> 33AAKCB7123L1ZL &nbsp;|&nbsp;
+                    <span class="bold">Email:</span> transport@bvmtranssolutions.com &nbsp;|&nbsp;
+                    <span class="bold">Web:</span> www.thebvmgroup.com
+                </div>
+            </td>
+            <td width="25%">
+                <div class="ann1-badge">
+                    <div class="ann1-title">QUOTATION</div>
+                    <div class="ann1-subtitle">TRANSPORT (TMS) RATE OFFER</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- ══ Meta Info Box ══ -->
+    <table class="meta-table">
+        <tr>
+            <td class="meta-label">Customer:</td>
+            <td class="meta-val">{{ customer_name }}</td>
+            <td class="meta-label">Quote Ref:</td>
+            <td class="meta-val">{{ quote_ref }}</td>
+        </tr>
+        <tr>
+            <td class="meta-label">Enquiry No.:</td>
+            <td class="meta-val">{{ enquiry_no }}</td>
+            <td class="meta-label">Date of Quote:</td>
+            <td class="meta-val">{{ quote_date }}</td>
+        </tr>
+        <tr>
+            <td class="meta-label">Validity To:</td>
+            <td class="meta-val">{{ validity_to }}</td>
+            <td class="meta-label">Currency:</td>
+            <td class="meta-val">INR</td>
+        </tr>
+    </table>
+
+    <div class="intro-note">Dear Sir / Madam, with reference to your enquiry, please find our transport rate quotation below:</div>
+
+    <!-- ══ Rate Details Table ══ -->
+    <div class="section-heading">Transport Rate Details</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 6%;">Sr. No.</th>
+                <th>Veh Type</th>
+                <th>Veh Category</th>
+                <th>From</th>
+                <th>To</th>
+                {% if has_touch_points %}
+                <th>Touch Points</th>
+                {% endif %}
+                <th style="width: 14%;">Rate (INR)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr class="{% if forloop.counter|divisibleby:2 %}trip-row-odd{% else %}trip-row-even{% endif %}">
+                <td class="text-center bold">{{ r.sr_no }}</td>
+                <td class="text-left">{{ r.veh_type }}</td>
+                <td class="text-center">{{ r.veh_category }}</td>
+                <td class="text-left">{{ r.from_location }}</td>
+                <td class="text-left">{{ r.to_location }}</td>
+                {% if has_touch_points %}
+                <td class="text-left">{{ r.touch_points|default:"-" }}</td>
+                {% endif %}
+                <td class="text-right bold">{{ r.rate }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="{% if has_touch_points %}7{% else %}6{% endif %}" class="text-center">No rate rows available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- ══ Separate Halting Tariff Table ══ -->
+    {% if halting_rows %}
+    <div class="section-heading">Halting Tariff</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 6%;">Sr. No.</th>
+                <th style="width: 24%;">Veh Type</th>
+                <th style="width: 18%;">Free Time / Hours</th>
+                <th style="width: 18%;">Halting Charge (INR)</th>
+                <th>Remarks</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ht in halting_rows %}
+            <tr class="{% if forloop.counter|divisibleby:2 %}trip-row-odd{% else %}trip-row-even{% endif %}">
+                <td class="text-center bold">{{ ht.sr_no }}</td>
+                <td class="text-left">{{ ht.veh_type }}</td>
+                <td class="text-center">{{ ht.free_hours }}</td>
+                <td class="text-right bold">{{ ht.halting_charge }}</td>
+                <td class="text-left">{{ ht.remarks }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <!-- ══ Footer / Signatory ══ -->
+    <table class="footer-box">
+        <tr>
+            <td style="width: 65%; vertical-align: top;">
+                <span class="bold">Note:</span> Rates are valid up to <span class="bold">{{ validity_to }}</span>. GST extra as applicable.
+            </td>
+            <td style="width: 35%; text-align: right; vertical-align: top;">
+                <span class="bold" style="color: #0f172a;">For BVM TRANS SOLUTIONS PRIVATE LIMITED</span>
+            </td>
+        </tr>
+    </table>
+
+</body>
+</html>

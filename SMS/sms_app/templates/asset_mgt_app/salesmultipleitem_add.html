@@ -15,7 +15,7 @@
                     {% endif %}
                 </h3>
                 <div class="d-flex align-items-center" style="gap: 8px;">
-                    <a href="{% url 'quoted_rates_history' %}" class="btn-modern btn-cancel py-1 px-3" style="font-size: 0.85rem; text-decoration: none; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+                    <a href="{% url 'quoted_rates_history' %}{% if enquiry_id and enquiry_id != 0 %}?enquiry_id={{ enquiry_id }}{% endif %}" class="btn-modern btn-cancel py-1 px-3" style="font-size: 0.85rem; text-decoration: none; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
                         <i class="fas fa-history mr-1"></i> Quoted Rates History
                     </a>
                     {% if enquiry_id and enquiry_id != 0 %}
@@ -69,6 +69,11 @@
                         </div>
 
                         <div class="form-group-modern mb-2">
+                            <label class="form-label-modern font-weight-bold">Quote Validity To</label>
+                            <input type="date" name="sm_validity_to" id="sm_validity_to" class="form-control form-control-modern" value="{% if quote_meta.validity_to %}{{ quote_meta.validity_to|date:'Y-m-d' }}{% endif %}">
+                        </div>
+
+                        <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Quote Ref</label>
                             {% render_field form.sm_Quote_Ref id="sm_Quote_Ref" class="form-control form-control-modern" %}
                         </div>
@@ -88,7 +93,7 @@
                                 <i class="fas fa-route mr-1"></i> Route Rate Master Details (Auto-synced on Business Won)
                             </div>
                             <div class="row">
-                                <div class="col-12 col-md-6">
+                                <div class="col-12 col-md-4">
                                     <div class="form-group-modern mb-2">
                                         <label class="form-label-modern font-weight-bold">Customer Department <span class="text-danger">*</span></label>
                                         <select name="sm_customer_department" id="sm_customer_department" class="form-control form-control-modern">
@@ -99,7 +104,7 @@
                                         </select>
                                     </div>
                                 </div>
-                                <div class="col-12 col-md-6">
+                                <div class="col-12 col-md-4">
                                     <div class="form-group-modern mb-2">
                                         <label class="form-label-modern font-weight-bold">Agreement Type</label>
                                         <select name="sm_agreement_type" id="sm_agreement_type" class="form-control form-control-modern">
@@ -110,16 +115,10 @@
                                         </select>
                                     </div>
                                 </div>
-                                <div class="col-12 col-md-6">
+                                <div class="col-12 col-md-4">
                                     <div class="form-group-modern mb-2">
                                         <label class="form-label-modern font-weight-bold">Validity From</label>
                                         <input type="date" name="sm_validity_from" id="sm_validity_from" class="form-control form-control-modern" value="{% if quote_meta.validity_from %}{{ quote_meta.validity_from|date:'Y-m-d' }}{% endif %}">
-                                    </div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <div class="form-group-modern mb-2">
-                                        <label class="form-label-modern font-weight-bold">Validity To</label>
-                                        <input type="date" name="sm_validity_to" id="sm_validity_to" class="form-control form-control-modern" value="{% if quote_meta.validity_to %}{{ quote_meta.validity_to|date:'Y-m-d' }}{% endif %}">
                                     </div>
                                 </div>
                             </div>

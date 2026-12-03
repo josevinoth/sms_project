@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect
 
 from ..forms import SaleEnquiryForm
-from ..models import SaleEnquiry, SaleEnquiryTransportLane, RoleInfo, User_extInfo, SalesmultipleitemInfo, Mc_vehicletype, Places, VehicletypeInfo, Trans_info
+from ..models import SaleEnquiry, SaleEnquiryTransportLane, RoleInfo, User_extInfo, SalesmultipleitemInfo, Mc_vehicletype, Places, VehicletypeInfo, VehiclecategoryInfo, Trans_info
 from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id
 from ..sub_models.customer_mod import CustomerInfo
 
@@ -73,67 +73,85 @@ def sale_enquiry_list(request):
 
 
 def _save_transport_lanes(enquiry_instance, post_data):
-    """Save additional Transport lanes submitted with a SaleEnquiry."""
-    from decimal import Decimal, InvalidOperation
-
+    """Save unified Transport lanes: Row 1 -> SaleEnquiry primary tr_* fields, Rows 2+ -> SaleEnquiryTransportLane."""
     cust_types = post_data.getlist('tr_lane_customer_type[]')
     veh_types = post_data.getlist('tr_lane_veh_type[]')
+    veh_cats = post_data.getlist('tr_lane_veh_category[]')
     from_locs = post_data.getlist('tr_lane_from[]')
     to_locs = post_data.getlist('tr_lane_to[]')
     no_vehs = post_data.getlist('tr_lane_no_veh[]')
     avg_trips = post_data.getlist('tr_lane_trips[]')
-    tonnages = post_data.getlist('tr_lane_tonnage[]')
-    rfq_dates = post_data.getlist('tr_lane_rfq_closed_date[]')
-    remarks_list = post_data.getlist('tr_lane_remarks[]')
 
     row_count = max(
-        len(cust_types), len(veh_types), len(from_locs), len(to_locs),
-        len(no_vehs), len(avg_trips), len(tonnages), len(rfq_dates), len(remarks_list), 0
+        len(cust_types), len(veh_types), len(veh_cats), len(from_locs), len(to_locs),
+        len(no_vehs), len(avg_trips), 0
     )
-    SaleEnquiryTransportLane.objects.filter(enquiry=enquiry_instance).delete()
 
-    lanes_to_create = []
-    sr = 1
+    parsed_rows = []
     for i in range(row_count):
         ct_raw = (cust_types[i] if i < len(cust_types) else '').strip()
         vt = (veh_types[i] if i < len(veh_types) else '').strip()
+        vc = (veh_cats[i] if i < len(veh_cats) else '').strip()
         fl = (from_locs[i] if i < len(from_locs) else '').strip()
         tl = (to_locs[i] if i < len(to_locs) else '').strip()
         nv_raw = (no_vehs[i] if i < len(no_vehs) else '').strip()
         tr_raw = (avg_trips[i] if i < len(avg_trips) else '').strip()
-        tn_raw = (tonnages[i] if i < len(tonnages) else '').strip()
-        rfq_raw = (rfq_dates[i] if i < len(rfq_dates) else '').strip()
-        rem = (remarks_list[i] if i < len(remarks_list) else '').strip()
 
-        if not any([ct_raw, vt, fl, tl, nv_raw, tr_raw, tn_raw, rfq_raw, rem]):
+        if not any([ct_raw, vt, vc, fl, tl, nv_raw, tr_raw]):
             continue
 
-        ct_id = int(ct_raw) if ct_raw.isdigit() else None
-        nv_val = int(nv_raw) if nv_raw.isdigit() else None
-        tr_val = int(tr_raw) if tr_raw.isdigit() else None
-        tn_val = None
-        if tn_raw:
-            try:
-                tn_val = Decimal(tn_raw)
-            except (InvalidOperation, ValueError):
-                tn_val = None
+        parsed_rows.append({
+            'ct_id': int(ct_raw) if ct_raw.isdigit() else None,
+            'vt': vt,
+            'vc': vc,
+            'fl': fl,
+            'tl': tl,
+            'nv': int(nv_raw) if nv_raw.isdigit() else None,
+            'tr': int(tr_raw) if tr_raw.isdigit() else None,
+        })
 
+    # Row 1 updates primary SaleEnquiry tr_* fields
+    if parsed_rows:
+        first = parsed_rows[0]
+        enquiry_instance.tr_veh_type_req = first['vt']
+        enquiry_instance.tr_veh_category = first['vc']
+        enquiry_instance.tr_from = first['fl']
+        enquiry_instance.tr_to = first['tl']
+        enquiry_instance.tr_no_of_vehicles_req = first['nv']
+        enquiry_instance.tr_no_of_avg_trips_per_month = first['tr']
+        enquiry_instance.save(update_fields=[
+            'tr_veh_type_req', 'tr_veh_category', 'tr_from', 'tr_to',
+            'tr_no_of_vehicles_req', 'tr_no_of_avg_trips_per_month',
+        ])
+    else:
+        enquiry_instance.tr_veh_type_req = ''
+        enquiry_instance.tr_veh_category = ''
+        enquiry_instance.tr_from = ''
+        enquiry_instance.tr_to = ''
+        enquiry_instance.tr_no_of_vehicles_req = None
+        enquiry_instance.tr_no_of_avg_trips_per_month = None
+        enquiry_instance.save(update_fields=[
+            'tr_veh_type_req', 'tr_veh_category', 'tr_from', 'tr_to',
+            'tr_no_of_vehicles_req', 'tr_no_of_avg_trips_per_month',
+        ])
+
+    # Rows 2+ saved as SaleEnquiryTransportLane
+    SaleEnquiryTransportLane.objects.filter(enquiry=enquiry_instance).delete()
+    lanes_to_create = []
+    for sr, r in enumerate(parsed_rows[1:], start=1):
         lanes_to_create.append(
             SaleEnquiryTransportLane(
                 enquiry=enquiry_instance,
                 sr_no=sr,
-                customer_type_id=ct_id,
-                veh_type=vt,
-                from_location=fl,
-                to_location=tl,
-                no_of_vehicles=nv_val,
-                avg_trips_per_month=tr_val,
-                tonnage=tn_val,
-                rfq_closed_date=rfq_raw or None,
-                remarks=rem,
+                customer_type_id=r['ct_id'],
+                veh_type=r['vt'],
+                veh_category=r['vc'],
+                from_location=r['fl'],
+                to_location=r['tl'],
+                no_of_vehicles=r['nv'],
+                avg_trips_per_month=r['tr'],
             )
         )
-        sr += 1
 
     if lanes_to_create:
         SaleEnquiryTransportLane.objects.bulk_create(lanes_to_create)
@@ -152,6 +170,8 @@ def sale_enquiry_add(request, enquiry_id=0):
         else:
             enquiry = SaleEnquiry.objects.get(pk=enquiry_id)
             form = SaleEnquiryForm(instance=enquiry)
+            if not enquiry.rfq_closed_date and enquiry.tr_rfq_closed_date:
+                form.initial['rfq_closed_date'] = enquiry.tr_rfq_closed_date
         
         context = {
             'form': form,
@@ -162,6 +182,7 @@ def sale_enquiry_add(request, enquiry_id=0):
             'mc_vehicle_types': Mc_vehicletype.objects.all().order_by('mc_vehicletype'),
             'places': Places.objects.all().order_by('place_name'),
             'veh_types': VehicletypeInfo.objects.all().order_by('vt_vehicletype'),
+            'veh_categories': VehiclecategoryInfo.objects.all().order_by('vc_vehiclecategory'),
             'tr_customer_types': Trans_info.objects.all(),
             'transport_lanes': enquiry.transport_lanes.all() if enquiry_id != 0 else [],
         }
