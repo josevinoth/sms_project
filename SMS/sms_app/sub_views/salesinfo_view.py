@@ -1508,8 +1508,7 @@ def send_tms_quote_email(request, sales_multiple_id=0):
         {formatted_body_html}
         <p style="margin: 0 0 10px 0; font-size: 0.9rem;">
             <strong>Quote Ref:</strong> {escape(data['quote_ref'])} &nbsp;|&nbsp;
-            <strong>Enquiry No.:</strong> {escape(data['enquiry_no'])} &nbsp;|&nbsp;
-            <strong>Validity To:</strong> {escape(data['validity_to'])}
+            <strong>Enquiry No.:</strong> {escape(data['enquiry_no'])}
         </p>
         <h4 style="color: #0f172a; margin-top: 12px; margin-bottom: 8px;">Transport (TMS) Rate Summary:</h4>
         <table style="width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 0.9rem;">

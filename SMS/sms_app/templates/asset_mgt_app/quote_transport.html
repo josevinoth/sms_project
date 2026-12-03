@@ -856,7 +856,6 @@
         // Send TMS Quote Mail modal & AJAX submit
         $('#open-tms-mail-modal-btn').on('click', function() {
             var qRef = ($('#sm_Quote_Ref').val() || '').trim();
-            var valTo = ($('#sm_validity_to').val() || '').trim();
             var custName = "{{ enquiry_customer_name|default:'Sir / Madam'|escapejs }}";
 
             $('#tms-mail-alert').addClass('d-none').removeClass('alert-success alert-danger').text('');
@@ -868,8 +867,7 @@
                     'Greetings from BVM!\n\n' +
                     'Please find below our Transport (TMS) Quotation summary' +
                     (qRef ? ' (Ref: ' + qRef + ')' : '') +
-                    ' for ' + custName + ', along with the applicable Halting Tariff and attached PDF.\n' +
-                    (valTo ? 'This quotation is valid up to ' + valTo + '.\n\n' : '\n') +
+                    ' for ' + custName + ', along with the applicable Halting Tariff and attached PDF.\n\n' +
                     'Kindly review and let us know if you need any clarifications.\n\n' +
                     'Thanks & Regards,\n{{ first_name|default:"Sales Team"|escapejs }}';
                 $('#tms-mail-body').val(defaultBody);
