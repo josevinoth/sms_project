@@ -57,7 +57,11 @@ def driver_expense_add(request, expense_id=0):
         de_expense_type__id=2   # EXPENSE
     ).aggregate(t=Sum('de_total_cost'))['t'] or 0
 
-    current_balance = advance_total - expense_total
+    salary_advance_total = Driverexpense.objects.filter(
+        de_driver_id=settlement,
+    ).aggregate(t=Sum('de_salary_advance'))['t'] or 0
+
+    current_balance = advance_total - expense_total - salary_advance_total
 
     # ================= 3️⃣ POST =================
     if request.method == "POST":

@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.http import JsonResponse, HttpResponse
 from datetime import datetime
 from django.utils import timezone
@@ -723,9 +724,6 @@ def get_tms_trips_by_date(request):
     except Exception:
         pass
         
-    # Strictly filter by Loading Vehicle Started Date / Departed Date (tr_departeddate) with no fallback
-    date_filter = Q(tr_departeddate__date=trip_date)
-
     cancel_billing_q = (
         (Q(tc_financestatus__id=10) | Q(tr_operational_status__id=10) | Q(tc_cancellation_check=True)) &
         ~Q(tc_financestatus__id=11) &
@@ -738,7 +736,28 @@ def get_tms_trips_by_date(request):
         (Q(tc_financestatus__id=3) & Q(tc_cancellation_check=False))
     )
 
-    trips = TripdetailInfo.objects.filter(
+    # Normal trips strictly filter by Loading Vehicle Started Date (tr_departeddate);
+    # cancellation-with-billing trips (e.g. without cnote / cancelled before departure)
+    # may lack tr_departeddate, so fall back to their available operational or created date.
+    date_filter = Q(tr_departeddate__date=trip_date) | (
+        cancel_billing_q & Q(cancel_effective_date__date=trip_date)
+    )
+
+    trips = TripdetailInfo.objects.annotate(
+        cancel_effective_date=Coalesce(
+            'tr_departeddate',
+            'tr_departeddate_pickup',
+            'tr_loading_time',
+            'tr_reporteddate',
+            'tr_reporteddate_pickup',
+            'tr_reporteddate_delivery',
+            'tr_departeddate_delivery',
+            'tr_unloading_time',
+            'tr_dock_in_time',
+            'tr_dock_out_time',
+            'tr_created_at',
+        )
+    ).filter(
         date_filter
     ).filter(
         (~Q(tr_category__category__icontains='empty') | cancel_billing_q)
