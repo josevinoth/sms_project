@@ -940,6 +940,27 @@ def tms_petty_cash_export_tally(request):
         'handling': 'Handling',
     }
 
+    trans_petty_cash_ledgers = list(
+        CreditLedgerInfo.objects.filter(ledger_name__icontains='Trans Petty Cash')
+        .exclude(ledger_name__icontains='Admin')
+        .values_list('ledger_name', flat=True)
+    )
+
+    def _resolve_trans_petty_cash_credit(tpc_obj, vou_str):
+        branch_hint = (tpc_obj.tpc_branch.loc_name.upper() if tpc_obj.tpc_branch and tpc_obj.tpc_branch.loc_name else "")
+        if not branch_hint and vou_str:
+            vou_upper = vou_str.upper()
+            if vou_upper.startswith("M_T"):
+                branch_hint = "MAA"
+            elif vou_upper.startswith("B_T"):
+                branch_hint = "BLR"
+        branch_code = branch_hint.split()[-1] if branch_hint else ""
+        if branch_code:
+            for name in trans_petty_cash_ledgers:
+                if branch_code in name.upper():
+                    return name
+        return trans_petty_cash_ledgers[0] if trans_petty_cash_ledgers else ""
+
     # Process and append data rows
     for tpc in tpc_list:
         date_str = tpc.tpc_transaction_date.strftime("%d-%m-%Y") if tpc.tpc_transaction_date else ""
@@ -948,6 +969,8 @@ def tms_petty_cash_export_tally(request):
         # Tally ledger mapping: Supervisor Cost & Handling Cost → "Handling"
         debit = TALLY_DEBIT_MAP.get(debit_raw.lower().strip(), debit_raw)
         credit = tpc.tpc_credit_ledger.ledger_name if tpc.tpc_credit_ledger else ""
+        if credit.strip().lower() == 'staff salary advance':
+            credit = _resolve_trans_petty_cash_credit(tpc, vou_no) or credit
         
         # Primary Cost Category: Own, Attached, Market, M-Dept, B-Dept
         primary_cost_cat = ""

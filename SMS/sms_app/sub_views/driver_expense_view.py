@@ -154,20 +154,6 @@ def driver_expense_add(request, expense_id=0):
                             customer_obj = trip.tr_enquirynumber.en_customername
 
                 # Map Driver Expense fields to standard Petty Cash expense types (Option B)
-                salary_advance_ledger = None
-                if exp.de_salary_advance and float(exp.de_salary_advance) > 0.0:
-                    salary_advance_ledger = (
-                        CreditLedgerInfo.objects.filter(ledger_name__iexact='Staff Salary Advance').first()
-                        or CreditLedgerInfo.objects.filter(ledger_name__icontains='Staff Salary Advance').first()
-                    )
-                    if not salary_advance_ledger:
-                        from django.db.models import Max
-                        max_id = CreditLedgerInfo.objects.aggregate(Max('id'))['id__max'] or 0
-                        salary_advance_ledger = CreditLedgerInfo.objects.create(
-                            id=max_id + 1,
-                            ledger_name='Staff Salary Advance'
-                        )
-
                 expense_mapping = [
                     (exp.de_parkingcost, 'Parking', None),
                     (exp.de_loadingcost, 'Loading', None),
@@ -177,7 +163,7 @@ def driver_expense_add(request, expense_id=0):
                     (exp.de_rtocost, 'RTO Expense', None),
                     (exp.de_battacost, 'Driver Betta', None),
                     (exp.de_handlingcost, 'Handling Cost', None),
-                    (exp.de_salary_advance, 'Salary Advance', salary_advance_ledger),
+                    (exp.de_salary_advance, 'Salary Advance', None),
                 ]
                 
                 for amount, type_name, custom_ledger in expense_mapping:
