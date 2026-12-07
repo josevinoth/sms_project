@@ -30,10 +30,19 @@ class User_extInfo(models.Model):
         ('PARENT', 'Parent / 3PL Account (e.g. Expo Freight)'),
         ('FACTORY', 'Child Factory / Inplant (e.g. Brandix Plant)'),
         ('LOGISTICS', 'Child Central Logistics Officer (e.g. Brandix Logistics)'),
+        ('MANAGER', 'Director / Manager (View-Only)'),
     )
     portal_role = models.CharField(max_length=20, choices=PORTAL_ROLE_CHOICES, default='STANDARD')
     agent_account = models.CharField(max_length=150, null=True, blank=True, help_text="e.g. Brandix (when acting as an Agent/Sub-Account under a Parent Customer like Expo Freight)")
     assigned_plant = models.CharField(max_length=100, null=True, blank=True, help_text="e.g. Brandix B1, B2, etc.")
+    assigned_cs = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_portal_customers',
+        help_text="Default BVM CS / Ops owner auto-assigned to enquiries created by this login",
+    )
 
 
     def __str__(self):

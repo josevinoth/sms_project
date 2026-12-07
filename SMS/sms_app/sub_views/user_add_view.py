@@ -71,6 +71,9 @@ def user_add(request, user_id=0):
     designations = DesignationInfo.objects.all().order_by('des_designation_name')
     organisations = Business_Sol_info.objects.all().order_by('bvm_business')
     customers = CustomerInfo.objects.all().order_by('cu_name')
+    cs_users = User.objects.filter(is_active=True).exclude(
+        user_extinfo__linked_customer__isnull=False
+    ).order_by('first_name', 'username')
 
     is_create = (user_id == 0)
     user_obj = None
@@ -110,6 +113,7 @@ def user_add(request, user_id=0):
                 'portal_role': user_ext.portal_role or 'STANDARD',
                 'agent_account': user_ext.agent_account or '',
                 'assigned_plant': user_ext.assigned_plant or '',
+                'assigned_cs': str(user_ext.assigned_cs_id) if user_ext.assigned_cs_id else '',
             }
 
         context = {
@@ -123,6 +127,7 @@ def user_add(request, user_id=0):
             'designations': designations,
             'organisations': organisations,
             'customers': customers,
+            'cs_users': cs_users,
             'first_name': first_name_session,
         }
         return render(request, "asset_mgt_app/emp_add.html", context)
@@ -152,6 +157,7 @@ def user_add(request, user_id=0):
     portal_role = request.POST.get('portal_role', 'STANDARD').strip() or 'STANDARD'
     agent_account = request.POST.get('agent_account', '').strip() or None
     assigned_plant = request.POST.get('assigned_plant', '').strip() or None
+    assigned_cs_id = request.POST.get('assigned_cs') or None
 
     form_data = {
         'username': username,
@@ -176,6 +182,7 @@ def user_add(request, user_id=0):
         'portal_role': portal_role,
         'agent_account': agent_account or '',
         'assigned_plant': assigned_plant or '',
+        'assigned_cs': str(assigned_cs_id or ''),
     }
 
     errors = []
@@ -275,6 +282,7 @@ def user_add(request, user_id=0):
             portal_role=portal_role,
             agent_account=agent_account,
             assigned_plant=assigned_plant,
+            assigned_cs_id=assigned_cs_id,
             is_approved=True,  # Pre-approved by Admin
         )
 
@@ -333,6 +341,7 @@ def user_add(request, user_id=0):
         user_ext.portal_role = portal_role
         user_ext.agent_account = agent_account
         user_ext.assigned_plant = assigned_plant
+        user_ext.assigned_cs_id = assigned_cs_id
         user_ext.is_approved = True
         user_ext.save()
 

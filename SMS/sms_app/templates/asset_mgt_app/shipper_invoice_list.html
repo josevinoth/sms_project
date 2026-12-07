@@ -38,6 +38,23 @@
         <div class="table-responsive">
         <table id="shipper_invoice_list" class="table table-hover modern-table w-100">
             <thead class="modern-thead">
+        <tr class="filters">
+            <th style="text-align: center; vertical-align: middle;"><input type="checkbox" id="select_all_current" title="Select All" style="cursor: pointer;"></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+            <th><input type="text" class="form-control form-control-sm col-search" placeholder="Search..." /></th>
+        </tr>
         <tr>
             <th>Select</th>
             <th>WH Job Number</th>
@@ -102,11 +119,51 @@
         border: 1px solid #cbd5e1;
         padding: 0.2rem 0.5rem;
     }
+    .col-search {
+        min-width: 90px;
+        font-size: 0.75rem;
+        padding: 2px 6px;
+        height: 26px;
+    }
 </style>
 
 <script>
+function setupDataTableFiltersAndSelectAll(table, selectAllSelector) {
+    var $container = $(table.table().container());
+
+    // Prevent header sort when clicking search inputs or select-all checkbox
+    $container.on('click', '.col-search, ' + selectAllSelector, function (e) {
+        e.stopPropagation();
+    });
+
+    // Per-column header search
+    $container.on('keyup change clear', '.col-search', function () {
+        var colIdx = $(this).closest('th').index();
+        if (table.column(colIdx).search() !== this.value) {
+            table.column(colIdx).search(this.value).draw();
+        }
+    });
+
+    // Header Select All checkbox (selects/deselects filtered rows)
+    $container.on('change', selectAllSelector, function () {
+        if (this.checked) {
+            table.rows({ search: 'applied' }).select();
+        } else {
+            table.rows({ search: 'applied' }).deselect();
+        }
+    });
+
+    // Keep header Select All checkbox synced with row selections
+    table.on('select deselect draw', function () {
+        var totalFiltered = table.rows({ search: 'applied' }).count();
+        var selectedFiltered = table.rows({ search: 'applied', selected: true }).count();
+        $container.find(selectAllSelector).prop('checked', totalFiltered > 0 && selectedFiltered === totalFiltered);
+    });
+}
+
 $(document).ready(function (){
       var table=new DataTable('#shipper_invoice_list', {
+        orderCellsTop: false,
         columnDefs: [
             {
                 orderable: false,
@@ -134,6 +191,7 @@ $(document).ready(function (){
             $('.dataTables_paginate > .pagination').addClass('pagination-modern');
         },
 });
+   setupDataTableFiltersAndSelectAll(table, '#select_all_current');
 
    // Handle form submission event
    $('#remove_btn').on('click', function(e){

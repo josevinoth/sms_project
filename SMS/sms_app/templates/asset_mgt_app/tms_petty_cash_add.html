@@ -244,6 +244,20 @@
 
 <script>
     $(document).ready(function() {
+        $('#tpc_transaction_date').on('keydown keypress paste', function(e) {
+            // Prevent manual typing/pasting (allow Tab: 9, Esc: 27)
+            if (e.type === 'paste' || (e.which !== 9 && e.which !== 27)) {
+                e.preventDefault();
+                if (typeof this.showPicker === 'function') {
+                    try { this.showPicker(); } catch(err) {}
+                }
+            }
+        }).on('click focus', function() {
+            if (typeof this.showPicker === 'function') {
+                try { this.showPicker(); } catch(err) {}
+            }
+        });
+
         $('.select2').not('#tpc_to, #tpc_vehicle_number, #tpc_driver_name').select2({
             width: '100%',
             placeholder: '--Select--',

@@ -438,6 +438,7 @@
                             <option value="PARENT" {% if form_data.portal_role == 'PARENT' %}selected{% endif %}>Parent / 3PL (e.g. Expo Freight)</option>
                             <option value="FACTORY" {% if form_data.portal_role == 'FACTORY' %}selected{% endif %}>Factory / Inplant (e.g. Brandix Plant)</option>
                             <option value="LOGISTICS" {% if form_data.portal_role == 'LOGISTICS' %}selected{% endif %}>Central Logistics Officer (e.g. Brandix Logistics)</option>
+                            <option value="MANAGER" {% if form_data.portal_role == 'MANAGER' %}selected{% endif %}>Director / Manager (View-Only)</option>
                         </select>
                     </div>
                 </div>
@@ -455,6 +456,20 @@
                         <label class="form-label-modern">Assigned Plant (Factory Only)</label>
                         <input type="text" name="assigned_plant" class="form-control form-control-modern"
                                placeholder="e.g. Brandix B2" value="{{ form_data.assigned_plant|default:'' }}">
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <div class="form-group-modern mb-3">
+                        <label class="form-label-modern">Assigned CS (Auto-Assign Enquiries)</label>
+                        <select name="assigned_cs" class="form-control form-control-modern">
+                            <option value="">-- Default / Superuser --</option>
+                            {% for cs in cs_users %}
+                            <option value="{{ cs.id }}" {% if form_data.assigned_cs == cs.id|stringformat:"s" %}selected{% endif %}>
+                                {{ cs.get_full_name|default:cs.username }} ({{ cs.username }})
+                            </option>
+                            {% endfor %}
+                        </select>
                     </div>
                 </div>
             </div>

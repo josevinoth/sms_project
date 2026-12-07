@@ -132,6 +132,7 @@
                         <label class="form-label-modern field-label d-block">Customer Name</label>
                         {% render_field form.pregatein_customer id="pregatein_customer" class="form-control form-control-modern" %}
                     </div>
+                    <div id="case_to_case_billing_fields">
                     <div class="form-group form-group-modern mb-2">
                         <label class="form-label-modern field-label d-block">Billing Type</label>
                         {% render_field form.pregatein_billing_type id="pregatein_billing_type" class="form-control form-control-modern" %}
@@ -148,6 +149,7 @@
                     <div class="form-group form-group-modern mb-2">
                         <label class="form-label-modern field-label d-block">Job Wise Storage Cost</label>
                         {% render_field form.pregatein_job_storage_cost id="pregatein_job_storage_cost" class="form-control form-control-modern" readonly="readonly" tabindex="-1" %}
+                    </div>
                     </div>
                     <div class="form-group form-group-modern mb-2">
                         <label class="form-label-modern field-label d-block">Transporter</label>
@@ -800,7 +802,8 @@ document.getElementById("pregatein_invoice_value").addEventListener("input", che
         function fetchStorageCost() {
             var customerId = $('#pregatein_customer').val();
             var vehicleTypeId = $('#pregatein_billing_type').val();
-            if (!customerId || !vehicleTypeId) {
+            if (!customerId) {
+                $('#case_to_case_billing_fields').show();
                 rateBlocked = false;
                 $saveBtn.prop('disabled', false);
                 $('#billing-rate-warning').hide();
@@ -810,11 +813,31 @@ document.getElementById("pregatein_invoice_value").addEventListener("input", che
             }
             $.ajax({
                 url: '{% url "load_pregatein_storage_rate" %}',
+                cache: false,
                 data: {
                     'customer_id': customerId,
                     'vehicle_type_id': vehicleTypeId
                 },
                 success: function(data) {
+                    if (data.customer_type_id === 2 || data.customer_type_id === 3) {
+                        $('#case_to_case_billing_fields').hide();
+                        $('#pregatein_billing_type').val('');
+                        $('#pregatein_storage_cost').val('0.00');
+                        $('#pregatein_job_storage_cost').val('0.00');
+                        $('#billing-rate-warning').hide();
+                        rateBlocked = false;
+                        $saveBtn.prop('disabled', false);
+                        return;
+                    }
+                    $('#case_to_case_billing_fields').show();
+                    if (!vehicleTypeId) {
+                        rateBlocked = false;
+                        $saveBtn.prop('disabled', false);
+                        $('#billing-rate-warning').hide();
+                        $('#pregatein_storage_cost').val('0.00');
+                        updateJobWiseStorageCost();
+                        return;
+                    }
                     if (data.rate_found) {
                         rateBlocked = false;
                         $saveBtn.prop('disabled', false);
@@ -841,7 +864,7 @@ document.getElementById("pregatein_invoice_value").addEventListener("input", che
 
         $('#pregatein_customer, #pregatein_billing_type').on('change', fetchStorageCost);
         $('#pregatein_invoice_ref').on('input change', updateJobWiseStorageCost);
-        if ($('#pregatein_customer').val() && $('#pregatein_billing_type').val() && !(parseFloat($('#pregatein_storage_cost').val()) > 0)) {
+        if ($('#pregatein_customer').val()) {
             fetchStorageCost();
         } else {
             updateJobWiseStorageCost();

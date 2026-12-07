@@ -254,6 +254,7 @@
                     <span class="value">
                         {% if portal_ctx.is_factory %}Factory User{% if portal_ctx.assigned_plant %} ({{ portal_ctx.assigned_plant }}){% endif %}
                         {% elif portal_ctx.is_logistics %}Logistics User
+                        {% elif portal_ctx.is_manager %}Director / Manager (View-Only)
                         {% else %}Customer Portal User{% endif %}
                     </span>
                 </div>

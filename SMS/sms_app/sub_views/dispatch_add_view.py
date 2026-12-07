@@ -22,7 +22,17 @@ from django.db.models.functions import Concat
 from .send_department_email import send_department_email
 from ..forms import DispatchaddForm
 from django.contrib.auth.decorators import login_required
-from ..models import Check_in_out, Warehouse_goods_info, Dispatch_info, GoodsPartialDispatchInfo
+from ..models import Check_in_out, Warehouse_goods_info, Dispatch_info, GoodsPartialDispatchInfo, VehicletypeInfo
+
+
+def _sync_dispatch_truck_type(dispatch):
+    """Ensure dispatch_truck_type is populated from dispatch_truck_type_placed when hidden."""
+    if getattr(dispatch, 'dispatch_truck_type_placed', None):
+        matched_vt = VehicletypeInfo.objects.filter(vt_vehicletype=dispatch.dispatch_truck_type_placed).first()
+        if matched_vt:
+            dispatch.dispatch_truck_type = matched_vt
+    if not getattr(dispatch, 'dispatch_truck_type_id', None):
+        dispatch.dispatch_truck_type = VehicletypeInfo.objects.first()
 
 
 def _get_dispatch_checkout_dt(dispatch_info):
@@ -146,7 +156,9 @@ def dispatch_add(request, dispatch_id=0):
                 branch_code = get_branch_code(branch_id)
                 prefix = f"{fy}_{branch_code}_DSP_"
                 dispatch_num_next = generate_next_number(Dispatch_info, 'dispatch_num', prefix, 6)
-                instance = dispatch_form.save()
+                instance = dispatch_form.save(commit=False)
+                _sync_dispatch_truck_type(instance)
+                instance.save()
                 print("Form Saved")
                 Dispatch_info.objects.filter(id=instance.id).update(dispatch_num=dispatch_num_next)
                 messages.success(request, 'Record Updated Successfully')
@@ -190,6 +202,7 @@ def dispatch_add(request, dispatch_id=0):
                     except Exception as e:
                         print(f"Error saving supervisor signature file: {e}")
 
+                _sync_dispatch_truck_type(dispatch)
                 dispatch.save()
                 _sync_attached_goods_checkout_time(dispatch)
                 print("Form Saved")

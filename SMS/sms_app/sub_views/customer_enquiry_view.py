@@ -72,14 +72,16 @@ def get_portal_role_context(request):
     portal_role = 'STANDARD'
     agent_account = ''
     assigned_plant = ''
+    assigned_cs = None
     linked_customer = None
     bill_to_customer = None
 
     try:
-        user_ext = User_extInfo.objects.select_related('linked_customer', 'linked_customer__cu_parent_customer').get(user=request.user)
+        user_ext = User_extInfo.objects.select_related('linked_customer', 'linked_customer__cu_parent_customer', 'assigned_cs').get(user=request.user)
         portal_role = user_ext.portal_role or 'STANDARD'
         agent_account = user_ext.agent_account or ''
         assigned_plant = user_ext.assigned_plant or ''
+        assigned_cs = user_ext.assigned_cs
         linked_customer = user_ext.linked_customer
         if linked_customer:
             bill_to_customer = linked_customer.cu_parent_customer or linked_customer
@@ -90,11 +92,14 @@ def get_portal_role_context(request):
         'portal_role': portal_role,
         'agent_account': agent_account,
         'assigned_plant': assigned_plant,
+        'assigned_cs': assigned_cs,
         'linked_customer': linked_customer,
         'bill_to_customer': bill_to_customer,
         'is_factory': portal_role == 'FACTORY',
         'is_logistics': portal_role == 'LOGISTICS',
+        'is_manager': portal_role == 'MANAGER',
         'is_parent': portal_role == 'PARENT',
+        'is_readonly': portal_role in ('PARENT', 'MANAGER'),
         'hide_commercials': portal_role == 'FACTORY',
     }
 
@@ -107,7 +112,7 @@ def get_portal_enquiry_queryset(customer, portal_ctx):
         return EnquirynoteInfo.objects.filter(
             Q(en_customername=customer) | Q(en_sub_customer__cu_parent_customer=customer)
         )
-    if role in ('FACTORY', 'LOGISTICS'):
+    if role in ('FACTORY', 'LOGISTICS', 'MANAGER'):
         qs = EnquirynoteInfo.objects.filter(
             Q(en_sub_customer=customer) | Q(en_customername=customer)
         )
@@ -289,7 +294,7 @@ def get_portal_trip_queryset(customer, portal_ctx):
             Q(tr_enquirynumber__en_customername=customer) |
             Q(tr_enquirynumber__en_sub_customer__cu_parent_customer=customer)
         )
-    if role in ('FACTORY', 'LOGISTICS'):
+    if role in ('FACTORY', 'LOGISTICS', 'MANAGER'):
         qs = TripdetailInfo.objects.filter(
             Q(tr_enquirynumber__en_sub_customer=customer) |
             Q(tr_enquirynumber__en_customername=customer)
@@ -987,6 +992,9 @@ def customer_enquiry_add(request):
     """
     customer, department, is_lp, agent_name = get_customer_context(request)
     portal_ctx = get_portal_role_context(request)
+    if portal_ctx.get('is_readonly'):
+        messages.info(request, 'Director / Manager accounts have view-only access.')
+        return redirect('customer_enquiry_list')
     is_factory = portal_ctx['is_factory']
     is_logistics = portal_ctx['is_logistics']
     
@@ -1111,13 +1119,15 @@ def customer_enquiry_add(request):
             if not cargo_details and vt_obj:
                 cargo_details = vt_obj.vt_vehicletype
 
-            assigned_user = MyUser.objects.filter(is_superuser=True).first() or request.user
-            if customer and "EIPL" in customer.cu_name:
-                ajay_user = MyUser.objects.filter(first_name__icontains='Ajay', last_name__icontains='R').first()
-                if not ajay_user:
-                    ajay_user = MyUser.objects.filter(first_name__icontains='Ajay').first()
-                if ajay_user:
-                    assigned_user = ajay_user
+            assigned_user = portal_ctx.get('assigned_cs')
+            if not assigned_user:
+                assigned_user = MyUser.objects.filter(is_superuser=True).first() or request.user
+                if customer and "EIPL" in customer.cu_name:
+                    ajay_user = MyUser.objects.filter(first_name__icontains='Ajay', last_name__icontains='R').first()
+                    if not ajay_user:
+                        ajay_user = MyUser.objects.filter(first_name__icontains='Ajay').first()
+                    if ajay_user:
+                        assigned_user = ajay_user
 
             # Parent-Child billing binding
             bill_to_cust = portal_ctx['bill_to_customer'] or customer
@@ -1336,6 +1346,9 @@ def customer_enquiry_edit(request, enquiry_id):
         return redirect('customer_dashboard')
 
     portal_ctx = get_portal_role_context(request)
+    if portal_ctx.get('is_readonly'):
+        messages.info(request, 'Director / Manager accounts have view-only access.')
+        return redirect('customer_enquiry_list')
     is_factory = portal_ctx['is_factory']
     is_logistics = portal_ctx['is_logistics']
 
@@ -1924,7 +1937,7 @@ def customer_enquiry_list(request):
         can_cancel = (
             enq.en_status_id not in (5, 8)
             and not has_gate_or_beyond
-            and not portal_ctx.get('is_parent')
+            and not portal_ctx.get('is_readonly')
         )
 
         enquiry_list.append({
@@ -2410,8 +2423,8 @@ def customer_enquiry_cancel(request, enquiry_id):
     if not customer:
         return redirect('customer_dashboard')
 
-    if portal_ctx['is_parent']:
-        messages.error(request, 'Parent account has read-only access.')
+    if portal_ctx.get('is_readonly'):
+        messages.error(request, 'This account has view-only access.')
         return redirect('customer_enquiry_list')
 
     enquiry = get_portal_enquiry_queryset(customer, portal_ctx).filter(id=enquiry_id).first()
@@ -2613,7 +2626,7 @@ def customer_dmr_report(request):
     page_obj = paginator.get_page(page_number)
 
     # Headers & dynamic rows
-    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or ('brandix' in (customer.cu_name or '').lower())
+    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or portal_ctx['is_manager'] or ('brandix' in (customer.cu_name or '').lower())
     if use_brandix_dmr:
         headers, data_rows = build_brandix_dmr_data(page_obj, hide_commercials=portal_ctx['hide_commercials'])
     else:
@@ -2708,7 +2721,7 @@ def customer_dmr_export_excel(request):
 
     trips = trips.order_by('-effective_dmr_date', '-id').distinct()
 
-    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or ('brandix' in (customer.cu_name or '').lower())
+    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or portal_ctx['is_manager'] or ('brandix' in (customer.cu_name or '').lower())
     if use_brandix_dmr:
         import openpyxl
         from openpyxl.styles import Font, PatternFill
