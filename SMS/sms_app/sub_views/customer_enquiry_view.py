@@ -72,14 +72,16 @@ def get_portal_role_context(request):
     portal_role = 'STANDARD'
     agent_account = ''
     assigned_plant = ''
+    assigned_cs = None
     linked_customer = None
     bill_to_customer = None
 
     try:
-        user_ext = User_extInfo.objects.select_related('linked_customer', 'linked_customer__cu_parent_customer').get(user=request.user)
+        user_ext = User_extInfo.objects.select_related('linked_customer', 'linked_customer__cu_parent_customer', 'assigned_cs').get(user=request.user)
         portal_role = user_ext.portal_role or 'STANDARD'
         agent_account = user_ext.agent_account or ''
         assigned_plant = user_ext.assigned_plant or ''
+        assigned_cs = user_ext.assigned_cs
         linked_customer = user_ext.linked_customer
         if linked_customer:
             bill_to_customer = linked_customer.cu_parent_customer or linked_customer
@@ -90,6 +92,7 @@ def get_portal_role_context(request):
         'portal_role': portal_role,
         'agent_account': agent_account,
         'assigned_plant': assigned_plant,
+        'assigned_cs': assigned_cs,
         'linked_customer': linked_customer,
         'bill_to_customer': bill_to_customer,
         'is_factory': portal_role == 'FACTORY',
@@ -1111,13 +1114,15 @@ def customer_enquiry_add(request):
             if not cargo_details and vt_obj:
                 cargo_details = vt_obj.vt_vehicletype
 
-            assigned_user = MyUser.objects.filter(is_superuser=True).first() or request.user
-            if customer and "EIPL" in customer.cu_name:
-                ajay_user = MyUser.objects.filter(first_name__icontains='Ajay', last_name__icontains='R').first()
-                if not ajay_user:
-                    ajay_user = MyUser.objects.filter(first_name__icontains='Ajay').first()
-                if ajay_user:
-                    assigned_user = ajay_user
+            assigned_user = portal_ctx.get('assigned_cs')
+            if not assigned_user:
+                assigned_user = MyUser.objects.filter(is_superuser=True).first() or request.user
+                if customer and "EIPL" in customer.cu_name:
+                    ajay_user = MyUser.objects.filter(first_name__icontains='Ajay', last_name__icontains='R').first()
+                    if not ajay_user:
+                        ajay_user = MyUser.objects.filter(first_name__icontains='Ajay').first()
+                    if ajay_user:
+                        assigned_user = ajay_user
 
             # Parent-Child billing binding
             bill_to_cust = portal_ctx['bill_to_customer'] or customer
