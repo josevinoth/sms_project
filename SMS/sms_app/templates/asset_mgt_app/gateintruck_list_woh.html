@@ -2,12 +2,14 @@
 <div class="table-container-modern p-4 mt-4">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
         <div>
-            <a {% if gatein_pre_form.instance.pk and not pregateintruck_list %}href="{% url 'pregateintruck_insert' %}"{% else %}href="#" disabled aria-disabled="true" tabindex="-1"{% endif %} 
+            {% with ctype_id=gatein_pre_form.instance.gatein_pre_customer_type_id %}
+            <a {% if gatein_pre_form.instance.pk and not pregateintruck_list or gatein_pre_form.instance.pk and ctype_id == 2 or gatein_pre_form.instance.pk and ctype_id == 3 %}href="{% url 'pregateintruck_insert' %}"{% else %}href="#" disabled aria-disabled="true" tabindex="-1"{% endif %} 
                id="add_gateinpre" 
                class="btn btn-submit"
-               style="background: linear-gradient(135deg, #0ea5e9, #0284c7); border: none; color: white; border-radius: 8px; font-weight: 600; padding: 0.45rem 1.2rem; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 0.85rem; box-shadow: 0 2px 4px rgba(14, 165, 233, 0.25); {% if not gatein_pre_form.instance.pk or pregateintruck_list %}pointer-events: none; opacity: 0.6;{% endif %}">
+               style="background: linear-gradient(135deg, #0ea5e9, #0284c7); border: none; color: white; border-radius: 8px; font-weight: 600; padding: 0.45rem 1.2rem; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 0.85rem; box-shadow: 0 2px 4px rgba(14, 165, 233, 0.25); {% if not gatein_pre_form.instance.pk or pregateintruck_list and ctype_id != 2 and ctype_id != 3 %}pointer-events: none; opacity: 0.6;{% endif %}">
                 <i class="fas fa-plus mr-1"></i> Add Truck
             </a>
+            {% endwith %}
         </div>
     </div>
     <div class="table-responsive">

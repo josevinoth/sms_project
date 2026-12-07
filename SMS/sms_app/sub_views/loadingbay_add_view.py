@@ -193,7 +193,9 @@ def loadingbay_add(request, loadingbay_id=0):
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay SubForm Saved")
-                    loadingbayimg_form.save()
+                    saved_img = loadingbayimg_form.save()
+                    if 'lbimg_inward_pod' in request.FILES and saved_img.lbimg_inward_pod:
+                        Gatein_info.objects.filter(id=wh_job_id).update(gatein_invoice_att=saved_img.lbimg_inward_pod)
             else:
                 print("Loadingbay Sub Form Not saved")
 
@@ -238,7 +240,9 @@ def loadingbay_add(request, loadingbay_id=0):
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay SubForm Saved")
-                    loadingbayimg_form.save()
+                    saved_img = loadingbayimg_form.save()
+                    if 'lbimg_inward_pod' in request.FILES and saved_img.lbimg_inward_pod:
+                        Gatein_info.objects.filter(id=wh_job_id).update(gatein_invoice_att=saved_img.lbimg_inward_pod)
             else:
                 print("Loadingbay Sub Form Not saved")
             return redirect(request.META['HTTP_REFERER'])

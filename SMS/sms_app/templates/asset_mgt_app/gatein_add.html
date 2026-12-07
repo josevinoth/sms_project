@@ -592,7 +592,7 @@ $(document).ready(function () {
     function toggleGeodisFields() {
         var customerText = $("#gatein_customer option:selected").text().trim().toUpperCase();
 
-        if (customerText.includes("GEODIS")) {
+        if (customerText === "GEODIS(H&M)(W)BLR") {
             $("#geodis_fields").show();
             $("#gatein_HSC, #gatein_GST, #gatein_GST_percent").prop("required", true);
         } else {
