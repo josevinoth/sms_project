@@ -437,52 +437,56 @@ def get_cs_kpi_dashboard_data(request):
         sla_badge_text = f'⏳ SLA Due: {sla_due_date_str}<br><span style="font-size:0.63rem; opacity:0.9;">({days_text})</span>'
         sla_badge_color = '#38bdf8'
 
-    # KPI 3: POD SCAN
-    trip_numbers = list(trips_qs.values_list('tr_tripnumber', flat=True))
+    # KPI 3: POD SCAN (Based on Trip Closed and all subsequent statuses)
+    closed_and_further_trips_qs = trips_qs.filter(
+        Q(id__in=all_invoiced_ids) | Q(tc_financestatus_id__in=[2, 4, 7, 9])
+    ).exclude(tc_financestatus_id=11)
+    closed_trip_numbers = list(closed_and_further_trips_qs.values_list('tr_tripnumber', flat=True))
+
     pod_trip_nums_ta = set(TripAttachmentInfo.objects.filter(
-        ta_tripnumber__in=trip_numbers,
+        ta_tripnumber__in=closed_trip_numbers,
         ta_category='POD'
     ).exclude(ta_file='').values_list('ta_tripnumber', flat=True))
     pod_trip_nums_closure = set(Trip_closure_files_Info.objects.filter(
-        tcf_tripnumber__in=trip_numbers
+        tcf_tripnumber__in=closed_trip_numbers
     ).exclude(tcf_pod__isnull=True).exclude(tcf_pod='').values_list('tcf_tripnumber', flat=True))
-    pod_trip_nums_direct = set(trips_qs.filter(
+    pod_trip_nums_direct = set(closed_and_further_trips_qs.filter(
         Q(tc_pod_attachment__isnull=False, tc_pod_attachment__gt='') |
         Q(td_pod__isnull=False, td_pod__gt='')
     ).values_list('tr_tripnumber', flat=True))
     try:
         from ..sub_models.invoice_document_mod import InvoiceDocumentInfo
         pod_trip_nums_inv = set(InvoiceDocumentInfo.objects.filter(
-            id_tripnumber__in=trip_numbers
+            id_tripnumber__in=closed_trip_numbers
         ).exclude(id_pod_doc__isnull=True).exclude(id_pod_doc='').values_list('id_tripnumber', flat=True))
     except Exception:
         pod_trip_nums_inv = set()
     all_pod_trip_nums = pod_trip_nums_ta | pod_trip_nums_closure | pod_trip_nums_direct | pod_trip_nums_inv
-    pod_cnotes = set(trips_qs.filter(
-        tr_tripnumber__in=all_pod_trip_nums,
-        tr_consignmentnumber__isnull=False
-    ).values_list('tr_consignmentnumber_id', flat=True))
-    pod_scanned_count = len(pod_cnotes) if pod_cnotes else len(all_pod_trip_nums)
+    pod_scanned_count = closed_and_further_trips_qs.filter(
+        tr_tripnumber__in=all_pod_trip_nums
+    ).count()
+    pod_base_trips = (
+        trip_closed + awaiting_trip_settlement + trip_settled + ready_for_invoice + invoiced_trips
+    ) if is_sample_requested else closed_and_further_trips_qs.count()
     if is_sample_requested:
-        pod_scanned_count = 26
+        pod_scanned_count = min(pod_base_trips, 10)
 
-    pod_base_cnotes = cnotes_created if cnotes_created > 0 else current_day_total_trips
     pod_achieved_display = str(pod_scanned_count)
-    pod_pct = round((pod_scanned_count / pod_base_cnotes) * 100) if pod_base_cnotes > 0 else 0
+    pod_pct = round((pod_scanned_count / pod_base_trips) * 100) if pod_base_trips > 0 else 0
     pod_code_key, pod_code_color, pod_code_label = get_color_code(pod_pct)
 
-    pending_pods = max(pod_base_cnotes - pod_scanned_count, 0)
-    if pod_base_cnotes > 0 and pending_pods == 0:
+    pending_pods = max(pod_base_trips - pod_scanned_count, 0)
+    if pod_base_trips > 0 and pending_pods == 0:
         pod_status = 'met'
-        pod_badge_text = '✅ 100% PODs Scanned<br><span style="font-size:0.63rem; opacity:0.9;">(All C-Notes Scanned)</span>'
+        pod_badge_text = '✅ 100% PODs Scanned<br><span style="font-size:0.63rem; opacity:0.9;">(All Closed Trips Scanned)</span>'
         pod_badge_color = '#10b981'
     elif pending_pods > 0:
         pod_status = 'pending'
-        pod_badge_text = f'⚠️ Pending: {pending_pods} Awaiting POD<br><span style="font-size:0.63rem; opacity:0.9;">({pod_scanned_count} of {pod_base_cnotes} Scanned)</span>'
+        pod_badge_text = f'⚠️ Pending: {pending_pods} Awaiting POD<br><span style="font-size:0.63rem; opacity:0.9;">({pod_scanned_count} of {pod_base_trips} Closed)</span>'
         pod_badge_color = pod_code_color
     else:
         pod_status = 'none'
-        pod_badge_text = '📑 No C-Notes<br><span style="font-size:0.63rem; opacity:0.9;">(No PODs Required)</span>'
+        pod_badge_text = '📑 No Closed Trips<br><span style="font-size:0.63rem; opacity:0.9;">(No PODs Required)</span>'
         pod_badge_color = '#38bdf8'
 
     # KPI 4: SOW, SOP, Ratesheet
@@ -534,8 +538,9 @@ def get_cs_kpi_dashboard_data(request):
         },
         {
             'name': 'POD SCAN',
-            'target': str(pod_base_cnotes),
-            'cnotes_count': pod_base_cnotes,
+            'target': str(pod_base_trips),
+            'cnotes_count': pod_base_trips,
+            'closed_trips_count': pod_base_trips,
             'achieved': pod_achieved_display,
             'pct': f"{pod_pct}%",
             'code_color': pod_code_color,
@@ -606,7 +611,7 @@ def get_cs_kpi_dashboard_data(request):
     allotment_pct = round((veh_allotted / veh_requested) * 100, 1) if veh_requested > 0 else 0
     cnote_conv_pct = round((cnotes_created / veh_allotted) * 100, 1) if veh_allotted > 0 else 0
     trip_start_pct = round((trip_started / cnotes_created) * 100, 1) if cnotes_created > 0 else 0
-    pod_comp_pct = round((pod_scanned_count / pod_base_cnotes) * 100, 1) if pod_base_cnotes > 0 else 0
+    pod_comp_pct = round((pod_scanned_count / pod_base_trips) * 100, 1) if pod_base_trips > 0 else 0
 
     conversion_metrics = {
         'allotment_pct': f"{allotment_pct}%",
