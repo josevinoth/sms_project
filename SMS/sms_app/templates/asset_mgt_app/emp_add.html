@@ -457,6 +457,20 @@
                                placeholder="e.g. Brandix B2" value="{{ form_data.assigned_plant|default:'' }}">
                     </div>
                 </div>
+
+                <div class="col-12 col-md-4">
+                    <div class="form-group-modern mb-3">
+                        <label class="form-label-modern">Assigned CS (Auto-Assign Enquiries)</label>
+                        <select name="assigned_cs" class="form-control form-control-modern">
+                            <option value="">-- Default / Superuser --</option>
+                            {% for cs in cs_users %}
+                            <option value="{{ cs.id }}" {% if form_data.assigned_cs == cs.id|stringformat:"s" %}selected{% endif %}>
+                                {{ cs.get_full_name|default:cs.username }} ({{ cs.username }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
             </div>
         </div>
 
