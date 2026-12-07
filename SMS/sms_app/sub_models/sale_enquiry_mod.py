@@ -27,6 +27,7 @@ class SaleEnquiry(models.Model):
     remarks = models.TextField(default='', blank=True, null=True)
     service_type = models.CharField(max_length=100, default='', blank=True, null=True)
     sales_number = models.CharField(max_length=100, default='', blank=True, null=True)
+    rfq_closed_date = models.DateField(blank=True, null=True)
 
     # Warehouse Fields
     wh_customer_type = models.ForeignKey(Whrequirementinfo, on_delete=models.CASCADE, null=True, blank=True)
@@ -41,6 +42,7 @@ class SaleEnquiry(models.Model):
     tr_customer_type = models.ForeignKey(Trans_info, on_delete=models.CASCADE, null=True, blank=True)
     tr_no_of_vehicles_req = models.IntegerField(blank=True, null=True)
     tr_veh_type_req = models.CharField(max_length=100, default='', blank=True, null=True)
+    tr_veh_category = models.CharField(max_length=100, default='', blank=True, null=True)
     tr_from = models.CharField(max_length=100, default='', blank=True, null=True)
     tr_to = models.CharField(max_length=100, default='', blank=True, null=True)
     tr_rfq_closed_date = models.DateField(blank=True, null=True)
@@ -123,7 +125,7 @@ class SaleEnquiry(models.Model):
         products = []
         if self.wh_customer_type_id:
             products.append("Warehouse")
-        if self.tr_customer_type_id:
+        if self.tr_customer_type_id or self.tr_veh_type_req or self.tr_from or self.tr_to:
             products.append("Transport")
         if self.pa_customer_type_id:
             products.append("Packing")
@@ -144,6 +146,7 @@ class SaleEnquiryTransportLane(models.Model):
     sr_no = models.PositiveIntegerField(default=1)
     customer_type = models.ForeignKey(Trans_info, on_delete=models.SET_NULL, null=True, blank=True)
     veh_type = models.CharField(max_length=100, default='', blank=True, null=True)
+    veh_category = models.CharField(max_length=100, default='', blank=True, null=True)
     from_location = models.CharField(max_length=150, default='', blank=True, null=True)
     to_location = models.CharField(max_length=150, default='', blank=True, null=True)
     no_of_vehicles = models.IntegerField(blank=True, null=True)

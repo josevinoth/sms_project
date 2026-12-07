@@ -22,7 +22,17 @@ from django.db.models.functions import Concat
 from .send_department_email import send_department_email
 from ..forms import DispatchaddForm
 from django.contrib.auth.decorators import login_required
-from ..models import Check_in_out, Warehouse_goods_info, Dispatch_info, GoodsPartialDispatchInfo
+from ..models import Check_in_out, Warehouse_goods_info, Dispatch_info, GoodsPartialDispatchInfo, VehicletypeInfo
+
+
+def _sync_dispatch_truck_type(dispatch):
+    """Ensure dispatch_truck_type is populated from dispatch_truck_type_placed when hidden."""
+    if getattr(dispatch, 'dispatch_truck_type_placed', None):
+        matched_vt = VehicletypeInfo.objects.filter(vt_vehicletype=dispatch.dispatch_truck_type_placed).first()
+        if matched_vt:
+            dispatch.dispatch_truck_type = matched_vt
+    if not getattr(dispatch, 'dispatch_truck_type_id', None):
+        dispatch.dispatch_truck_type = VehicletypeInfo.objects.first()
 
 
 def _get_dispatch_checkout_dt(dispatch_info):
@@ -55,6 +65,20 @@ def _sync_attached_goods_checkout_time(dispatch_info):
         g.wh_storage_time = _calc_storage_days(g.wh_checkin_time, checkout_dt)
     if attached_goods:
         Warehouse_goods_info.objects.bulk_update(attached_goods, ['wh_checkout_time', 'wh_storage_time'])
+
+
+def _sync_dispatch_billing_type_from_goods(dispatch_info, goods_list):
+    """Default dispatch_billing_truck_type from attached stock's Pre-GateIn Truck billing type."""
+    if not dispatch_info or dispatch_info.dispatch_billing_truck_type_id not in (None, 3):
+        return
+    for g in goods_list:
+        gatein = getattr(g, 'wh_gate_injob_no_id', None)
+        truck = getattr(gatein, 'gatein_truck_number_n', None) if gatein else None
+        billing_type = getattr(truck, 'pregatein_billing_type', None) if truck else None
+        if billing_type and billing_type.id != 3:
+            dispatch_info.dispatch_billing_truck_type = billing_type
+            dispatch_info.save(update_fields=['dispatch_billing_truck_type'])
+            break
 from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id, \
     get_base64_image
 from django.contrib import messages
@@ -132,7 +156,9 @@ def dispatch_add(request, dispatch_id=0):
                 branch_code = get_branch_code(branch_id)
                 prefix = f"{fy}_{branch_code}_DSP_"
                 dispatch_num_next = generate_next_number(Dispatch_info, 'dispatch_num', prefix, 6)
-                instance = dispatch_form.save()
+                instance = dispatch_form.save(commit=False)
+                _sync_dispatch_truck_type(instance)
+                instance.save()
                 print("Form Saved")
                 Dispatch_info.objects.filter(id=instance.id).update(dispatch_num=dispatch_num_next)
                 messages.success(request, 'Record Updated Successfully')
@@ -176,6 +202,7 @@ def dispatch_add(request, dispatch_id=0):
                     except Exception as e:
                         print(f"Error saving supervisor signature file: {e}")
 
+                _sync_dispatch_truck_type(dispatch)
                 dispatch.save()
                 _sync_attached_goods_checkout_time(dispatch)
                 print("Form Saved")

@@ -12,3 +12,6 @@ class BusinessrevenueForm(forms.ModelForm):
         self.fields['br_business'].empty_label = "--Select--"
         self.fields['br_sale_person'].empty_label = "--Select--"
         self.fields['br_updated_by'].empty_label = "--Select--"
+        self.fields['br_customer_type'].choices = BusinessrevenueInfo.CUSTOMER_TYPE_CHOICES
+        self.fields['br_customer_type'].required = True
+        self.fields['br_week_no'].required = False

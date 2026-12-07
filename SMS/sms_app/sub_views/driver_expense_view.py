@@ -57,7 +57,11 @@ def driver_expense_add(request, expense_id=0):
         de_expense_type__id=2   # EXPENSE
     ).aggregate(t=Sum('de_total_cost'))['t'] or 0
 
-    current_balance = advance_total - expense_total
+    salary_advance_total = Driverexpense.objects.filter(
+        de_driver_id=settlement,
+    ).aggregate(t=Sum('de_salary_advance'))['t'] or 0
+
+    current_balance = advance_total - expense_total - salary_advance_total
 
     # ================= 3️⃣ POST =================
     if request.method == "POST":
@@ -151,17 +155,18 @@ def driver_expense_add(request, expense_id=0):
 
                 # Map Driver Expense fields to standard Petty Cash expense types (Option B)
                 expense_mapping = [
-                    (exp.de_parkingcost, 'Parking'),
-                    (exp.de_loadingcost, 'Loading'),
-                    (exp.de_unloadingcost, 'Unloading'),
-                    (exp.de_weighmentcost, 'Weighment'),
-                    (exp.de_supervisorcost, 'Supervisor Cost'),
-                    (exp.de_rtocost, 'RTO Expense'),
-                    (exp.de_battacost, 'Driver Betta'),
-                    (exp.de_handlingcost, 'Handling Cost'),
+                    (exp.de_parkingcost, 'Parking', None),
+                    (exp.de_loadingcost, 'Loading', None),
+                    (exp.de_unloadingcost, 'Unloading', None),
+                    (exp.de_weighmentcost, 'Weighment', None),
+                    (exp.de_supervisorcost, 'Supervisor Cost', None),
+                    (exp.de_rtocost, 'RTO Expense', None),
+                    (exp.de_battacost, 'Driver Betta', None),
+                    (exp.de_handlingcost, 'Handling Cost', None),
+                    (exp.de_salary_advance, 'Salary Advance', None),
                 ]
                 
-                for amount, type_name in expense_mapping:
+                for amount, type_name, custom_ledger in expense_mapping:
                     if amount and float(amount) > 0.0:
                         tms_exp_type = TMSExpenseTypeInfo.objects.filter(tms_exp_type_name__iexact=type_name).first()
                         if not tms_exp_type:
@@ -179,7 +184,7 @@ def driver_expense_add(request, expense_id=0):
                             tpc_transaction_date=exp.de_date.date() if exp.de_date else None,
                             tpc_expense_type=tms_exp_type,
                             tpc_amount=float(amount),
-                            tpc_credit_ledger=ledger,
+                            tpc_credit_ledger=custom_ledger or ledger,
                             tpc_trip_date=exp.trip_date,
                             tpc_job_no=trip_no,
                             tpc_vehicle_number=vehicle_obj,

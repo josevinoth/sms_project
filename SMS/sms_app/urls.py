@@ -740,6 +740,7 @@ urlpatterns = [
     path('pregateintruck_delete/<int:pregateintruck_id>', views.pregateintruck_delete, name='pregateintruck_delete'),
     # delete pregateintruck
     path('pregateintruck_cancel/', views.pregateintruck_cancel, name='pregateintruck_cancel'),  # cancel pregateintruck
+    path('load_pregatein_storage_rate/', views.load_pregatein_storage_rate, name='load_pregatein_storage_rate'),
     path('dispatch_gatepass_pdf/<int:dispatch_id>', views.dispatch_gatepass_pdf, name='dispatch_gatepass_pdf'),
     # dispatch_gatepass_pdf
     path('revenue_report/', views.revenue_report, name='revenue_report'),  # Revenue Report
@@ -984,6 +985,8 @@ urlpatterns = [
     path('sales_multiple_item_add/<int:enquiry_id>/', views.sales_multiple_item_add, name='sales_multiple_item_add_with_enquiry'),
     path('get_tms_buy_rate/', views.get_tms_buy_rate, name='get_tms_buy_rate'),
     path('quoted_rates_history/', views.quoted_rates_history, name='quoted_rates_history'),
+    path('export_tms_quote_pdf/<int:sales_multiple_id>/', views.export_tms_quote_pdf, name='export_tms_quote_pdf'),
+    path('send_tms_quote_email/<int:sales_multiple_id>/', views.send_tms_quote_email, name='send_tms_quote_email'),
     path('sales_multiple_item_list/', views.sales_multiple_item_list, name='sales_multiple_item_list'),
     path('sales_multiple_item_update/<int:sales_multiple_id>/', views.sales_multiple_item_add, name='sales_multiple_item_update'),
     path('charge_master_list/', views.charge_master_list, name='charge_master_list'),

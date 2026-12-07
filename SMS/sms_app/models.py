@@ -213,7 +213,7 @@ from .sub_models.delivery_type_mod import Delivery_type
 from .sub_models.travel_type_mod import Travel_type
 from .sub_models.sale_enquiry_mod import SaleEnquiry, SaleEnquiryTransportLane
 from .sub_models.quote_status_mod import Quote_status
-from .sub_models.salesmultipleitem_mod import SalesmultipleitemInfo, QuoteMetadata, TmsQuoteItem
+from .sub_models.salesmultipleitem_mod import SalesmultipleitemInfo, QuoteMetadata, TmsQuoteItem, TmsHaltingTariff
 from .sub_models.part_code_mod import PkpartcodeInfo
 from .sub_models.pkweightconvention_mod import Pkweightconvention
 from .sub_models.pk_wood_description import Pkwooddescription

@@ -9408,6 +9408,33 @@ def vendor_bills_pending_mkt_att_report_view(request):
     return render(request, "asset_mgt_app/vendor_bills_pending_mkt_att_report.html", context)
 
 
+def _build_vendor_bills_pending_status_filter(status_param, invoiced_trip_ids):
+    """Build Q filter for Vendor Bills Pending MKT/ATT report across numeric statuses and 'invoiced'."""
+    eligible_status_ids = [1, 2, 4, 7, 9, 10]
+    normalized = [str(s).strip().lower() for s in status_param if str(s).strip()]
+    selected_status_ids = [int(s) for s in normalized if s.isdigit()]
+    include_invoiced = 'invoiced' in normalized
+
+    if selected_status_ids or include_invoiced:
+        status_q = Q()
+        if include_invoiced:
+            status_q |= Q(id__in=invoiced_trip_ids)
+        for sel_status_id in selected_status_ids:
+            if sel_status_id == 1:
+                # Trip Started (explicit status 1 or no finance/operational status set)
+                base_q = Q(tc_financestatus_id=1) | Q(tc_financestatus__isnull=True, tr_operational_status_id=1) | Q(tc_financestatus__isnull=True, tr_operational_status__isnull=True)
+            else:
+                base_q = Q(tc_financestatus_id=sel_status_id) | Q(tc_financestatus__isnull=True, tr_operational_status_id=sel_status_id)
+            status_q |= (base_q & ~Q(id__in=invoiced_trip_ids))
+        return status_q
+
+    return (
+        Q(tc_financestatus_id__in=eligible_status_ids) |
+        Q(tr_operational_status_id__in=eligible_status_ids) |
+        Q(id__in=invoiced_trip_ids)
+    )
+
+
 @login_required(login_url='login_page')
 def vendor_bills_pending_mkt_att_report_ajax_view(request):
     from ..sub_models.trans_invoice_mod import TransInvoiceInfo
@@ -9428,29 +9455,9 @@ def vendor_bills_pending_mkt_att_report_ajax_view(request):
         if single_status:
             status_param = [s.strip() for s in single_status.split(',') if s.strip()]
 
-    # Include trips across the lifecycle: Trip Started (1), Trip Closed (2), Trip Settled (7), Ready for Invoice (9), Cancellation with Billing (10), or Invoiced
-    eligible_status_ids = [1, 2, 7, 9, 10]
+    # Include trips across the lifecycle: Trip Started (1), Trip Closed (2), Awaiting Trip Settlement (4), Trip Settled (7), Ready for Invoice (9), Cancellation with Billing (10), or Invoiced
     invoiced_trip_ids = set(TransInvoiceInfo.objects.filter(ti_trip_id__isnull=False).values_list('ti_trip_id', flat=True))
-    
-    selected_status_ids = [int(s) for s in status_param if s.isdigit()]
-    if selected_status_ids:
-        status_q = Q()
-        for sel_status_id in selected_status_ids:
-            if sel_status_id == 9:
-                # Ready for Invoice or Invoiced
-                status_q |= Q(tc_financestatus_id=9) | Q(tc_financestatus__isnull=True, tr_operational_status_id=9) | Q(id__in=invoiced_trip_ids)
-            elif sel_status_id == 1:
-                # Trip Started (explicit status 1 or no finance/operational status set)
-                status_q |= Q(tc_financestatus_id=1) | Q(tc_financestatus__isnull=True, tr_operational_status_id=1) | Q(tc_financestatus__isnull=True, tr_operational_status__isnull=True)
-            else:
-                status_q |= Q(tc_financestatus_id=sel_status_id) | Q(tc_financestatus__isnull=True, tr_operational_status_id=sel_status_id)
-        trip_filters = status_q
-    else:
-        trip_filters = (
-            Q(tc_financestatus_id__in=eligible_status_ids) |
-            Q(tr_operational_status_id__in=eligible_status_ids) |
-            Q(id__in=invoiced_trip_ids)
-        )
+    trip_filters = _build_vendor_bills_pending_status_filter(status_param, invoiced_trip_ids)
 
     # Exclude non-billable Empty trips (allow Business Empty and billable business trips with CNote or Cancellation with Billing)
     trip_filters &= (Q(tr_consignmentnumber__isnull=False) | Q(tc_financestatus_id=10) | Q(tr_operational_status_id=10))
@@ -9654,10 +9661,13 @@ def vendor_bills_pending_mkt_att_report_ajax_view(request):
         else:
             veh_type = str(trip.tr_vehicletype or "-")
         veh_source = str(trip.tr_vehiclesource.ow_ownership) if trip.tr_vehiclesource else "-"
-        status_label = trip.tc_financestatus.status if trip.tc_financestatus else (trip.tr_operational_status.status if trip.tr_operational_status else "Trip Started")
+        if trip.id in invoiced_trip_ids:
+            status_label = "Invoice Completed"
+        else:
+            status_label = trip.tc_financestatus.status if trip.tc_financestatus else (trip.tr_operational_status.status if trip.tr_operational_status else "Trip Started")
 
         badge_class = "badge-warning"
-        if status_label == "Ready for Invoice":
+        if status_label in ("Ready for Invoice", "Invoice Completed"):
             badge_class = "badge-success"
         elif status_label == "Trip Settled":
             badge_class = "badge-info"
@@ -9713,26 +9723,8 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
             if single_status:
                 status_param = [s.strip() for s in single_status.split(',') if s.strip()]
 
-        eligible_status_ids = [1, 2, 7, 9, 10]
         invoiced_trip_ids = set(TransInvoiceInfo.objects.filter(ti_trip_id__isnull=False).values_list('ti_trip_id', flat=True))
-
-        selected_status_ids = [int(s) for s in status_param if s.isdigit()]
-        if selected_status_ids:
-            status_q = Q()
-            for sel_status_id in selected_status_ids:
-                if sel_status_id == 9:
-                    status_q |= Q(tc_financestatus_id=9) | Q(tc_financestatus__isnull=True, tr_operational_status_id=9) | Q(id__in=invoiced_trip_ids)
-                elif sel_status_id == 1:
-                    status_q |= Q(tc_financestatus_id=1) | Q(tc_financestatus__isnull=True, tr_operational_status_id=1) | Q(tc_financestatus__isnull=True, tr_operational_status__isnull=True)
-                else:
-                    status_q |= Q(tc_financestatus_id=sel_status_id) | Q(tc_financestatus__isnull=True, tr_operational_status_id=sel_status_id)
-            trip_filters = status_q
-        else:
-            trip_filters = (
-                Q(tc_financestatus_id__in=eligible_status_ids) |
-                Q(tr_operational_status_id__in=eligible_status_ids) |
-                Q(id__in=invoiced_trip_ids)
-            )
+        trip_filters = _build_vendor_bills_pending_status_filter(status_param, invoiced_trip_ids)
 
         trip_filters &= (Q(tr_consignmentnumber__isnull=False) | Q(tc_financestatus_id=10) | Q(tr_operational_status_id=10))
         trip_filters &= ~Q(tr_category__category__iexact='Empty') & ~Q(tr_category__category__iexact=' Empty')
@@ -9915,8 +9907,11 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
                 veh_type = str(trip.tr_vehicletype or "-")
 
             veh_source = str(trip.tr_vehiclesource.ow_ownership) if trip.tr_vehiclesource else "-"
-            status_label = trip.tc_financestatus.status if trip.tc_financestatus else (
-                trip.tr_operational_status.status if trip.tr_operational_status else "Trip Started")
+            if trip.id in invoiced_trip_ids:
+                status_label = "Invoice Completed"
+            else:
+                status_label = trip.tc_financestatus.status if trip.tc_financestatus else (
+                    trip.tr_operational_status.status if trip.tr_operational_status else "Trip Started")
 
             ws.append([
                 idx,

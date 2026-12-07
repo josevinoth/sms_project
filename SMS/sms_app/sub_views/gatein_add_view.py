@@ -333,6 +333,7 @@ def load_pre_gate_in_truck_details(request):
     Truck_Number=Pregateintruckinfo.objects.filter(pregatein_number=pre_gatein_id,pregatein_truck_number=pre_gatein_truck_number_val).values_list('pregatein_truck_number',flat=True)
     Truck_Type=Pregateintruckinfo.objects.filter(pregatein_number=pre_gatein_id,pregatein_truck_number=pre_gatein_truck_number_val).values_list('pregatein_truck_type',flat=True)
     dock_in_time = Pregateintruckinfo.objects.filter(pregatein_number=pre_gatein_id,pregatein_truck_number=pre_gatein_truck_number_val).values_list('pregatein_dock_in_date_time', flat=True)
+    Customer_Id = Pregateintruckinfo.objects.filter(pregatein_number=pre_gatein_id,pregatein_truck_number=pre_gatein_truck_number_val).values_list('pregatein_customer_id', flat=True)
 
     # Convert datetime objects to IST timezone
     ist = pytz.timezone('Asia/Kolkata')
@@ -358,6 +359,7 @@ def load_pre_gate_in_truck_details(request):
             'Truck_Number':list(Truck_Number),
             'Truck_Type': list(Truck_Name),
             'dock_in_time': formatted_dock_in_time,
+            'Customer_Id': list(Customer_Id),
         }
     # return HttpResponse(json.dumps(data))
     return JsonResponse((data))

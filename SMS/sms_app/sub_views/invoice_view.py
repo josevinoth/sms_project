@@ -84,6 +84,53 @@ from ..sub_models.locationmaster_mod import LocationmasterInfo
 from django.http import HttpResponse
 
 
+def _apply_truck_storage_share(truck_goods_qs, voucher_num, warehouse_charge, max_storage_days):
+    """Divide truck storage rate proportionally by distinct jobs on this voucher vs total jobs on the truck."""
+    voucher_truck_qs = truck_goods_qs.filter(wh_voucher_num=voucher_num)
+    ids = list(voucher_truck_qs.values_list('id', flat=True))
+    if not ids:
+        return
+    total_jobs = truck_goods_qs.values('wh_job_no', 'wh_goods_invoice').distinct().count() or 1
+    voucher_jobs = voucher_truck_qs.values('wh_job_no', 'wh_goods_invoice').distinct().count() or 1
+    prorated_rate = (warehouse_charge * voucher_jobs) / total_jobs
+    storage_cost_total = round(prorated_rate * (max_storage_days or 0), 2)
+    Warehouse_goods_info.objects.filter(pk=ids[0]).update(
+        wh_storage_cost_per_day=round(prorated_rate, 2),
+        wh_storage_cost_total=storage_cost_total
+    )
+    if len(ids) > 1:
+        Warehouse_goods_info.objects.filter(pk__in=ids[1:]).update(
+            wh_storage_cost_per_day=0,
+            wh_storage_cost_total=0
+        )
+
+
+def _bulk_update_monthly_storage(voucher_num, warehouse_charge_1, storage_cost_total, invoice):
+    """Assign prorated monthly storage cost to first stock row per Gate-In job and 0 to the rest."""
+    rows = Warehouse_goods_info.objects.filter(wh_voucher_num=voucher_num).values_list('id', 'wh_gate_injob_no_id').order_by('id')
+    seen_jobs = set()
+    first_ids = []
+    other_ids = []
+    for gid, gatein_id in rows:
+        if gatein_id not in seen_jobs:
+            seen_jobs.add(gatein_id)
+            first_ids.append(gid)
+        else:
+            other_ids.append(gid)
+    if first_ids:
+        Warehouse_goods_info.objects.filter(pk__in=first_ids).update(
+            wh_storage_cost_per_day=round(warehouse_charge_1, 2),
+            wh_storage_cost_total=storage_cost_total,
+            wh_voucher_id=invoice,
+        )
+    if other_ids:
+        Warehouse_goods_info.objects.filter(pk__in=other_ids).update(
+            wh_storage_cost_per_day=0,
+            wh_storage_cost_total=0,
+            wh_voucher_id=invoice,
+        )
+
+
 def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
     try:
         count_stocks = goods_qs.count()
@@ -184,20 +231,7 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
                 # Handle the case when one or both values are None
                 max_storage_days = 0  # or set an appropriate default value
 
-            exclusive_invoices = list((Warehouse_goods_info.objects.filter(
-                wh_voucher_num=voucher_num).values_list('wh_gate_injob_no_id', flat=True)).distinct())
-            for inv in exclusive_invoices:
-                exclusive_goods_ids = list(Warehouse_goods_info.objects.filter(wh_voucher_num=voucher_num,
-                                                                               wh_gate_injob_no_id=inv).values_list(
-                    'id', flat=True))
-                for i in range(0, len(exclusive_goods_ids)):
-                    if i == 0:
-                        Warehouse_goods_info.objects.filter(pk=exclusive_goods_ids[i]).update(
-                            wh_storage_cost_per_day=round(warehouse_charge_1, 2),
-                            wh_storage_cost_total=storage_cost_total, wh_voucher_id=invoice)
-                    else:
-                        Warehouse_goods_info.objects.filter(pk=exclusive_goods_ids[i]).update(
-                            wh_storage_cost_per_day=0, wh_storage_cost_total=0, wh_voucher_id=invoice)
+            _bulk_update_monthly_storage(voucher_num, warehouse_charge_1, storage_cost_total, invoice)
 
 
         elif customer_type_id == 3:
@@ -234,24 +268,35 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
                 # Handle the case when one or both values are None
                 max_storage_days = 0  # or set an appropriate default value
 
-            dedicated_invoices = list((Warehouse_goods_info.objects.filter(
-                wh_voucher_num=voucher_num).values_list('wh_gate_injob_no_id', flat=True)).distinct())
-            for inv in dedicated_invoices:
-                dedicated_goods_ids = list(Warehouse_goods_info.objects.filter(wh_voucher_num=voucher_num,
-                                                                               wh_gate_injob_no_id=inv).values_list(
-                    'id', flat=True))
-                for i in range(0, len(dedicated_goods_ids)):
-                    if i == 0:
-                        Warehouse_goods_info.objects.filter(pk=dedicated_goods_ids[i]).update(
-                            wh_storage_cost_per_day=round(warehouse_charge_1, 2),
-                            wh_storage_cost_total=storage_cost_total, wh_voucher_id=invoice)
-                    else:
-                        Warehouse_goods_info.objects.filter(pk=dedicated_goods_ids[i]).update(
-                            wh_storage_cost_per_day=0, wh_storage_cost_total=0, wh_voucher_id=invoice)
+            _bulk_update_monthly_storage(voucher_num, warehouse_charge_1, storage_cost_total, invoice)
         else:
-            # Get billing_truck_type for voucher number
+            # Use Job Wise Storage Cost from Pre-GateIn Truck when configured
+            handled_job_nos = set()
+            for job_no in wh_job_num:
+                job_goods_qs = Warehouse_goods_info.objects.filter(wh_voucher_num=voucher_num, wh_job_no=job_no)
+                first_good = job_goods_qs.select_related('wh_gate_injob_no_id__gatein_truck_number_n').first()
+                truck = first_good.wh_gate_injob_no_id.gatein_truck_number_n if (first_good and first_good.wh_gate_injob_no_id) else None
+                job_rate = float(getattr(truck, 'pregatein_job_storage_cost', 0) or 0) if truck else 0.0
+                if job_rate > 0:
+                    handled_job_nos.add(job_no)
+                    job_ids = sorted(job_goods_qs.values_list('id', flat=True))
+                    job_days = job_goods_qs.aggregate(Max('wh_storage_time'))['wh_storage_time__max'] or 0
+                    storage_cost_total = round(job_rate * job_days, 2)
+                    if job_ids:
+                        Warehouse_goods_info.objects.filter(pk=job_ids[0]).update(
+                            wh_storage_cost_per_day=round(job_rate, 2),
+                            wh_storage_cost_total=storage_cost_total
+                        )
+                        if len(job_ids) > 1:
+                            Warehouse_goods_info.objects.filter(pk__in=job_ids[1:]).update(
+                                wh_storage_cost_per_day=0,
+                                wh_storage_cost_total=0
+                            )
+
+            # Fallback to existing billing_truck_type logic for jobs without Pre-GateIn Truck job-wise storage cost
             billing_truck_type = list(
                 Warehouse_goods_info.objects.filter(wh_voucher_num=voucher_num)
+                .exclude(wh_job_no__in=handled_job_nos)
                 .values_list('wh_dispatch_id__dispatch_billing_truck_type', flat=True)
                 .distinct()
             )
@@ -300,22 +345,11 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
                         storage_cost_total = round(warehouse_charge * max_storage_days, 2)
 
                         for tns in truck_num:
-                            ids = list(
-                                Warehouse_goods_info.objects.filter(
-                                    wh_voucher_num=voucher_num,
-                                    wh_gate_injob_no_id__gatein_pre_id=pgn,
-                                    wh_gate_injob_no_id__gatein_truck_number=tns
-                                ).values_list('id', flat=True)
+                            truck_goods_qs = Warehouse_goods_info.objects.filter(
+                                wh_gate_injob_no_id__gatein_pre_id=pgn,
+                                wh_gate_injob_no_id__gatein_truck_number=tns
                             )
-
-                            Warehouse_goods_info.objects.filter(pk=ids[0]).update(
-                                wh_storage_cost_per_day=round(warehouse_charge, 2),
-                                wh_storage_cost_total=storage_cost_total
-                            )
-                            Warehouse_goods_info.objects.filter(pk__in=ids[1:]).update(
-                                wh_storage_cost_per_day=0,
-                                wh_storage_cost_total=0
-                            )
+                            _apply_truck_storage_share(truck_goods_qs, voucher_num, warehouse_charge, max_storage_days)
 
                 elif btt == 2:
                     dispatch_ids = sorted(
@@ -359,26 +393,31 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
                         storage_cost_total = round(warehouse_charge * max_storage_days, 2)
 
                         for tns in truck_num:
-                            ids = list(
-                                Warehouse_goods_info.objects.filter(
-                                    wh_voucher_num=voucher_num,
-                                    wh_dispatch_id=dis,
-                                    wh_dispatch_id__dispatch_truck_number=tns
-                                ).values_list('id', flat=True)
+                            truck_goods_qs = Warehouse_goods_info.objects.filter(
+                                wh_dispatch_id=dis,
+                                wh_dispatch_id__dispatch_truck_number=tns
                             )
+                            _apply_truck_storage_share(truck_goods_qs, voucher_num, warehouse_charge, max_storage_days)
 
-                            Warehouse_goods_info.objects.filter(pk=ids[0]).update(
-                                wh_storage_cost_per_day=round(warehouse_charge, 2),
-                                wh_storage_cost_total=storage_cost_total
-                            )
-                            Warehouse_goods_info.objects.filter(pk__in=ids[1:]).update(
-                                wh_storage_cost_per_day=0,
-                                wh_storage_cost_total=0
-                            )
+        # Pre-fetch Loadingbay and job goods in bulk to avoid N+1 queries
+        job_num_list = list(wh_job_num)
+        lb_by_job = {
+            lb_item.lb_job_no: lb_item
+            for lb_item in Loadingbay_Info.objects.filter(lb_job_no__in=job_num_list).select_related('lb_mh_manual').order_by('id')
+        }
+        job_goods_map = {}
+        for row in Warehouse_goods_info.objects.filter(wh_job_no__in=job_num_list).values('id', 'wh_job_no', 'wh_goods_weight', 'wh_goods_pieces').order_by('id'):
+            entry = job_goods_map.setdefault(row['wh_job_no'], {'ids': [], 'weight': 0.0, 'pieces': 0.0})
+            entry['ids'].append(row['id'])
+            entry['weight'] += float(row['wh_goods_weight'] or 0)
+            entry['pieces'] += float(row['wh_goods_pieces'] or 0)
+
+        goods_cost_updates = []
 
         # check Crane and forklift charges
-        for k in wh_job_num:
-            lb = Loadingbay_Info.objects.filter(lb_job_no=k).order_by('-id').first()
+        for k in job_num_list:
+            lb = lb_by_job.get(k)
+            job_data = job_goods_map.get(k, {'ids': [], 'weight': 0.0, 'pieces': 0.0})
 
             # Calculate Loading & Unloading Charge
             if lb and lb.lb_mh_manual:
@@ -386,12 +425,8 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
             else:
                 manual_handling_status = 0
             if manual_handling_status == 1:
-                total_weight = \
-                    Warehouse_goods_info.objects.filter(wh_job_no=k).aggregate(Sum('wh_goods_weight'))[
-                        'wh_goods_weight__sum']
-                no_of_pieces = \
-                    Warehouse_goods_info.objects.filter(wh_job_no=k).aggregate(Sum('wh_goods_pieces'))[
-                        'wh_goods_pieces__sum']
+                total_weight = job_data['weight']
+                no_of_pieces = job_data['pieces']
                 try:
                     weight_per_piece = round((total_weight) / (no_of_pieces), 0)
                 except ZeroDivisionError:
@@ -487,38 +522,41 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
                 crane_cost = crane_cost_l2hr + crane_cost_g2hr
                 forklift_cost = forklift_cost_l2hr + forklift_cost_g2hr
 
-            invoice_id = list(Warehouse_goods_info.objects.filter(wh_job_no=k).values_list('id', flat=True))
-            invoice_id.sort()
-
-            for i in range(0, len(invoice_id)):
+            invoice_ids = job_data['ids']
+            for i, gid in enumerate(invoice_ids):
                 if i == 0:
-                    # Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_storage_cost_per_day=round(warehouse_charge_1,2))
-                    # Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_storage_cost_total=storage_cost_total)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(
-                        wh_crane_cost_l2h=crane_cost_l2hr)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(
-                        wh_crane_cost_g2h=crane_cost_g2hr)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_crane_cost=crane_cost)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(
-                        wh_forklift_cost_l2hr=forklift_cost_l2hr)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(
-                        wh_forklift_cost_g2hr=forklift_cost_g2hr)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_forklift_cost=forklift_cost)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(
-                        wh_loading_charge_unit=piece_rate_val)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(
-                        wh_total_loading_cost=total_loading_cost)
+                    goods_cost_updates.append(Warehouse_goods_info(
+                        id=gid,
+                        wh_crane_cost_l2h=crane_cost_l2hr,
+                        wh_crane_cost_g2h=crane_cost_g2hr,
+                        wh_crane_cost=crane_cost,
+                        wh_forklift_cost_l2hr=forklift_cost_l2hr,
+                        wh_forklift_cost_g2hr=forklift_cost_g2hr,
+                        wh_forklift_cost=forklift_cost,
+                        wh_loading_charge_unit=piece_rate_val,
+                        wh_total_loading_cost=total_loading_cost,
+                    ))
                 else:
-                    # Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_storage_cost_per_day=0)
-                    # Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update( wh_storage_cost_total=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_crane_cost_l2h=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_crane_cost_g2h=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_crane_cost=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_forklift_cost_l2hr=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_forklift_cost_g2hr=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_forklift_cost=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_loading_charge_unit=0)
-                    Warehouse_goods_info.objects.filter(pk=invoice_id[i]).update(wh_total_loading_cost=0)
+                    goods_cost_updates.append(Warehouse_goods_info(
+                        id=gid,
+                        wh_crane_cost_l2h=0,
+                        wh_crane_cost_g2h=0,
+                        wh_crane_cost=0,
+                        wh_forklift_cost_l2hr=0,
+                        wh_forklift_cost_g2hr=0,
+                        wh_forklift_cost=0,
+                        wh_loading_charge_unit=0,
+                        wh_total_loading_cost=0,
+                    ))
+
+        if goods_cost_updates:
+            Warehouse_goods_info.objects.bulk_update(
+                goods_cost_updates,
+                ['wh_crane_cost_l2h', 'wh_crane_cost_g2h', 'wh_crane_cost',
+                 'wh_forklift_cost_l2hr', 'wh_forklift_cost_g2hr', 'wh_forklift_cost',
+                 'wh_loading_charge_unit', 'wh_total_loading_cost'],
+                batch_size=500,
+            )
 
         # Total Cost calculation
         shipper_invoice_list = goods_qs
@@ -629,6 +667,10 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
         return None
 
 
+from django.views.decorators.cache import never_cache
+
+
+@never_cache
 @login_required(login_url='login_page')
 def invoice_add(request, invoice_id=0):
     first_name = request.session.get('first_name')
@@ -707,7 +749,9 @@ def invoice_add(request, invoice_id=0):
                     forklift_cost_sum = 0;
                     customer_type_id = 0
 
-                shipper_invoice_list = goods_qs
+                shipper_invoice_list = goods_qs.all()
+                invoice.refresh_from_db()
+                invoice_form = InvoiceaddForm(instance=invoice)
                 context = {
                     'user_id': user_id,
                     'invoice_form': invoice_form,
@@ -922,7 +966,9 @@ def invoice_list_ajax(request):
             Q(bill_invoice_ref__icontains=search_value) |
             Q(bill_customer_name__cu_name__icontains=search_value) |
             Q(bill_customer_type__tb_trbusinesstype__icontains=search_value) |
-            Q(bill_status__status_title__icontains=search_value)
+            Q(bill_status__status_title__icontains=search_value) |
+            Q(bill_updated_by__first_name__icontains=search_value) |
+            Q(bill_updated_by__last_name__icontains=search_value)
         )
 
     recordsFiltered = queryset.count()
@@ -935,7 +981,7 @@ def invoice_list_ajax(request):
         'bill_customer_type__tb_trbusinesstype',
         'bill_e_invoice',
         'bill_total_post_gst',
-        'bill_updated_by__username',
+        'bill_updated_by__first_name',
         'bill_updated_at',
         'bill_status',
     ]
@@ -969,7 +1015,7 @@ def invoice_list_ajax(request):
             'bill_customer_type': str(invoiceinfo.bill_customer_type) if invoiceinfo.bill_customer_type else '',
             'bill_e_invoice': invoiceinfo.bill_e_invoice or 'None',
             'bill_total_post_gst': amount_badge,
-            'bill_updated_by': invoiceinfo.bill_updated_by.username if invoiceinfo.bill_updated_by else '',
+            'bill_updated_by': str(invoiceinfo.bill_updated_by) if invoiceinfo.bill_updated_by else '',
             'bill_updated_at': timezone.localtime(invoiceinfo.bill_updated_at).strftime(
                 '%b %d, %Y, %I:%M %p') if invoiceinfo.bill_updated_at else '',
             'bill_status': str(invoiceinfo.bill_status) if invoiceinfo.bill_status else '',
@@ -1086,6 +1132,8 @@ def shipper_invoice_goods_add(request):
     }
     # return redirect(request.META['HTTP_REFERER'])
     # return redirect('/SMS/dispatch_goods_list')
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({'status': 'success'})
     return redirect('shipperinvoice_list', voucher_id=voucher_id_val)
 
 
@@ -1116,6 +1164,8 @@ def shipper_invoice_goods_remove(request):
     }
     # return redirect(request.META['HTTP_REFERER'])
     # return redirect('/SMS/dispatch_goods_list')
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({'status': 'success'})
     return redirect('shipperinvoice_list', voucher_id=voucher_id_val)
 
 
