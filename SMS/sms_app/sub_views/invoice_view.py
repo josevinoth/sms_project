@@ -694,9 +694,10 @@ def invoice_add(request, invoice_id=0):
             )
             count_stocks = goods_qs.count()
 
-            # check whether shipper details added - block if no goods linked
+            # check whether shipper details added - warn if no goods linked (except Dedicated)
             if count_stocks == 0:
-                messages.warning(request, 'No Shipper Invoices linked to this invoice. Please add goods first.')
+                if not (invoice.bill_customer_type and invoice.bill_customer_type.id == 3):
+                    messages.warning(request, 'No Shipper Invoices linked to this invoice. Please add goods first.')
                 # Build a context from the invoice instance so the form renders with saved values
                 context = {
                     'invoice_form': invoice_form,
