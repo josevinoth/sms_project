@@ -616,3 +616,41 @@ td small,
     font-size: 0.88rem;
     color: #475569 !important;
 }
+
+/* Approve & Gate Update Light Theme Readability */
+.info-item label {
+    color: #334155 !important;
+    font-weight: 600 !important;
+}
+
+.info-item span {
+    color: #000000 !important;
+}
+
+.back-btn {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+}
+
+.back-btn:hover {
+    background: #f1f5f9 !important;
+    color: #000000 !important;
+}
+
+.header h1 {
+    color: #000000 !important;
+}
+
+.header p,
+.header p strong {
+    color: #1e293b !important;
+}
+
+.card-title {
+    color: #000000 !important;
+}
+
+.form-group label {
+    color: #0f172a !important;
+}
