@@ -86,6 +86,7 @@
                     <th>Un-Loading Cost</th>
                     <th>Weighment Cost</th>
                     <th>Handling Cost</th>
+                    <th>Halting Cost</th>
                     <th>POD</th>
                     <th>Trip Status</th>
                     <th>Edit</th>
@@ -137,6 +138,7 @@
                 { title: "Un-Loading Cost" },
                 { title: "Weighment Cost" },
                 { title: "Handling Cost" },
+                { title: "Halting Cost" },
                 { title: "POD" },
                 { title: "Trip Status" },
                 { title: "Edit",   orderable: false, searchable: false },
@@ -144,15 +146,15 @@
             ],
             columnDefs: [
                 {
-                    targets: 13,
+                    targets: 14,
                     render: function (data, type, row) {
-                        return '<a class="btn-modern btn-submit py-1 px-2" style="min-width:auto; display:inline-flex; align-items:center;" href="/SMS/tripclosure_update/' + row[13] + '/"><i class="far fa-edit"></i></a>';
+                        return '<a class="btn-modern btn-submit py-1 px-2" style="min-width:auto; display:inline-flex; align-items:center;" href="/SMS/tripclosure_update/' + row[14] + '/"><i class="far fa-edit"></i></a>';
                     }
                 },
                 {
-                    targets: 14,
+                    targets: 15,
                     render: function (data, type, row) {
-                        return '<form action="/SMS/tripclosure_delete/' + row[13] + '/" method="post" onsubmit="return confirm(\'Are you sure?\');" style="display:inline;"><input type="hidden" name="csrfmiddlewaretoken" value="' + getCookie('csrftoken') + '"><button type="submit" class="btn-modern btn-cancel py-1 px-2" style="min-width:auto; display:inline-flex; align-items:center;"><i class="fas fa-trash-alt"></i></button></form>';
+                        return '<form action="/SMS/tripclosure_delete/' + row[14] + '/" method="post" onsubmit="return confirm(\'Are you sure?\');" style="display:inline;"><input type="hidden" name="csrfmiddlewaretoken" value="' + getCookie('csrftoken') + '"><button type="submit" class="btn-modern btn-cancel py-1 px-2" style="min-width:auto; display:inline-flex; align-items:center;"><i class="fas fa-trash-alt"></i></button></form>';
                     }
                 }
             ],

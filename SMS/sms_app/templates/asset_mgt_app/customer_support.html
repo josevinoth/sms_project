@@ -167,13 +167,39 @@
                 font-size: 1.8rem;
             }
         }
+
+        .nav-links { display: flex; gap: 2rem; list-style: none; }
+        .nav-links a { color: #94a3b8; text-decoration: none; font-weight: 500; transition: all 0.3s ease; }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+        @media (max-width: 900px) { .nav-links { display: none; } }
     </style>
+    <link id="portalLightTheme" rel="stylesheet" href="{% static 'customer_portal_light.css' %}">
+    <script src="{% static 'customer_portal_theme.js' %}"></script>
 </head>
 
 <body>
     <nav>
-        <a href="{% url 'customer_dashboard' %}" class="logo">BVM BOOKING PORTAL</a>
-        <div style="color: #94a3b8; font-size: 0.9rem;">Customer Support Center</div>
+        <a href="{% url 'customer_dashboard' %}" class="logo" style="text-decoration:none;">BVM BOOKING PORTAL</a>
+        <ul class="nav-links">
+            <li><a href="{% url 'customer_dashboard' %}">Dashboard</a></li>
+            <li><a href="{% url 'customer_enquiry_list' %}">My Bookings</a></li>
+            <li><a href="{% url 'customer_dmr_report' %}">DMR Report</a></li>
+            <li><a href="{% url 'customer_documents' %}">Documents</a></li>
+            <li><a href="{% url 'customer_support' %}" class="active">Support</a></li>
+            <li><a href="{% url 'customer_profile' %}">Profile</a></li>
+        </ul>
+        <div class="user-profile" style="display: flex; align-items: center; gap: 0.9rem;">
+            <span id="currentTime" style="color: #64748b; font-size: 0.9rem;"></span>
+            <a href="javascript:location.reload();" title="Refresh" style="color: #64748b; text-decoration: none; font-size: 1.05rem;">
+                <i class="fas fa-sync-alt"></i>
+            </a>
+            <div class="user-avatar" style="width: 36px; height: 36px; background: linear-gradient(var(--primary), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #ffffff; font-size: 0.85rem;">
+                {{ request.user.username|make_list|first|upper }}
+            </div>
+            <a href="{% url 'logout_page' %}?is_customer=1&business_id={{ customer.cu_business_sol.id|default:'2' }}" title="Logout" style="color: #475569; text-decoration: none; font-size: 1.1rem;">
+                <i class="fas fa-sign-out-alt"></i>
+            </a>
+        </div>
     </nav>
 
     <div class="container">

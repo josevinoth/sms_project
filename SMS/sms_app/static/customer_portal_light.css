@@ -1,0 +1,618 @@
+/* Clean Light Corporate Theme for BVM Customer Booking Portal
+ * Easy to adjust or revert: remove this <link> from customer_* templates to restore dark theme.
+ */
+
+:root {
+    --primary: #0284c7 !important;
+    --secondary: #1d4ed8 !important;
+    --dark-bg: #f1f5f9 !important;
+    --card-bg: #ffffff !important;
+    --glass: #ffffff !important;
+    --glass-border: #e2e8f0 !important;
+    --text-main: #000000 !important;
+    --text-muted: #111827 !important;
+    --success: #059669 !important;
+    --warning: #d97706 !important;
+    --danger: #dc2626 !important;
+}
+
+body {
+    background: #f1f5f9 !important;
+    background-image: none !important;
+    color: #000000 !important;
+}
+
+/* Navbar & Sidebar */
+nav {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+
+.brand,
+.logo,
+.sidebar-header .logo {
+    background: linear-gradient(135deg, #0f172a 0%, #0284c7 100%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+}
+
+.nav-links a {
+    color: #000000 !important;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+    color: #0284c7 !important;
+}
+
+.sidebar {
+    background: #ffffff !important;
+    border-right: 1px solid #e2e8f0 !important;
+}
+
+.sidebar-menu a {
+    color: #000000 !important;
+}
+
+.sidebar-menu a:hover,
+.sidebar-menu a.active {
+    background: #eff6ff !important;
+    color: #0284c7 !important;
+}
+
+/* Typography & Headings */
+h1, h2, h3, h4, .welcome h1, .page-title h1 {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    background: none !important;
+}
+
+.welcome p, .page-subtitle, .stat-label {
+    color: #111827 !important;
+}
+
+/* Cards & Containers */
+.stat-card,
+.recent-section,
+.form-container,
+.form-section,
+.card,
+.shipment-card,
+.enquiry-card,
+.doc-card,
+.profile-card,
+.support-card,
+.filter-bar,
+.table-container,
+.summary-card,
+.tracking-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+    color: #000000 !important;
+}
+
+.stat-value {
+    color: #000000 !important;
+}
+
+.card-title,
+.section-title {
+    color: #000000 !important;
+}
+
+/* Tables */
+table {
+    color: #000000 !important;
+}
+
+th {
+    background: #f8fafc !important;
+    color: #000000 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+td {
+    border-bottom: 1px solid #f1f5f9 !important;
+    color: #000000 !important;
+}
+
+tr:hover td {
+    background: #f8fafc !important;
+}
+
+/* Forms & Inputs */
+label, .form-group label {
+    color: #000000 !important;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+select,
+textarea {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+}
+
+input:focus, select:focus, textarea:focus {
+    border-color: #0284c7 !important;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12) !important;
+}
+
+input[readonly], select[readonly] {
+    background: #f8fafc !important;
+    color: #111827 !important;
+}
+
+/* Select2 & Native Select Option light override */
+select option {
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+
+.select2-container--default .select2-selection--single {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: #000000 !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: #64748b !important;
+}
+
+.select2-dropdown,
+.select2-results,
+.select2-results__options,
+.select2-search--dropdown {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #000000 !important;
+}
+
+.select2-container--default .select2-search--dropdown .select2-search__field {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+}
+
+.select2-results__option {
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+
+.select2-container--default .select2-results__option[aria-selected="true"] {
+    background: #e0f2fe !important;
+    color: #0f172a !important;
+}
+
+.select2-container--default .select2-results__option--highlighted,
+.select2-results__option--highlighted {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+}
+
+/* Primary Buttons */
+.btn-primary,
+.btn-submit,
+.btn-save,
+.btn-book,
+.approve-btn {
+    background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22) !important;
+}
+
+/* Filter Tabs & Pills */
+.filter-tab,
+.status-tab {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #334155 !important;
+}
+
+.filter-tab.active,
+.status-tab.active,
+.filter-pill.active {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+/* Shipment Summary Cards & Vehicle Sub-table */
+.sc-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+}
+
+.sc-card-cancelled {
+    background: #fef2f2 !important;
+    border-color: #fecaca !important;
+}
+
+.sc-header,
+.sc-footer {
+    border-color: #e2e8f0 !important;
+}
+
+.sc-customer-name,
+.sc-route,
+.sc-meta-val,
+.sc-meta-value,
+.sc-meta-date span,
+.sc-meta-item div,
+.sc-meta-item span {
+    color: #111827 !important;
+    font-weight: 600 !important;
+}
+
+.sc-meta-label,
+.sc-plant-sub {
+    color: #4b5563 !important;
+}
+
+.sc-chip,
+.sc-info-chip {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #111827 !important;
+}
+
+.sc-info-chip span,
+.sc-info-chip strong {
+    color: #111827 !important;
+}
+
+.sc-chip i,
+.sc-chip svg,
+.sc-info-chip i {
+    color: #4b5563 !important;
+}
+
+.sc-dept-badge {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #111827 !important;
+    font-weight: 600 !important;
+}
+
+.sc-meta-date {
+    text-align: left !important;
+    align-items: flex-start !important;
+}
+
+.sc-right {
+    gap: 1.15rem !important;
+    align-items: center !important;
+}
+
+.sc-trucks-toggle,
+.sc-btn-edit,
+.sc-card a[href*="customer_enquiry_edit"],
+.sc-card a[href*="consignment_note_pdf"],
+.btn-view-flow {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #111827 !important;
+    font-weight: 600 !important;
+}
+
+.sc-trucks-toggle:hover,
+.sc-btn-edit:hover,
+.sc-card a[href*="customer_enquiry_edit"]:hover,
+.sc-card a[href*="consignment_note_pdf"]:hover,
+.btn-view-flow:hover {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+.sc-vehicles-wrap,
+.sc-vehicles-table-wrap,
+.sc-single-vehicle-bar {
+    background: #ffffff !important;
+    border-top: 1px solid #e2e8f0 !important;
+}
+
+.sc-single-vehicle-bar span:not(.flow-pill-badge):not(.status-badge) {
+    color: #111827 !important;
+}
+
+.sc-single-vehicle-bar i.fa-truck {
+    color: #1e293b !important;
+}
+
+.sc-vehicles-table {
+    background: #ffffff !important;
+}
+
+.sc-vehicles-table th {
+    background: #f8fafc !important;
+    color: #000000 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.sc-vehicles-table tbody tr {
+    background: #ffffff !important;
+}
+
+.sc-vehicles-table tbody tr:hover {
+    background: #f8fafc !important;
+}
+
+.sc-vehicles-table td {
+    background: transparent !important;
+    color: #000000 !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.sc-vehicles-table td span:not(.flow-pill-badge):not(.status-badge),
+.sc-vehicles-table td div:not(.flow-pill-badge):not(.status-badge),
+td span:not(.status-badge):not(.flow-pill-badge):not(.doc-badge),
+td small {
+    color: #111827 !important;
+}
+
+.sc-route-pill {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #111827 !important;
+}
+
+.sc-route-place {
+    color: #000000 !important;
+    font-weight: 700 !important;
+}
+
+.sc-route-arrow {
+    color: #475569 !important;
+}
+
+.sc-card .sc-meta-val,
+.sc-card .sc-meta-value {
+    color: #111827 !important;
+}
+
+.sc-card a[href*="download_pod"] {
+    background: #fee2e2 !important;
+    border: 1px solid #fca5a5 !important;
+    color: #b91c1c !important;
+}
+
+.sc-card a[href*="customer_track_vehicle"] {
+    background: #dcfce7 !important;
+    border: 1px solid #86efac !important;
+    color: #15803d !important;
+}
+
+.sc-card a[href*="customer_gate_update"] {
+    background: #dcfce7 !important;
+    border: 1px solid #86efac !important;
+    color: #15803d !important;
+}
+
+.sc-card .flow-badge,
+.sc-card .status-badge {
+    font-weight: 700 !important;
+}
+
+/* Flow Modal */
+.flow-modal-overlay,
+.modal-overlay {
+    background: rgba(15, 23, 42, 0.55) !important;
+}
+
+.flow-modal,
+.modal-dialog {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22) !important;
+}
+
+.flow-modal-header,
+.modal-header {
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.flow-modal-title,
+.modal-header h3,
+.flow-step-title {
+    color: #000000 !important;
+}
+
+.modal-close {
+    background: #e2e8f0 !important;
+    color: #111827 !important;
+}
+
+.modal-body,
+.flow-progress-wrapper,
+.flow-step-card,
+.modal-body > div[style*="background"] {
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+    color: #111827 !important;
+}
+
+.modal-body span:not(.flow-phase-badge):not(.step-status-badge):not([style*="color: #10b981"]):not([style*="color: #059669"]):not([style*="color: #d97706"]):not([style*="color: #dc2626"]),
+.modal-body strong,
+.modal-body div:not(.flow-progress-track):not(.flow-progress-fill),
+.flow-step-desc,
+.flow-step-sub,
+.flow-step-time {
+    color: #111827 !important;
+}
+
+.flow-progress-track {
+    background: #e2e8f0 !important;
+}
+
+.flow-progress-fill {
+    background: #1e293b !important;
+}
+
+/* Dashboard Factory Tabs & Documents Buttons */
+.factory-tab {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #111827 !important;
+}
+
+.factory-tab.active {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+.download-btn,
+a.download-btn[href*="consignment_note_pdf"] {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #111827 !important;
+}
+
+.download-btn:hover,
+a.download-btn[href*="consignment_note_pdf"]:hover {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+/* Light theme color overrides for Shipment Summary (layout/margins match dark theme) */
+.sc-sub-meta-row {
+    background: #f8fafc !important;
+    border-top: 1px solid #f1f5f9 !important;
+}
+
+.sc-dates-strip {
+    background: #ffffff;
+    border-top: 1px solid #f1f5f9;
+}
+
+.info-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.info-row {
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.info-row .value,
+.contact-item span {
+    color: #000000 !important;
+}
+
+.info-row .label,
+.contact-item small {
+    color: #475569 !important;
+}
+
+.avatar-large {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+}
+
+.toolbar-date-input {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+    color-scheme: light !important;
+}
+
+.toolbar-filter-btn {
+    border: 1px solid #1e293b !important;
+    background: #1e293b !important;
+    color: #ffffff !important;
+}
+
+.toolbar-reset-btn {
+    border: 1px solid #cbd5e1 !important;
+    background: #f8fafc !important;
+    color: #111827 !important;
+}
+
+/* Badges readability on light background */
+.status-badge,
+.flow-badge,
+.doc-badge {
+    font-weight: 600 !important;
+}
+
+.user-avatar {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+}
+
+#currentTime,
+.filter-tab,
+.status-tab,
+.filter-pill,
+td small,
+.sc-card small {
+    color: #111827 !important;
+}
+
+.filter-tab.active,
+.status-tab.active,
+.filter-pill.active {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+/* Searchable Place Dropdown */
+.searchable-place-wrap {
+    position: relative;
+}
+
+.searchable-place-list {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14) !important;
+    z-index: 999;
+}
+
+.searchable-place-item {
+    padding: 9px 12px;
+    font-size: 0.92rem;
+    color: #000000 !important;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.searchable-place-item:hover,
+.searchable-place-item.selected {
+    background: #e0f2fe !important;
+    color: #0284c7 !important;
+    font-weight: 600;
+}
+
+.searchable-place-empty {
+    padding: 10px 12px;
+    font-size: 0.88rem;
+    color: #475569 !important;
+}

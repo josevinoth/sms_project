@@ -41,6 +41,14 @@ admin.site.register(Salestatus)
 admin.site.register(Busnotwon)
 admin.site.register(CustomertypeInfo)
 admin.site.register(CustomerInfo)
+
+from .sub_models.user_ext_mod import User_extInfo
+
+@admin.register(User_extInfo)
+class UserExtInfoAdmin(admin.ModelAdmin):
+    list_display = ('user', 'linked_customer', 'portal_role', 'agent_account', 'assigned_plant', 'is_approved')
+    list_filter = ('portal_role', 'is_approved')
+    search_fields = ('user__username', 'linked_customer__cu_name', 'agent_account', 'assigned_plant')
 admin.site.register(manpowerrequirementinfo)
 admin.site.register(faciltiyrequirementinfo)
 admin.site.register(YesNoInfo)
@@ -101,3 +109,17 @@ admin.site.register(Quote_status)
 admin.site.register(Transport_mode)
 admin.site.register(Enquiry_source)
 admin.site.register(Vendor_description)
+
+from .sub_models.customer_portal_master_mod import CustomerBuyerMaster, CustomerContactMaster
+
+@admin.register(CustomerBuyerMaster)
+class CustomerBuyerMasterAdmin(admin.ModelAdmin):
+    list_display = ('buyer_name', 'customer', 'is_active', 'created_at')
+    list_filter = ('is_active', 'customer')
+    search_fields = ('buyer_name', 'customer__cu_name')
+
+@admin.register(CustomerContactMaster)
+class CustomerContactMasterAdmin(admin.ModelAdmin):
+    list_display = ('contact_name', 'mobile_no', 'contact_type', 'customer', 'is_active')
+    list_filter = ('contact_type', 'is_active', 'customer')
+    search_fields = ('contact_name', 'mobile_no', 'customer__cu_name')

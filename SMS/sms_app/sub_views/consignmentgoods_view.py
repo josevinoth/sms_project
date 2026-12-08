@@ -95,7 +95,30 @@ def consignmentgoods_add(request, consignmentgoods_id=0):
         ).exists()
 
         if consignmentgoods_id == 0:
-            form = ConsignmentgoodsaddForm(initial={'cg_consignmentnumber': consignment_detail_id})
+            cg_initial = {'cg_consignmentnumber': consignment_detail_id}
+            enq_obj = consignmentdetail.co_enquirynumber
+            if enq_obj:
+                if enq_obj.en_no_of_pcs:
+                    cg_initial['cg_qty'] = enq_obj.en_no_of_pcs
+                if enq_obj.en_weight:
+                    try:
+                        cg_initial['cg_weight'] = float(enq_obj.en_weight)
+                    except (ValueError, TypeError):
+                        pass
+                if enq_obj.en_cbm:
+                    try:
+                        cg_initial['cg_cbm'] = float(enq_obj.en_cbm)
+                    except (ValueError, TypeError):
+                        pass
+            inv_no = consignmentdetail.co_client_invoice_no or (linked_trip.tr_client_invoice_no if linked_trip else None)
+            inv_dt = consignmentdetail.co_client_invoice_date or (linked_trip.tr_client_invoice_date if linked_trip else None)
+            if inv_no:
+                cg_initial['cg_consignerinvoice'] = inv_no
+            if inv_dt:
+                cg_initial['cg_consignerinvoice_date'] = inv_dt
+            if not consignmentdetail.co_smart_lock_number and consignmentdetail.co_eseal_number:
+                consignmentdetail.co_smart_lock_number = consignmentdetail.co_eseal_number
+            form = ConsignmentgoodsaddForm(initial=cg_initial)
             con_det_form = ConsignmentdetailaddForm(instance=consignmentdetail)
         else:
             consignmentgoods = ConsignmentgoodsInfo.objects.get(pk=consignmentgoods_id)

@@ -1,0 +1,950 @@
+<div class="form-section p-3 mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="form-section-title mb-0">
+            <i class="fas fa-truck text-primary mr-1"></i> Transport (TMS) Rate Details
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+            <button type="button" class="btn-modern btn-highlight py-1 px-3" id="open-tms-mail-modal-btn" style="font-size: 0.8rem;">
+                <i class="fas fa-envelope mr-1"></i> Send Mail
+            </button>
+            <button type="button" class="btn-modern btn-submit py-1 px-3" id="export-tms-pdf-btn" style="font-size: 0.8rem;">
+                <i class="fas fa-file-pdf mr-1"></i> Export PDF
+            </button>
+        </div>
+    </div>
+
+    {% if enquiry_lanes|length > 1 and enquiry_id and enquiry_id != 0 %}
+    <div class="mb-3 p-2 d-flex align-items-center flex-wrap" style="gap: 6px; background: rgba(15, 23, 42, 0.03); border: 1px solid var(--border-light, #e2e8f0); border-radius: 8px;">
+        <span class="font-weight-bold text-muted mr-1" style="font-size: 0.78rem;">
+            <i class="fas fa-route mr-1 text-primary"></i> Enquiry Lanes:
+        </span>
+        {% for ln in enquiry_lanes %}
+        <a href="{% url 'sales_multiple_item_add_with_enquiry' enquiry_id %}?company=transport&lane={{ ln.id }}"
+           class="btn-modern py-1 px-2 {% if sales_multiple_id == 0 and selected_lane == ln.id %}btn-submit{% else %}btn-cancel{% endif %}"
+           style="font-size: 0.76rem; text-decoration: none; height: auto !important; min-height: 28px !important;">
+            Lane {{ forloop.counter }}: {{ ln.label }}
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="table-responsive">
+        <table class="table table-hover modern-table w-100 mb-0" id="tms-quote-table">
+            <thead>
+                <tr style="white-space: nowrap;">
+                    <th style="width: 45px;" class="text-center">Sr. No.</th>
+                    <th style="min-width: 125px;">Veh Type</th>
+                    <th style="min-width: 110px;">Veh Category</th>
+                    <th style="min-width: 125px;">From</th>
+                    <th style="min-width: 125px;">To</th>
+                    <th style="min-width: 150px;">Touch Points</th>
+                    <th style="width: 95px;">Rate (Sell)</th>
+                    <th style="width: 100px;" class="text-center">Buy Rate (L1)</th>
+                    <th style="width: 115px;" class="text-center">Margin / Diff</th>
+                    <th style="width: 50px;" class="text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody id="tms-quote-tbody">
+                {% for item in tms_items %}
+                <tr class="tms-quote-row">
+                    <td class="text-center align-middle font-weight-bold tms-sr-no">{{ forloop.counter }}</td>
+                    <td>
+                        <select name="tms_veh_type[]" class="form-control form-control-modern tms-veh-type" data-initial="{{ item.veh_type|default:'' }}">
+                            <option value="">--Select--</option>
+                            {% for vt in veh_types %}
+                            <option value="{{ vt.vt_vehicletype }}" {% if item.veh_type == vt.vt_vehicletype %}selected{% endif %}>{{ vt.vt_vehicletype }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <select name="tms_veh_category[]" class="form-control form-control-modern tms-veh-category" data-initial="{{ item.veh_category|default:'' }}">
+                            <option value="">--Select--</option>
+                            {% for vc in veh_categories %}
+                            <option value="{{ vc.vc_vehiclecategory }}" {% if item.veh_category == vc.vc_vehiclecategory %}selected{% endif %}>{{ vc.vc_vehiclecategory }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <select name="tms_from[]" class="form-control form-control-modern tms-select2-single tms-from" data-initial="{{ item.from_location|default:'' }}">
+                            <option value="">--Select--</option>
+                            {% for pl in places %}
+                            <option value="{{ pl.place_name }}" {% if item.from_location == pl.place_name %}selected{% endif %}>{{ pl.place_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <select name="tms_to[]" class="form-control form-control-modern tms-select2-single tms-to" data-initial="{{ item.to_location|default:'' }}">
+                            <option value="">--Select--</option>
+                            {% for pl in places %}
+                            <option value="{{ pl.place_name }}" {% if item.to_location == pl.place_name %}selected{% endif %}>{{ pl.place_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <input type="hidden" name="tms_touch_points[]" class="tms-touch-points-hidden" value="{{ item.touch_points|default:'' }}">
+                        <select class="form-control form-control-modern tms-select2-multi tms-touch-points-select" multiple="multiple" data-initial="{{ item.touch_points|default:'' }}">
+                            {% for pl in places %}
+                            <option value="{{ pl.place_name }}">{{ pl.place_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <input type="number" step="0.01" name="tms_rate[]" class="form-control form-control-modern text-right tms-sell-rate" value="{{ item.rate|default:'' }}" placeholder="0.00">
+                    </td>
+                    <td class="text-center align-middle">
+                        <input type="hidden" name="tms_buy_rate[]" class="tms-buy-rate-hidden" value="{{ item.buy_rate|default:'' }}">
+                        <span class="badge badge-secondary tms-buy-rate-badge" style="font-size: 0.78rem; padding: 5px 8px;">
+                            {% if item.buy_rate %}₹{{ item.buy_rate }}{% else %}-{% endif %}
+                        </span>
+                    </td>
+                    <td class="text-center align-middle">
+                        <span class="badge badge-light tms-margin-badge" style="font-size: 0.78rem; padding: 5px 8px;">-</span>
+                    </td>
+                    <td class="text-center align-middle">
+                        <button type="button" class="btn btn-sm btn-outline-danger remove-tms-row-btn" title="Remove Row" style="border-radius: 6px; padding: 3px 8px;">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div id="tms-margin-warning" class="alert alert-warning mt-2 mb-0 py-2 px-3 d-none" style="font-size: 0.82rem; border-radius: 8px;">
+        <i class="fas fa-exclamation-triangle mr-1"></i>
+        <strong>Low / Negative Margin Detected:</strong> One or more lanes are quoted below or near the market buy rate. Please verify <strong>Rate Approval</strong> before submitting.
+    </div>
+
+    <!-- Halting Tariff Section -->
+    <div id="tms-halting-section" class="mt-3 pt-3" style="border-top: 1px dashed var(--border-light, #cbd5e1);">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="font-weight-bold" style="font-size: 0.82rem;">
+                <i class="fas fa-clock text-primary mr-1"></i> Halting Tariff
+            </div>
+            <button type="button" class="btn-modern btn-highlight py-1 px-3" id="add-halting-row-btn" style="font-size: 0.76rem; height: auto !important; min-height: 28px !important;">
+                <i class="fas fa-plus mr-1"></i> Add Halting Row
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover modern-table w-100 mb-0" id="tms-halting-table">
+                <thead>
+                    <tr style="white-space: nowrap;">
+                        <th style="width: 50px;" class="text-center">Sr. No.</th>
+                        <th style="min-width: 150px;">Veh Type</th>
+                        <th style="min-width: 130px;">Free Time / Hours</th>
+                        <th style="width: 150px;">Halting Charge (INR)</th>
+                        <th style="min-width: 180px;">Remarks</th>
+                        <th style="width: 55px;" class="text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="tms-halting-tbody">
+                    {% for ht in halting_tariffs %}
+                    <tr class="tms-halting-row">
+                        <td class="text-center align-middle font-weight-bold ht-sr-no">{{ forloop.counter }}</td>
+                        <td>
+                            <select name="ht_veh_type[]" class="form-control form-control-modern ht-veh-type" data-initial="{{ ht.veh_type|default:'' }}">
+                                <option value="">--Select--</option>
+                                {% for vt in veh_types %}
+                                <option value="{{ vt.vt_vehicletype }}" {% if ht.veh_type == vt.vt_vehicletype %}selected{% endif %}>{{ vt.vt_vehicletype }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <input type="text" name="ht_free_hours[]" class="form-control form-control-modern ht-free-hours" value="{{ ht.free_hours|default:'' }}" placeholder="e.g. 24 Hrs">
+                        </td>
+                        <td>
+                            <input type="number" step="0.01" name="ht_charge[]" class="form-control form-control-modern text-right ht-charge" value="{{ ht.halting_charge|default:'' }}" placeholder="0.00">
+                        </td>
+                        <td>
+                            <input type="text" name="ht_remarks[]" class="form-control form-control-modern ht-remarks" value="{{ ht.remarks|default:'' }}" placeholder="e.g. Per day after free time">
+                        </td>
+                        <td class="text-center align-middle">
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-halting-row-btn" title="Remove" style="border-radius: 6px; padding: 3px 8px;">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <template id="tms-halting-row-template">
+        <tr class="tms-halting-row">
+            <td class="text-center align-middle font-weight-bold ht-sr-no">1</td>
+            <td>
+                <select name="ht_veh_type[]" class="form-control form-control-modern ht-veh-type">
+                    <option value="">--Select--</option>
+                    {% for vt in veh_types %}
+                    <option value="{{ vt.vt_vehicletype }}">{{ vt.vt_vehicletype }}</option>
+                    {% endfor %}
+                </select>
+            </td>
+            <td><input type="text" name="ht_free_hours[]" class="form-control form-control-modern ht-free-hours" value="" placeholder="e.g. 24 Hrs"></td>
+            <td><input type="number" step="0.01" name="ht_charge[]" class="form-control form-control-modern text-right ht-charge" value="" placeholder="0.00"></td>
+            <td><input type="text" name="ht_remarks[]" class="form-control form-control-modern ht-remarks" value="" placeholder="e.g. Per day after free time"></td>
+            <td class="text-center align-middle">
+                <button type="button" class="btn btn-sm btn-outline-danger remove-halting-row-btn" title="Remove" style="border-radius: 6px; padding: 3px 8px;">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            </td>
+        </tr>
+    </template>
+
+    <!-- Inline Tier-Format Rate List (L1, L2, L3...) -->
+    <div id="tms-tier-panel" class="mt-3 pt-3" style="border-top: 1px dashed var(--border-light, #cbd5e1);">
+        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap" style="gap: 6px;">
+            <div class="font-weight-bold" style="font-size: 0.82rem;">
+                <i class="fas fa-layer-group text-primary mr-1"></i> Market Buy Rate Tiers (Sorted Lowest to Highest)
+            </div>
+            <small id="tms-tier-summary" class="text-muted font-weight-bold"></small>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover modern-table w-100 mb-0" id="tms-tier-table">
+                <thead>
+                    <tr style="white-space: nowrap;">
+                        <th style="width: 65px;" class="text-center">Tier</th>
+                        <th>Vendor</th>
+                        <th>Category</th>
+                        <th>Touch Points</th>
+                        <th class="text-right">Buy Rate</th>
+                        <th class="text-center">Vs Quoted Sell</th>
+                        <th>Agreement</th>
+                        <th>Valid Till</th>
+                        <th class="text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="tms-tier-tbody">
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-2">Select Veh Type, From, and To to view tier rates.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Send TMS Quote Mail Modal -->
+<div class="modal fade" id="tmsQuoteMailModal" tabindex="-1" role="dialog" aria-labelledby="tmsQuoteMailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document" style="max-width: 900px; width: 92vw;">
+        <div class="modal-content" style="border-radius: 14px;">
+            <div class="modal-header py-2 px-3" style="background: #0f172a; color: #fff; border-radius: 14px 14px 0 0;">
+                <h6 class="modal-title mb-0 font-weight-bold" id="tmsQuoteMailModalLabel">
+                    <i class="fas fa-envelope mr-1"></i> Send TMS Quotation &amp; Halting Tariff to Customer
+                </h6>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body p-3">
+                <div id="tms-mail-alert" class="alert d-none mb-2 py-2 px-3" style="font-size: 0.82rem;"></div>
+                <div class="row">
+                    <div class="col-12">
+                        <div class="form-group mb-2">
+                            <label class="font-weight-bold mb-1" style="font-size: 0.78rem;">From</label>
+                            <input type="text" class="form-control form-control-sm" readonly value="{{ tms_sender_email|default:'Not configured yet (.env: TMS_QUOTE_EMAIL_HOST_USER)' }}">
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="form-group mb-2">
+                            <label class="font-weight-bold mb-1" style="font-size: 0.78rem;">To <span class="text-danger">*</span></label>
+                            <input type="text" id="tms-mail-to" class="form-control form-control-sm" value="{{ enquiry_email|default:'' }}" placeholder="customer@company.com">
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="form-group mb-2">
+                            <label class="font-weight-bold mb-1" style="font-size: 0.78rem;">CC</label>
+                            <input type="text" id="tms-mail-cc" class="form-control form-control-sm" value="{{ enquiry_cc_email|default:'' }}" placeholder="manager@company.com">
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group mb-2">
+                    <label class="font-weight-bold mb-1" style="font-size: 0.78rem;">Subject <span class="text-danger">*</span></label>
+                    <input type="text" id="tms-mail-subject" class="form-control form-control-sm" value="">
+                </div>
+                <div class="form-group mb-2">
+                    <label class="font-weight-bold mb-1" style="font-size: 0.78rem;">Message</label>
+                    <textarea id="tms-mail-body" class="form-control form-control-sm" rows="7"></textarea>
+                </div>
+                <div class="mt-2">
+                    <label class="font-weight-bold mb-1 d-block" style="font-size: 0.78rem;">Attachment</label>
+                    <button type="button" id="tms-mail-attachment-preview-btn" class="w-100 text-left d-flex align-items-center justify-content-between px-3 py-2" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; cursor: pointer; transition: background 0.15s ease;">
+                        <span class="d-flex align-items-center" style="font-size: 0.84rem; color: #0f172a;">
+                            <i class="fas fa-file-pdf text-danger mr-2" style="font-size: 1.05rem;"></i>
+                            <strong id="tms-mail-attachment-name">TMS_Quote.pdf</strong>
+                        </span>
+                        <span class="badge badge-primary px-2 py-1" style="font-size: 0.74rem; font-weight: 600;">
+                            <i class="fas fa-eye mr-1"></i> Click to Preview
+                        </span>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3">
+                <button type="button" class="btn-modern btn-cancel py-1 px-3" data-dismiss="modal">Close</button>
+                <button type="button" class="btn-modern btn-submit py-1 px-3" id="send-tms-mail-confirm-btn">
+                    <i class="fas fa-paper-plane mr-1"></i> Send Mail
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Attachment PDF Preview Modal -->
+<div class="modal fade" id="tmsPdfPreviewModal" tabindex="-1" role="dialog" aria-labelledby="tmsPdfPreviewModalLabel" aria-hidden="true" style="z-index: 1060;">
+    <div class="modal-dialog modal-xl modal-dialog-centered" role="document" style="max-width: 92vw; width: 1100px;">
+        <div class="modal-content" style="border-radius: 14px;">
+            <div class="modal-header py-2 px-3" style="background: #0f172a; color: #fff; border-radius: 14px 14px 0 0;">
+                <h6 class="modal-title mb-0 font-weight-bold" id="tmsPdfPreviewModalLabel">
+                    <i class="fas fa-file-pdf text-danger mr-2"></i> Attachment Preview: <span id="tms-preview-modal-filename">TMS_Quote.pdf</span>
+                </h6>
+                <div class="d-flex align-items-center">
+                    <button type="button" class="btn btn-sm btn-outline-light py-0 px-2 mr-2" id="refresh-tms-mail-preview-btn" style="font-size: 0.74rem;">
+                        <i class="fas fa-sync-alt mr-1"></i> Refresh
+                    </button>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body p-2">
+                <iframe id="tms-mail-pdf-iframe" name="tms-mail-pdf-iframe" title="TMS Quote PDF Preview" style="width: 100%; height: 76vh; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Clean template row for Add Row (never polluted by Select2 DOM) -->
+<template id="tms-row-template">
+    <tr class="tms-quote-row">
+        <td class="text-center align-middle font-weight-bold tms-sr-no">1</td>
+        <td>
+            <select name="tms_veh_type[]" class="form-control form-control-modern tms-veh-type">
+                <option value="">--Select--</option>
+                {% for vt in veh_types %}
+                <option value="{{ vt.vt_vehicletype }}">{{ vt.vt_vehicletype }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td>
+            <select name="tms_veh_category[]" class="form-control form-control-modern tms-veh-category">
+                <option value="">--Select--</option>
+                {% for vc in veh_categories %}
+                <option value="{{ vc.vc_vehiclecategory }}">{{ vc.vc_vehiclecategory }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td>
+            <select name="tms_from[]" class="form-control form-control-modern tms-select2-single tms-from">
+                <option value="">--Select--</option>
+                {% for pl in places %}
+                <option value="{{ pl.place_name }}">{{ pl.place_name }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td>
+            <select name="tms_to[]" class="form-control form-control-modern tms-select2-single tms-to">
+                <option value="">--Select--</option>
+                {% for pl in places %}
+                <option value="{{ pl.place_name }}">{{ pl.place_name }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td>
+            <input type="hidden" name="tms_touch_points[]" class="tms-touch-points-hidden" value="">
+            <select class="form-control form-control-modern tms-select2-multi tms-touch-points-select" multiple="multiple">
+                {% for pl in places %}
+                <option value="{{ pl.place_name }}">{{ pl.place_name }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td>
+            <input type="number" step="0.01" name="tms_rate[]" class="form-control form-control-modern text-right tms-sell-rate" value="" placeholder="0.00">
+        </td>
+        <td class="text-center align-middle">
+            <input type="hidden" name="tms_buy_rate[]" class="tms-buy-rate-hidden" value="">
+            <span class="badge badge-secondary tms-buy-rate-badge" style="font-size: 0.78rem; padding: 5px 8px;">-</span>
+        </td>
+        <td class="text-center align-middle">
+            <span class="badge badge-light tms-margin-badge" style="font-size: 0.78rem; padding: 5px 8px;">-</span>
+        </td>
+        <td class="text-center align-middle">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-tms-row-btn" title="Remove Row" style="border-radius: 6px; padding: 3px 8px;">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+        </td>
+    </tr>
+</template>
+
+<style>
+    #tms-quote-table .form-control-modern {
+        height: 32px !important;
+        min-height: 32px !important;
+        font-size: 0.82rem !important;
+        padding: 3px 8px !important;
+        border-radius: 6px !important;
+    }
+    #tms-quote-table .select2-container {
+        width: 100% !important;
+    }
+    #tms-quote-table .select2-container--default .select2-selection--single {
+        height: 32px !important;
+        border-radius: 6px !important;
+        border: 1px solid #cbd5e1;
+        display: flex;
+        align-items: center;
+        font-size: 0.82rem;
+    }
+    #tms-quote-table .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 30px !important;
+    }
+    #tms-quote-table .select2-container--default .select2-selection--multiple {
+        min-height: 32px !important;
+        border-radius: 6px !important;
+        border: 1px solid #cbd5e1;
+        font-size: 0.78rem;
+        padding: 1px 4px;
+    }
+    #tms-quote-table .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        margin-top: 3px;
+        margin-bottom: 2px;
+        background-color: #e0f2fe;
+        border: 1px solid #7dd3fc;
+        color: #0369a1;
+        font-weight: 600;
+        border-radius: 4px;
+        padding: 1px 6px;
+    }
+</style>
+
+<script>
+    $(document).ready(function() {
+        var BUY_RATE_URL = "{% url 'get_tms_buy_rate' %}";
+        var activeTierRow = null;
+
+        function escapeHtml(str) {
+            return $('<div>').text(str == null ? '' : String(str)).html();
+        }
+
+        function ensureOptionAndSelect($select, val) {
+            if (!val) return;
+            var exists = $select.find('option').filter(function() {
+                return $(this).val() === val;
+            }).length > 0;
+            if (!exists) {
+                $select.append(new Option(val, val, true, true));
+            } else {
+                $select.val(val);
+            }
+        }
+
+        function formatMarginBadge(sellRaw, buyVal) {
+            if (!sellRaw || buyVal == null || isNaN(parseFloat(sellRaw)) || isNaN(parseFloat(buyVal))) {
+                return { cls: 'badge-light', text: '-', alert: false };
+            }
+            var sell = parseFloat(sellRaw);
+            var buy = parseFloat(buyVal);
+            var diff = sell - buy;
+            var pct = sell > 0 ? ((diff / sell) * 100) : 0;
+            var sign = diff >= 0 ? '+' : '';
+            var label = sign + '₹' + diff.toFixed(0) + ' (' + pct.toFixed(1) + '%)';
+
+            if (diff < 0) {
+                return { cls: 'badge-danger', text: label + ' Loss', alert: true };
+            } else if (pct < 5) {
+                return { cls: 'badge-warning', text: label, alert: true };
+            }
+            return { cls: 'badge-success', text: label, alert: false };
+        }
+
+        function renderTierPanel($row) {
+            activeTierRow = $row;
+            var vendors = $row.data('vendor-list') || [];
+            var summary = $row.data('vendor-summary') || 'Select Veh Type, From, and To to view tier rates.';
+            var sellRaw = $row.find('.tms-sell-rate').val();
+
+            $('#tms-tier-summary').text(summary);
+            var $tbody = $('#tms-tier-tbody').empty();
+
+            if (!vendors.length) {
+                $tbody.append('<tr><td colspan="9" class="text-center text-muted py-2">No rates found in Vendor Rate Master for this Veh Type, Category, Route &amp; Touch Points.</td></tr>');
+                return;
+            }
+
+            // Group vendors by tier (L1, L2, L3...)
+            var groups = [];
+            var groupMap = {};
+            vendors.forEach(function(v) {
+                if (!groupMap[v.tier]) {
+                    groupMap[v.tier] = { tier: v.tier, rate: v.rate, items: [] };
+                    groups.push(groupMap[v.tier]);
+                }
+                groupMap[v.tier].items.push(v);
+            });
+
+            groups.forEach(function(g, gIdx) {
+                var tierCls = g.tier === 'L1' ? 'badge-success' : (g.tier === 'L2' ? 'badge-info' : 'badge-secondary');
+                var margin = formatMarginBadge(sellRaw, g.rate);
+
+                if (g.items.length === 1) {
+                    var v = g.items[0];
+                    var statusCls = v.status === 'Active' ? 'badge-success' : 'badge-secondary';
+                    $tbody.append(
+                        '<tr>' +
+                        '<td class="text-center align-middle"><span class="badge ' + tierCls + ' px-2 py-1">' + escapeHtml(g.tier) + '</span></td>' +
+                        '<td class="align-middle font-weight-bold">' + escapeHtml(v.vendor) + '</td>' +
+                        '<td class="align-middle">' + escapeHtml(v.category) + '</td>' +
+                        '<td class="align-middle">' + escapeHtml(v.touch_points) + '</td>' +
+                        '<td class="align-middle text-right font-weight-bold">₹' + escapeHtml(g.rate) + '</td>' +
+                        '<td class="align-middle text-center"><span class="badge ' + margin.cls + ' px-2 py-1">' + escapeHtml(margin.text) + '</span></td>' +
+                        '<td class="align-middle">' + escapeHtml(v.agreement) + '</td>' +
+                        '<td class="align-middle">' + escapeHtml(v.validity_to) + '</td>' +
+                        '<td class="align-middle text-center"><span class="badge ' + statusCls + '">' + escapeHtml(v.status) + '</span></td>' +
+                        '</tr>'
+                    );
+                } else {
+                    var detailId = 'tms-tier-detail-' + gIdx;
+                    var first = g.items[0];
+                    var activeCount = g.items.filter(function(x) { return x.status === 'Active'; }).length;
+
+                    $tbody.append(
+                        '<tr class="tms-tier-group-row" data-detail="#' + detailId + '" style="cursor: pointer;">' +
+                        '<td class="text-center align-middle"><span class="badge ' + tierCls + ' px-2 py-1">' + escapeHtml(g.tier) + '</span></td>' +
+                        '<td class="align-middle font-weight-bold text-primary">' +
+                            '<i class="fas fa-chevron-right mr-2 tms-tier-chevron"></i>' +
+                            '<span>' + g.items.length + ' Vendors</span> ' +
+                            '<small class="text-muted font-weight-normal">(click to expand)</small>' +
+                        '</td>' +
+                        '<td class="align-middle">' + escapeHtml(first.category) + '</td>' +
+                        '<td class="align-middle">' + escapeHtml(first.touch_points) + '</td>' +
+                        '<td class="align-middle text-right font-weight-bold">₹' + escapeHtml(g.rate) + '</td>' +
+                        '<td class="align-middle text-center"><span class="badge ' + margin.cls + ' px-2 py-1">' + escapeHtml(margin.text) + '</span></td>' +
+                        '<td class="align-middle text-muted">-</td>' +
+                        '<td class="align-middle text-muted">-</td>' +
+                        '<td class="align-middle text-center"><span class="badge badge-success">' + activeCount + ' Active</span></td>' +
+                        '</tr>'
+                    );
+
+                    var subRows = g.items.map(function(v) {
+                        var statusCls = v.status === 'Active' ? 'badge-success' : 'badge-secondary';
+                        return '<tr>' +
+                            '<td class="font-weight-bold">' + escapeHtml(v.vendor) + '</td>' +
+                            '<td>' + escapeHtml(v.category) + '</td>' +
+                            '<td>' + escapeHtml(v.touch_points) + '</td>' +
+                            '<td class="text-right font-weight-bold">₹' + escapeHtml(v.rate) + '</td>' +
+                            '<td>' + escapeHtml(v.agreement) + '</td>' +
+                            '<td>' + escapeHtml(v.validity_to) + '</td>' +
+                            '<td class="text-center"><span class="badge ' + statusCls + '">' + escapeHtml(v.status) + '</span></td>' +
+                            '</tr>';
+                    }).join('');
+
+                    $tbody.append(
+                        '<tr id="' + detailId + '" class="tms-tier-detail-row d-none">' +
+                        '<td colspan="9" class="p-2" style="background: rgba(15, 23, 42, 0.03);">' +
+                            '<div class="table-responsive">' +
+                                '<table class="table table-sm table-bordered mb-0" style="font-size: 0.78rem;">' +
+                                    '<thead class="thead-light">' +
+                                        '<tr>' +
+                                            '<th>Vendor</th>' +
+                                            '<th>Category</th>' +
+                                            '<th>Touch Points</th>' +
+                                            '<th class="text-right">Buy Rate</th>' +
+                                            '<th>Agreement</th>' +
+                                            '<th>Valid Till</th>' +
+                                            '<th class="text-center">Status</th>' +
+                                        '</tr>' +
+                                    '</thead>' +
+                                    '<tbody>' + subRows + '</tbody>' +
+                                '</table>' +
+                            '</div>' +
+                        '</td>' +
+                        '</tr>'
+                    );
+                }
+            });
+        }
+
+        function updateGlobalMarginWarning() {
+            var hasWarning = false;
+            $('#tms-quote-tbody tr.tms-quote-row').each(function() {
+                if ($(this).data('margin-alert')) {
+                    hasWarning = true;
+                }
+            });
+            $('#tms-margin-warning').toggleClass('d-none', !hasWarning);
+        }
+
+        function updateRowMargin($row) {
+            var sellRaw = $row.find('.tms-sell-rate').val();
+            var buyRaw = $row.find('.tms-buy-rate-hidden').val();
+            var $badge = $row.find('.tms-margin-badge');
+            var m = formatMarginBadge(sellRaw, buyRaw);
+
+            $badge.removeClass('badge-light badge-success badge-warning badge-danger').addClass(m.cls).text(m.text);
+            $row.data('margin-alert', m.alert);
+            updateGlobalMarginWarning();
+
+            if (activeTierRow && activeTierRow[0] === $row[0]) {
+                renderTierPanel($row);
+            }
+        }
+
+        function fetchBuyRate($row) {
+            var vehType = ($row.find('.tms-veh-type').val() || '').trim();
+            var vehCat = ($row.find('.tms-veh-category').val() || '').trim();
+            var fromLoc = ($row.find('.tms-from').val() || '').trim();
+            var toLoc = ($row.find('.tms-to').val() || '').trim();
+            var touchPts = ($row.find('.tms-touch-points-hidden').val() || '').trim();
+            var $buyHidden = $row.find('.tms-buy-rate-hidden');
+            var $buyBadge = $row.find('.tms-buy-rate-badge');
+
+            if (!vehType || !fromLoc || !toLoc) {
+                $row.data('vendor-list', []);
+                $row.data('vendor-summary', 'Select Veh Type, From, and To to view tier rates.');
+                if (!$buyHidden.val()) {
+                    $buyBadge.removeClass('badge-info badge-warning').addClass('badge-secondary').text('-');
+                }
+                updateRowMargin($row);
+                renderTierPanel($row);
+                return;
+            }
+
+            $buyBadge.removeClass('badge-info badge-warning').addClass('badge-secondary').text('...');
+
+            $.getJSON(BUY_RATE_URL, {
+                veh_type: vehType,
+                veh_category: vehCat,
+                from_location: fromLoc,
+                to_location: toLoc,
+                touch_points: touchPts
+            }).done(function(resp) {
+                if (resp.found && resp.min_rate !== null) {
+                    var uniqueTiers = {};
+                    (resp.vendors || []).forEach(function(v) { uniqueTiers[v.tier] = true; });
+                    var tierCount = Object.keys(uniqueTiers).length;
+                    $buyHidden.val(resp.min_rate);
+                    $buyBadge.removeClass('badge-secondary badge-warning').addClass('badge-info')
+                        .text('₹' + resp.min_rate + ' (' + tierCount + ')');
+                    $row.data('vendor-list', resp.vendors);
+                    $row.data('vendor-summary', vehType + (vehCat ? ' (' + vehCat + ')' : '') + ' | ' + fromLoc + ' → ' + toLoc + (touchPts ? ' | Via: ' + touchPts : '') + ' | Avg: ₹' + resp.avg_rate);
+                } else {
+                    $buyHidden.val('');
+                    $buyBadge.removeClass('badge-secondary badge-info').addClass('badge-warning').text('No Rate');
+                    $row.data('vendor-list', []);
+                    $row.data('vendor-summary', vehType + (vehCat ? ' (' + vehCat + ')' : '') + ' | ' + fromLoc + ' → ' + toLoc + (touchPts ? ' | Via: ' + touchPts : ''));
+                }
+                updateRowMargin($row);
+                renderTierPanel($row);
+            }).fail(function() {
+                $buyBadge.removeClass('badge-info').addClass('badge-secondary').text('-');
+                updateRowMargin($row);
+            });
+        }
+
+        function initTmsRow($row) {
+            ensureOptionAndSelect($row.find('.tms-veh-type'), $row.find('.tms-veh-type').attr('data-initial'));
+            ensureOptionAndSelect($row.find('.tms-veh-category'), $row.find('.tms-veh-category').attr('data-initial'));
+            ensureOptionAndSelect($row.find('.tms-from'), $row.find('.tms-from').attr('data-initial'));
+            ensureOptionAndSelect($row.find('.tms-to'), $row.find('.tms-to').attr('data-initial'));
+
+            $row.find('.tms-select2-single').select2({
+                tags: true,
+                placeholder: '--Select--',
+                allowClear: true,
+                width: '100%'
+            });
+
+            var $tpSelect = $row.find('.tms-touch-points-select');
+            var $tpHidden = $row.find('.tms-touch-points-hidden');
+            var initialTp = ($tpSelect.attr('data-initial') || '').trim();
+            var initialArr = initialTp ? initialTp.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : [];
+
+            initialArr.forEach(function(val) {
+                if ($tpSelect.find('option').filter(function() { return $(this).val() === val; }).length === 0) {
+                    $tpSelect.append(new Option(val, val, false, false));
+                }
+            });
+
+            $tpSelect.select2({
+                tags: true,
+                placeholder: 'None (optional)',
+                allowClear: true,
+                width: '100%'
+            });
+
+            if (initialArr.length > 0) {
+                $tpSelect.val(initialArr).trigger('change.select2');
+            }
+
+            $tpSelect.on('change', function() {
+                var selected = $(this).val() || [];
+                $tpHidden.val(selected.join(', '));
+                fetchBuyRate($row);
+            });
+
+            $row.find('.tms-veh-type, .tms-veh-category, .tms-from, .tms-to').on('change', function() {
+                fetchBuyRate($row);
+            });
+
+            $row.find('.tms-sell-rate').on('input', function() {
+                updateRowMargin($row);
+            });
+
+            $row.on('click focusin', function() {
+                if (activeTierRow && activeTierRow[0] !== $row[0]) {
+                    renderTierPanel($row);
+                }
+            });
+
+            fetchBuyRate($row);
+        }
+
+        function renumberTmsRows() {
+            $('#tms-quote-tbody tr.tms-quote-row').each(function(index) {
+                $(this).find('.tms-sr-no').text(index + 1);
+            });
+        }
+
+        $('#tms-quote-tbody tr.tms-quote-row').each(function() {
+            initTmsRow($(this));
+        });
+
+        // Toggle expandable vendor list for grouped tiers
+        $('#tms-tier-tbody').on('click', '.tms-tier-group-row', function() {
+            var $detail = $($(this).attr('data-detail'));
+            var $icon = $(this).find('.tms-tier-chevron');
+            $detail.toggleClass('d-none');
+            if ($detail.hasClass('d-none')) {
+                $icon.removeClass('fa-chevron-down').addClass('fa-chevron-right');
+            } else {
+                $icon.removeClass('fa-chevron-right').addClass('fa-chevron-down');
+            }
+        });
+
+        $('#add-tms-row-btn').on('click', function() {
+            var tpl = document.getElementById('tms-row-template');
+            var $newRow = $(tpl.content.cloneNode(true)).find('tr.tms-quote-row');
+            $('#tms-quote-tbody').append($newRow);
+            initTmsRow($newRow);
+            renumberTmsRows();
+        });
+
+        $('#tms-quote-tbody').on('click', '.remove-tms-row-btn', function() {
+            var rows = $('#tms-quote-tbody tr.tms-quote-row');
+            if (rows.length > 1) {
+                $(this).closest('tr.tms-quote-row').remove();
+                renumberTmsRows();
+                updateGlobalMarginWarning();
+                renderTierPanel($('#tms-quote-tbody tr.tms-quote-row:first'));
+            } else {
+                var $onlyRow = rows.first();
+                $onlyRow.find('input').val('');
+                $onlyRow.find('select').val(null).trigger('change');
+                $onlyRow.find('.tms-buy-rate-badge').removeClass('badge-info badge-warning').addClass('badge-secondary').text('-');
+                updateRowMargin($onlyRow);
+                renderTierPanel($onlyRow);
+            }
+        });
+
+        // Export PDF for current TMS Rate Details rows
+        $('#export-tms-pdf-btn').on('click', function() {
+            var $pdfForm = $('<form>', {
+                method: 'POST',
+                action: "{% url 'export_tms_quote_pdf' sales_multiple_id|default:0 %}",
+                target: '_blank'
+            });
+            var csrfToken = $('input[name="csrfmiddlewaretoken"]').val();
+            if (csrfToken) {
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'csrfmiddlewaretoken', value: csrfToken }));
+            }
+            $pdfForm.append($('<input>', { type: 'hidden', name: 'pdf_quote_ref', value: $('#sm_Quote_Ref').val() || '' }));
+            $pdfForm.append($('<input>', { type: 'hidden', name: 'pdf_quote_date', value: $('#sm_Date_of_Quote').val() || '' }));
+            $pdfForm.append($('<input>', { type: 'hidden', name: 'pdf_validity_to', value: $('#sm_validity_to').val() || '' }));
+            $pdfForm.append($('<input>', { type: 'hidden', name: 'pdf_enquiry_id', value: '{{ enquiry_id|default:0 }}' }));
+
+            $('#tms-quote-tbody tr.tms-quote-row').each(function() {
+                var $r = $(this);
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'tms_veh_type[]', value: $r.find('.tms-veh-type').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'tms_veh_category[]', value: $r.find('.tms-veh-category').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'tms_from[]', value: $r.find('.tms-from').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'tms_to[]', value: $r.find('.tms-to').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'tms_touch_points[]', value: $r.find('.tms-touch-points-hidden').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'tms_rate[]', value: $r.find('.tms-sell-rate').val() || '' }));
+            });
+
+            $('#tms-halting-tbody tr.tms-halting-row').each(function() {
+                var $hr = $(this);
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'ht_veh_type[]', value: $hr.find('.ht-veh-type').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'ht_free_hours[]', value: $hr.find('.ht-free-hours').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'ht_charge[]', value: $hr.find('.ht-charge').val() || '' }));
+                $pdfForm.append($('<input>', { type: 'hidden', name: 'ht_remarks[]', value: $hr.find('.ht-remarks').val() || '' }));
+            });
+
+            $('body').append($pdfForm);
+            $pdfForm.submit();
+            $pdfForm.remove();
+        });
+
+        // Halting Tariff Add / Remove rows
+        function renumberHaltingRows() {
+            $('#tms-halting-tbody tr.tms-halting-row').each(function(idx) {
+                $(this).find('.ht-sr-no').text(idx + 1);
+            });
+        }
+        $('#tms-halting-tbody tr.tms-halting-row').each(function() {
+            ensureOptionAndSelect($(this).find('.ht-veh-type'), $(this).find('.ht-veh-type').attr('data-initial'));
+        });
+        $('#add-halting-row-btn').on('click', function() {
+            var tpl = document.getElementById('tms-halting-row-template');
+            var $newRow = $(tpl.content.cloneNode(true)).find('tr.tms-halting-row');
+            $('#tms-halting-tbody').append($newRow);
+            renumberHaltingRows();
+        });
+        $('#tms-halting-tbody').on('click', '.remove-halting-row-btn', function() {
+            var rows = $('#tms-halting-tbody tr.tms-halting-row');
+            if (rows.length > 1) {
+                $(this).closest('tr.tms-halting-row').remove();
+                renumberHaltingRows();
+            } else {
+            var $only = rows.first();
+            $only.find('input').val('');
+            $only.find('select').prop('selectedIndex', 0);
+            }
+        });
+
+        function loadTmsMailPdfPreview() {
+            var $form = $('<form>', {
+                method: 'POST',
+                action: "{% url 'export_tms_quote_pdf' sales_multiple_id|default:0 %}",
+                target: 'tms-mail-pdf-iframe',
+                style: 'display:none;'
+            });
+            var addField = function(name, val) {
+                $form.append($('<input>', { type: 'hidden', name: name, value: val || '' }));
+            };
+
+            addField('csrfmiddlewaretoken', $('input[name="csrfmiddlewaretoken"]').val() || '');
+            addField('pdf_quote_ref', $('#sm_Quote_Ref').val() || '');
+            addField('pdf_quote_date', $('#sm_Date_of_Quote').val() || '');
+            addField('pdf_validity_to', $('#sm_validity_to').val() || '');
+            addField('pdf_enquiry_id', '{{ enquiry_id|default:0 }}');
+
+            $('#tms-quote-tbody tr.tms-quote-row').each(function() {
+                var $r = $(this);
+                addField('tms_veh_type[]', $r.find('.tms-veh-type').val() || '');
+                addField('tms_veh_category[]', $r.find('.tms-veh-category').val() || '');
+                addField('tms_from[]', $r.find('.tms-from').val() || '');
+                addField('tms_to[]', $r.find('.tms-to').val() || '');
+                addField('tms_touch_points[]', $r.find('.tms-touch-points-hidden').val() || '');
+                addField('tms_rate[]', $r.find('.tms-sell-rate').val() || '');
+            });
+
+            $('#tms-halting-tbody tr.tms-halting-row').each(function() {
+                var $hr = $(this);
+                addField('ht_veh_type[]', $hr.find('.ht-veh-type').val() || '');
+                addField('ht_free_hours[]', $hr.find('.ht-free-hours').val() || '');
+                addField('ht_charge[]', $hr.find('.ht-charge').val() || '');
+                addField('ht_remarks[]', $hr.find('.ht-remarks').val() || '');
+            });
+
+            $('body').append($form);
+            $form.trigger('submit');
+            $form.remove();
+        }
+
+        // Send TMS Quote Mail modal & AJAX submit
+        $('#open-tms-mail-modal-btn').on('click', function() {
+            var qRef = ($('#sm_Quote_Ref').val() || '').trim();
+            var custName = "{{ enquiry_customer_name|default:'Sir / Madam'|escapejs }}";
+
+            $('#tms-mail-alert').addClass('d-none').removeClass('alert-success alert-danger').text('');
+            $('#tms-mail-subject').val('Transport (TMS) Quotation' + (qRef ? ' - ' + qRef : '') + (custName ? ' | ' + custName : ''));
+            $('#tms-mail-attachment-name').text('TMS_Quote_' + (qRef || 'Offer') + '.pdf');
+
+            if (!$('#tms-mail-body').val().trim()) {
+                var defaultBody = 'Dear Team,\n\n' +
+                    'Greetings from BVM!\n\n' +
+                    'Please find below our Transport (TMS) Quotation summary' +
+                    (qRef ? ' (Ref: ' + qRef + ')' : '') +
+                    ' for ' + custName + ', along with the applicable Halting Tariff and attached PDF.\n\n' +
+                    'Kindly review and let us know if you need any clarifications.\n\n' +
+                    'Thanks & Regards,\n{{ first_name|default:"Sales Team"|escapejs }}';
+                $('#tms-mail-body').val(defaultBody);
+            }
+            $('#tmsQuoteMailModal').modal('show');
+        });
+
+        $('#tms-mail-attachment-preview-btn').on('click', function() {
+            $('#tms-preview-modal-filename').text($('#tms-mail-attachment-name').text() || 'TMS_Quote.pdf');
+            $('#tmsPdfPreviewModal').modal('show');
+            loadTmsMailPdfPreview();
+        });
+
+        $('#refresh-tms-mail-preview-btn').on('click', function() {
+            loadTmsMailPdfPreview();
+        });
+
+        $('#tmsPdfPreviewModal').on('hidden.bs.modal', function() {
+            if ($('#tmsQuoteMailModal').hasClass('show')) {
+                $('body').addClass('modal-open');
+            }
+        });
+
+        $('#send-tms-mail-confirm-btn').on('click', function() {
+            var $btn = $(this);
+            var $alert = $('#tms-mail-alert');
+            var formData = new FormData();
+            formData.append('csrfmiddlewaretoken', $('input[name="csrfmiddlewaretoken"]').val() || '');
+            formData.append('to_email', $('#tms-mail-to').val() || '');
+            formData.append('cc_email', $('#tms-mail-cc').val() || '');
+            formData.append('reply_to_email', '{{ user_email|default:""|escapejs }}');
+            formData.append('subject', $('#tms-mail-subject').val() || '');
+            formData.append('body', $('#tms-mail-body').val() || '');
+            formData.append('pdf_quote_ref', $('#sm_Quote_Ref').val() || '');
+            formData.append('pdf_quote_date', $('#sm_Date_of_Quote').val() || '');
+            formData.append('pdf_validity_to', $('#sm_validity_to').val() || '');
+            formData.append('pdf_enquiry_id', '{{ enquiry_id|default:0 }}');
+
+            $('#tms-quote-tbody tr.tms-quote-row').each(function() {
+                var $r = $(this);
+                formData.append('tms_veh_type[]', $r.find('.tms-veh-type').val() || '');
+                formData.append('tms_veh_category[]', $r.find('.tms-veh-category').val() || '');
+                formData.append('tms_from[]', $r.find('.tms-from').val() || '');
+                formData.append('tms_to[]', $r.find('.tms-to').val() || '');
+                formData.append('tms_touch_points[]', $r.find('.tms-touch-points-hidden').val() || '');
+                formData.append('tms_rate[]', $r.find('.tms-sell-rate').val() || '');
+            });
+
+            $('#tms-halting-tbody tr.tms-halting-row').each(function() {
+                var $hr = $(this);
+                formData.append('ht_veh_type[]', $hr.find('.ht-veh-type').val() || '');
+                formData.append('ht_free_hours[]', $hr.find('.ht-free-hours').val() || '');
+                formData.append('ht_charge[]', $hr.find('.ht-charge').val() || '');
+                formData.append('ht_remarks[]', $hr.find('.ht-remarks').val() || '');
+            });
+
+            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Sending...');
+            $alert.addClass('d-none').removeClass('alert-success alert-danger');
+
+            $.ajax({
+                url: "{% url 'send_tms_quote_email' sales_multiple_id|default:0 %}",
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false
+            }).done(function(resp) {
+                if (resp.success) {
+                    $alert.removeClass('d-none alert-danger').addClass('alert-success').text(resp.message);
+                } else {
+                    $alert.removeClass('d-none alert-success').addClass('alert-danger').text(resp.error || 'Failed to send email.');
+                }
+            }).fail(function(xhr) {
+                var errMsg = (xhr.responseJSON && xhr.responseJSON.error) ? xhr.responseJSON.error : 'Failed to send email.';
+                $alert.removeClass('d-none alert-success').addClass('alert-danger').text(errMsg);
+            }).always(function() {
+                $btn.prop('disabled', false).html('<i class="fas fa-paper-plane mr-1"></i> Send Mail');
+            });
+        });
+    });
+</script>

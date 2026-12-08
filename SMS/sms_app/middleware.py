@@ -114,6 +114,7 @@ MODULE_ROUTES = {
         '/SMS/tripapproval',
         '/SMS/tms_dashboard',
         '/SMS/trans_',
+        '/SMS/sales_return_invoice',
         '/SMS/attached_bill',
         '/SMS/market_bill',
         '/SMS/invoice_documents',

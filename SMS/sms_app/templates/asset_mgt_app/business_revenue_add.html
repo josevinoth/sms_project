@@ -30,10 +30,16 @@
                             <label class="form-label-modern font-weight-bold">Customer Name</label>
                             {% render_field form.br_customer_name id="br_customer_name" class="form-control form-control-modern" %}
                         </div>
+                    </div>
+                    <div class="col-12 col-md-6">
                         <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Business</label>
-                            {% render_field form.br_business id="br_business" class="form-control form-control-modern" %}
+                            <label class="form-label-modern font-weight-bold">Customer Type</label>
+                            {% render_field form.br_customer_type id="br_customer_type" class="form-control form-control-modern" %}
                         </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12 col-md-6">
                         <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">From Date</label>
                             {% render_field form.br_from_date id="br_from_date" type="Date" class="form-control form-control-modern" %}
@@ -44,16 +50,38 @@
                             <label class="form-label-modern font-weight-bold">To Date</label>
                             {% render_field form.br_to_date id="br_to_date" type="Date" class="form-control form-control-modern" %}
                         </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12 col-md-6">
+                        <div class="form-group-modern mb-2">
+                            <label class="form-label-modern font-weight-bold">Week No.</label>
+                            <select name="br_week_no" id="br_week_no" class="form-control form-control-modern">
+                                <option value=""></option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="form-group-modern mb-2">
+                            <label class="form-label-modern font-weight-bold">Business</label>
+                            {% render_field form.br_business id="br_business" class="form-control form-control-modern" %}
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12 col-md-6">
                         <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Sale Person</label>
                             {% render_field form.br_sale_person id="br_sale_person" class="form-control form-control-modern" %}
                         </div>
+                    </div>
+                    <div class="col-12 col-md-6">
                         <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Revenue</label>
                             {% render_field form.br_revenue_1 id="br_revenue_1" class="form-control form-control-modern" placeholder="0.00" %}
                         </div>
-                        {% render_field form.br_updated_by id="br_updated_by" hidden="True" class="form-control" %}
                     </div>
+                    {% render_field form.br_updated_by id="br_updated_by" hidden="True" class="form-control" %}
                 </div>
 
                 <div class="row">
@@ -156,6 +184,37 @@
             width: '100%',
             placeholder: "--Select Sale Person--",
             allowClear: true
+        });
+
+        // Populate Week No. dropdown (1 to 53) and allow selecting or typing a week number
+        var $weekSelect = $('#br_week_no');
+        var initialWeekNo = '{{ form.br_week_no.value|default_if_none:""|escapejs }}';
+        for (var w = 1; w <= 53; w++) {
+            $weekSelect.append($('<option>', { value: w, text: w }));
+        }
+        if (initialWeekNo) {
+            if ($weekSelect.find('option[value="' + initialWeekNo + '"]').length === 0) {
+                $weekSelect.append($('<option>', { value: initialWeekNo, text: initialWeekNo }));
+            }
+            $weekSelect.val(initialWeekNo);
+        }
+        $weekSelect.select2({
+            width: '100%',
+            placeholder: "--Select or Type Week No.--",
+            allowClear: true,
+            tags: true,
+            selectOnClose: true,
+            createTag: function(params) {
+                var term = $.trim(params.term);
+                if (!/^\d+$/.test(term)) {
+                    return null;
+                }
+                return {
+                    id: term,
+                    text: term,
+                    newTag: true
+                };
+            }
         });
     });
 </script>

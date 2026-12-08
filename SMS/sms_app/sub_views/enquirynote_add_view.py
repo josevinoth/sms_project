@@ -123,6 +123,14 @@ def enquirynote_add(request, enquirynote_id=0, enquirynotevehicle_id=0):
             user_ext = User_extInfo.objects.filter(user_id=user_id).first()
             user_role = user_ext.emp_role.role_name if user_ext and user_ext.emp_role else "User"
 
+            is_brandix = bool(
+                enquirynote and (
+                    enquirynote.en_agent_name == 'Brandix'
+                    or enquirynote.en_plant_code
+                    or (enquirynote.en_customername and 'EXPO FREIGHT' in (enquirynote.en_customername.cu_name or '').upper())
+                )
+            )
+
             context = {
                 'user_id': user_id,
                 'form': form,
@@ -133,6 +141,8 @@ def enquirynote_add(request, enquirynote_id=0, enquirynotevehicle_id=0):
                 'enquiry_num_id': enquiry_num_id,
                 'is_invoiced': is_invoiced,
                 'user_role': user_role,
+                'is_brandix': is_brandix,
+                'brandix_enq': enquirynote,
             }
         return render(request, "asset_mgt_app/enquirynote_add.html", context)
     else:
@@ -235,7 +245,8 @@ from django.db.models import Q
 def enquirynote_list(request):
     first_name = request.session.get('first_name')
     user_id = request.session.get('ses_userID')
-    user_role = User_extInfo.objects.get(user_id=user_id).emp_role
+    user_ext = User_extInfo.objects.select_related('emp_role').get(user_id=user_id)
+    user_role = user_ext.emp_role
 
     enquiry_number = request.GET.get('enquiry_number', '')
     consignment_number = request.GET.get('consignment_number', '')
@@ -245,7 +256,8 @@ def enquirynote_list(request):
     select_all = request.GET.get('select_all', '')
 
     # Use select_related for foreign keys to reduce queries
-    enquirynote_queryset = EnquirynoteInfo.objects.select_related(
+    # Strict Approval Gate: exclude unapproved Child Factory requests until Logistics approves
+    enquirynote_queryset = EnquirynoteInfo.objects.filter(en_is_approved=True).select_related(
         'en_customername', 'en_fromlocaion', 'en_tolocation', 'en_assignedto', 'en_status'
     )
 
@@ -280,9 +292,7 @@ def enquirynote_list(request):
         )
 
     created_by_filter = request.GET.get('created_by', '')
-
-    user_ext = User_extInfo.objects.get(user_id=user_id)
-    user_role_obj = user_ext.emp_role  # This is RoleInfo object
+    user_role_obj = user_role  # This is RoleInfo object
 
     # Extract actual role name safely
     role_name = str(user_role_obj).lower()
@@ -326,13 +336,13 @@ def enquirynote_list(request):
     )
 
     if has_search_filter:
-        total_filtered = enquirynote_queryset.count()
         # When searching/filtering (by date, enquiry no, vehicle, etc.), show ALL matching records without limit
-        paginator = Paginator(enquirynote_queryset, max(total_filtered, 1))
+        enquirynote_rows = list(enquirynote_queryset)
+        paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
     else:
         # Show only top 50 data records without pagination
-        enquirynote_slice = enquirynote_queryset[:50]
-        paginator = Paginator(enquirynote_slice, max(enquirynote_slice.count(), 1))
+        enquirynote_rows = list(enquirynote_queryset[:50])
+        paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
 
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number if page_number and str(page_number).isdigit() else 1)
@@ -372,14 +382,35 @@ def enquirynote_list(request):
         'tr_dock_out_time'
     )
 
-    # Find which trips already have a completed invoice
+    # Find which trips already have a completed invoice (and whether it has a submission date)
     all_page_trip_ids = [row[0] for row in trip_data]
-    invoiced_trip_ids = set(
-        TransInvoiceInfo.objects.filter(
-            ti_trip_id__in=all_page_trip_ids,
-            is_woh=True
-        ).values_list('ti_trip_id', flat=True)
-    )
+    invoiced_rows = TransInvoiceInfo.objects.filter(
+        ti_trip_id__in=all_page_trip_ids,
+        is_woh=True
+    ).values_list('ti_trip_id', 'ti_inv_no', 'ti_submission_date')
+
+    invoiced_trip_ids = set()
+    dispatched_trip_ids = set()
+    trip_inv_map = {}
+    all_inv_nos = set()
+    for t_id, inv_no, sub_date in invoiced_rows:
+        invoiced_trip_ids.add(t_id)
+        if sub_date:
+            dispatched_trip_ids.add(t_id)
+        elif inv_no:
+            trip_inv_map.setdefault(t_id, set()).add(inv_no)
+            all_inv_nos.add(inv_no)
+
+    if all_inv_nos:
+        dispatched_inv_nos = set(
+            TransInvoiceInfo.objects.filter(
+                ti_inv_no__in=all_inv_nos,
+                ti_submission_date__isnull=False
+            ).values_list('ti_inv_no', flat=True)
+        )
+        for t_id, inv_nos in trip_inv_map.items():
+            if inv_nos & dispatched_inv_nos:
+                dispatched_trip_ids.add(t_id)
     
     consignment_dict = {}
     for consignment in consignment_data:
@@ -548,6 +579,7 @@ def enquirynote_list(request):
 
         display_veh_num = trip_veh_num if trip_veh_num else (trip_num or "No Trip")
         is_invoiced = trip_id in invoiced_trip_ids
+        is_dispatched = trip_id in dispatched_trip_ids
         pod_info = trip_pod_map.get(trip_id, None) if cat_lower in ["business", "bussiness"] else None
 
         # Display override: If trip status in DB is 8, keep status 8 if goods OR dock-out time exists
@@ -558,7 +590,7 @@ def enquirynote_list(request):
             final_status_id = 12
 
         trip_dict.setdefault(enq_id, []).append(
-            (display_text, trip_num or "No Trip", final_status_text, final_status_id, display_veh_num, is_invoiced, pod_info)
+            (display_text, trip_num or "No Trip", final_status_text, final_status_id, display_veh_num, is_invoiced, pod_info, is_dispatched)
         )
 
     # Build final data

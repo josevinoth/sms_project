@@ -251,6 +251,10 @@
                             {% render_field form.address class="form-control form-control-modern" rows="2" id="address_input" %}
                         </div>
                         <div class="form-group-modern mb-2">
+                            <label class="form-label-modern font-weight-bold">RFQ Closed Date</label>
+                            {% render_field form.rfq_closed_date type="date" class="form-control form-control-modern" id="rfq_closed_date_input" %}
+                        </div>
+                        <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Remarks</label>
                             {% render_field form.remarks class="form-control form-control-modern" rows="2" id="remarks_input" %}
                         </div>
@@ -337,64 +341,165 @@
 
             <!-- Transport -->
             <div id="fields-transport" class="form-section toggle-section p-3 mb-3 shadow-sm" style="display:none;">
-                <div class="form-section-title mb-3"><i class="fas fa-truck text-primary mr-1"></i> Transport Details</div>
-                <div class="row">
-                    <div class="col-12 col-md-4">
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Customer Type</label>
-                            {% render_field form.tr_customer_type class="form-control form-control-modern" %}
-                        </div>
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">No. Vehicles Req</label>
-                            {% render_field form.tr_no_of_vehicles_req class="form-control form-control-modern" %}
-                        </div>
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Veh Type Req</label>
-                            {% render_field form.tr_veh_type_req class="form-control form-control-modern" %}
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">From</label>
-                            {% render_field form.tr_from class="form-control form-control-modern" %}
-                        </div>
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">To</label>
-                            {% render_field form.tr_to class="form-control form-control-modern" %}
-                        </div>
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Avg Trips/Month</label>
-                            {% render_field form.tr_no_of_avg_trips_per_month class="form-control form-control-modern" %}
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Tonnage</label>
-                            {% render_field form.tr_tonnage class="form-control form-control-modern" %}
-                        </div>
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">RFQ Closed Date</label>
-                            {% render_field form.tr_rfq_closed_date type="date" class="form-control form-control-modern" %}
-                        </div>
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Remarks</label>
-                            {% render_field form.tr_remarks class="form-control form-control-modern" rows="2" %}
-                        </div>
-                        <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Attachment</label>
-                            <div class="d-flex align-items-center" style="gap: 6px;">
-                                <label class="btn-modern btn-submit py-1 px-3 mb-0" style="cursor: pointer;">
-                                    <i class="fas fa-paperclip mr-1"></i> Browse
-                                    <input type="file" name="tr_attachment" style="display: none;" onchange="handleFileSelect(this)">
-                                </label>
-                                <input type="text" class="form-control form-control-modern filename-display" placeholder="No file chosen" readonly value="{% if form.instance.tr_attachment %}{{ form.instance.tr_attachment.name }}{% endif %}" onclick="$(this).closest('.form-group-modern').find('input[type=file]').click();">
-                            </div>
-                        </div>
-                        {% if form.instance.tr_attachment %}
-                        <small class="form-text mt-1"><a href="{{ form.instance.tr_attachment.url }}" target="_blank">View Current Attachment</a></small>
-                        {% endif %}
-                    </div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="form-section-title mb-0"><i class="fas fa-truck text-primary mr-1"></i> Transport Details</div>
+                    <button type="button" class="btn-modern btn-highlight py-1 px-3" id="add-enquiry-lane-btn" style="font-size: 0.8rem;">
+                        <i class="fas fa-plus mr-1"></i> Add Lane
+                    </button>
                 </div>
+
+                <!-- Unified Single-Line Transport Lanes Table -->
+                <div class="table-responsive">
+                    <table class="table table-hover modern-table w-100 mb-0" id="enquiry-lanes-table">
+                        <thead>
+                            <tr style="white-space: nowrap;">
+                                <th style="width: 55px;" class="text-center">Sr. No.</th>
+                                <th style="min-width: 145px;">Veh Type</th>
+                                <th style="min-width: 130px;">Veh Category</th>
+                                <th style="min-width: 145px;">From</th>
+                                <th style="min-width: 145px;">To</th>
+                                <th style="width: 105px;">No. Vehicles</th>
+                                <th style="width: 115px;">Avg Trips/Mo</th>
+                                <th style="width: 75px;" class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="enquiry-lanes-tbody">
+                            <!-- Row 1: Primary Lane -->
+                            <tr class="enquiry-lane-row">
+                                <td class="text-center align-middle font-weight-bold lane-sr-no">1</td>
+                                <td>
+                                    <select name="tr_lane_veh_type[]" class="form-control form-control-modern lane-select2-vt" data-initial="{{ form.tr_veh_type_req.value|default:'' }}">
+                                        <option value="">--Select--</option>
+                                        {% for vt in veh_types %}
+                                        <option value="{{ vt.vt_vehicletype }}" {% if form.tr_veh_type_req.value == vt.vt_vehicletype %}selected{% endif %}>{{ vt.vt_vehicletype }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="tr_lane_veh_category[]" class="form-control form-control-modern">
+                                        <option value="">--Select--</option>
+                                        {% for vc in veh_categories %}
+                                        <option value="{{ vc.vc_vehiclecategory }}" {% if form.tr_veh_category.value == vc.vc_vehiclecategory %}selected{% endif %}>{{ vc.vc_vehiclecategory }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="tr_lane_from[]" class="form-control form-control-modern lane-select2-place" data-initial="{{ form.tr_from.value|default:'' }}">
+                                        <option value="">--Select--</option>
+                                        {% for pl in places %}
+                                        <option value="{{ pl.place_name }}" {% if form.tr_from.value == pl.place_name %}selected{% endif %}>{{ pl.place_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="tr_lane_to[]" class="form-control form-control-modern lane-select2-place" data-initial="{{ form.tr_to.value|default:'' }}">
+                                        <option value="">--Select--</option>
+                                        {% for pl in places %}
+                                        <option value="{{ pl.place_name }}" {% if form.tr_to.value == pl.place_name %}selected{% endif %}>{{ pl.place_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td><input type="number" name="tr_lane_no_veh[]" class="form-control form-control-modern" value="{{ form.tr_no_of_vehicles_req.value|default:'' }}" placeholder="0"></td>
+                                <td><input type="number" name="tr_lane_trips[]" class="form-control form-control-modern" value="{{ form.tr_no_of_avg_trips_per_month.value|default:'' }}" placeholder="0"></td>
+                                <td class="text-center align-middle">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-enquiry-lane-btn" title="Remove Lane" style="border-radius: 6px; padding: 3px 8px;">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <!-- Rows 2+: Additional Lanes -->
+                            {% for lane in transport_lanes %}
+                            <tr class="enquiry-lane-row">
+                                <td class="text-center align-middle font-weight-bold lane-sr-no">{{ forloop.counter|add:1 }}</td>
+                                <td>
+                                    <select name="tr_lane_veh_type[]" class="form-control form-control-modern lane-select2-vt" data-initial="{{ lane.veh_type|default:'' }}">
+                                        <option value="">--Select--</option>
+                                        {% for vt in veh_types %}
+                                        <option value="{{ vt.vt_vehicletype }}" {% if lane.veh_type == vt.vt_vehicletype %}selected{% endif %}>{{ vt.vt_vehicletype }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="tr_lane_veh_category[]" class="form-control form-control-modern">
+                                        <option value="">--Select--</option>
+                                        {% for vc in veh_categories %}
+                                        <option value="{{ vc.vc_vehiclecategory }}" {% if lane.veh_category == vc.vc_vehiclecategory %}selected{% endif %}>{{ vc.vc_vehiclecategory }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="tr_lane_from[]" class="form-control form-control-modern lane-select2-place" data-initial="{{ lane.from_location|default:'' }}">
+                                        <option value="">--Select--</option>
+                                        {% for pl in places %}
+                                        <option value="{{ pl.place_name }}" {% if lane.from_location == pl.place_name %}selected{% endif %}>{{ pl.place_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="tr_lane_to[]" class="form-control form-control-modern lane-select2-place" data-initial="{{ lane.to_location|default:'' }}">
+                                        <option value="">--Select--</option>
+                                        {% for pl in places %}
+                                        <option value="{{ pl.place_name }}" {% if lane.to_location == pl.place_name %}selected{% endif %}>{{ pl.place_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td><input type="number" name="tr_lane_no_veh[]" class="form-control form-control-modern" value="{{ lane.no_of_vehicles|default:'' }}" placeholder="0"></td>
+                                <td><input type="number" name="tr_lane_trips[]" class="form-control form-control-modern" value="{{ lane.avg_trips_per_month|default:'' }}" placeholder="0"></td>
+                                <td class="text-center align-middle">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-enquiry-lane-btn" title="Remove Lane" style="border-radius: 6px; padding: 3px 8px;">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <template id="enquiry-lane-row-template">
+                    <tr class="enquiry-lane-row">
+                        <td class="text-center align-middle font-weight-bold lane-sr-no">1</td>
+                        <td>
+                            <select name="tr_lane_veh_type[]" class="form-control form-control-modern lane-select2-vt">
+                                <option value="">--Select--</option>
+                                {% for vt in veh_types %}
+                                <option value="{{ vt.vt_vehicletype }}">{{ vt.vt_vehicletype }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <select name="tr_lane_veh_category[]" class="form-control form-control-modern">
+                                <option value="">--Select--</option>
+                                {% for vc in veh_categories %}
+                                <option value="{{ vc.vc_vehiclecategory }}">{{ vc.vc_vehiclecategory }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <select name="tr_lane_from[]" class="form-control form-control-modern lane-select2-place">
+                                <option value="">--Select--</option>
+                                {% for pl in places %}
+                                <option value="{{ pl.place_name }}">{{ pl.place_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <select name="tr_lane_to[]" class="form-control form-control-modern lane-select2-place">
+                                <option value="">--Select--</option>
+                                {% for pl in places %}
+                                <option value="{{ pl.place_name }}">{{ pl.place_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td><input type="number" name="tr_lane_no_veh[]" class="form-control form-control-modern" value="" placeholder="0"></td>
+                        <td><input type="number" name="tr_lane_trips[]" class="form-control form-control-modern" value="" placeholder="0"></td>
+                        <td class="text-center align-middle">
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-enquiry-lane-btn" title="Remove Lane" style="border-radius: 6px; padding: 3px 8px;">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </template>
             </div>
 
             <!-- Packing -->
@@ -697,11 +802,15 @@
             <h5 class="mb-0 font-weight-bold">
                 <i class="fas fa-quote-right text-primary mr-1"></i> Added Quotes
             </h5>
+            <a href="{% url 'quoted_rates_history' %}?enquiry_id={{ enquiry_id }}" class="btn-modern btn-cancel py-1 px-3" style="font-size: 0.8rem; text-decoration: none;">
+                <i class="fas fa-history mr-1"></i> All Quoted Rates
+            </a>
         </div>
         <div class="table-responsive">
             <table id="added_quotes_table" class="table table-striped table-bordered modern-table w-100">
                 <thead>
                     <tr style="white-space: nowrap;">
+                        <th>Company</th>
                         <th>Date of Quote</th>
                         <th>Quote Ref</th>
                         <th>Rate Approval</th>
@@ -715,6 +824,7 @@
                 <tbody>
                     {% for sales in Salesmultipleitem_list %}
                     <tr>
+                        <td class="align-middle font-weight-bold" style="white-space: nowrap;">{{ sales.meta.company|default:"-"|title }}</td>
                         <td class="align-middle" style="white-space: nowrap;">{{ sales.sm_Date_of_Quote|default:"-" }}</td>
                         <td class="align-middle font-weight-bold text-primary" style="white-space: nowrap;">{{ sales.sm_Quote_Ref|default:"-" }}</td>
                         <td class="align-middle">{{ sales.sm_Rate_Approval|default:"-" }}</td>
@@ -898,10 +1008,72 @@
                 allowClear: true,
                 width: '100%'
             });
+            $('.tr-place-select').each(function () {
+                var $sel = $(this);
+                var initialVal = ($sel.attr('data-initial') || '').trim();
+                if (initialVal && $sel.find('option').filter(function () { return $(this).val() === initialVal; }).length === 0) {
+                    $sel.append(new Option(initialVal, initialVal, true, true));
+                }
+                $sel.select2({
+                    tags: true,
+                    placeholder: '--Select--',
+                    allowClear: true,
+                    width: '100%'
+                });
+                if (initialVal) {
+                    $sel.val(initialVal).trigger('change.select2');
+                }
+            });
 
             // Remove 'ATTACHED' (ID 2) from Vehicle Source for this page only
             $('#mc_vehicle_source_select option[value="2"]').remove();
         }
+
+        // Additional Transport Lanes JS (Compact Table)
+        function initEnquiryLaneRow($row) {
+            $row.find('.lane-select2-vt, .lane-select2-place').each(function () {
+                var $sel = $(this);
+                var initialVal = ($sel.attr('data-initial') || '').trim();
+                if (initialVal && $sel.find('option').filter(function () { return $(this).val() === initialVal; }).length === 0) {
+                    $sel.append(new Option(initialVal, initialVal, true, true));
+                }
+                if ($.fn.select2) {
+                    $sel.select2({ tags: true, placeholder: '--Select--', allowClear: true, width: '100%' });
+                }
+                if (initialVal) {
+                    $sel.val(initialVal).trigger('change.select2');
+                }
+            });
+        }
+        function renumberEnquiryLanes() {
+            $('#enquiry-lanes-tbody tr.enquiry-lane-row').each(function (idx) {
+                $(this).find('.lane-sr-no').text(idx + 1);
+            });
+        }
+        $('#enquiry-lanes-tbody tr.enquiry-lane-row').each(function () {
+            initEnquiryLaneRow($(this));
+        });
+        $('#add-enquiry-lane-btn').on('click', function () {
+            var tpl = document.getElementById('enquiry-lane-row-template');
+            var $newRow = $(tpl.content.cloneNode(true)).find('tr.enquiry-lane-row');
+            $('#enquiry-lanes-tbody').append($newRow);
+            initEnquiryLaneRow($newRow);
+            renumberEnquiryLanes();
+        });
+        $('#enquiry-lanes-tbody').on('click', '.remove-enquiry-lane-btn', function () {
+            if (!confirm('Are you sure you want to remove this lane?')) {
+                return;
+            }
+            var rows = $('#enquiry-lanes-tbody tr.enquiry-lane-row');
+            if (rows.length > 1) {
+                $(this).closest('tr.enquiry-lane-row').remove();
+                renumberEnquiryLanes();
+            } else {
+                var $onlyRow = rows.first();
+                $onlyRow.find('input').val('');
+                $onlyRow.find('select').val(null).trigger('change');
+            }
+        });
 
         // On page load: set correct state and colors based on existing selection
         var customerVal = $('#customer_name_select').val();
