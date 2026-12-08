@@ -7,6 +7,7 @@ from .sub_views.tms_dashboard_view import tms_dashboard, get_tms_dashboard_data
 from .sub_views.md_dashboard_view import md_dashboard, get_md_dashboard_data
 from .sub_views.ar_receipt_view import ar_receipt_list
 from .sub_views.approval_views import petty_cash_approval_list, approve_petty_cash
+from .chatbot.chatbot_views import chatbot_response
 
 urlpatterns = [
     path('petty_cash_approval_list/', petty_cash_approval_list, name='petty_cash_approval_list'),
@@ -1424,4 +1425,5 @@ urlpatterns = [
     path('new_customer_master_delete/<int:customer_id>/', views.new_customer_master_delete, name='new_customer_master_delete'),
     path('new_customer_master_toggle/<int:customer_id>/', views.new_customer_master_toggle_status, name='new_customer_master_toggle'),
     path('api/new_customer_master/', views.new_customer_master_api_list, name='new_customer_master_api'),
+    path('chatbot-response/', chatbot_response, name='chatbot_response'),
 ]

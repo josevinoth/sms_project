@@ -173,6 +173,889 @@
     .collapsible.disable_a_href i {
         color: #64748b !important;
     }
+/* ==========================================
+   BVM ASSISTANT - COMPLETE CHATBOT STYLING
+   Dashboard styling remains unchanged
+========================================== */
+
+
+/* ==========================================
+   1. CHATBOT LAUNCHER
+========================================== */
+
+#chatbot-toggle {
+    position: fixed !important;
+    right: 25px !important;
+    bottom: 25px !important;
+
+    width: auto !important;
+    min-width: 195px !important;
+    height: 65px !important;
+
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+
+    padding: 6px 13px !important;
+
+    background: rgba(5, 25, 55, 0.96) !important;
+
+    border: 1px solid #12dfff !important;
+    border-radius: 50px !important;
+
+    color: white !important;
+
+    cursor: pointer;
+
+    z-index: 99999 !important;
+
+    box-shadow:
+        0 0 12px rgba(0, 220, 255, 0.55),
+        0 0 28px rgba(0, 150, 255, 0.25);
+
+    animation: launcherFloat 3s ease-in-out infinite;
+
+    transition: box-shadow 0.3s ease;
+}
+
+#chatbot-toggle:hover {
+    box-shadow:
+        0 0 18px rgba(0, 220, 255, 0.8),
+        0 0 35px rgba(0, 150, 255, 0.4);
+}
+
+
+/* Launcher visibility */
+
+body.chatbot-is-open #chatbot-toggle {
+    display: none !important;
+}
+
+body:not(.chatbot-is-open) #chatbot-toggle {
+    display: flex !important;
+}
+
+
+/* Launcher robot icon */
+
+.ai-launcher-icon {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: linear-gradient(
+        145deg,
+        #ffffff,
+        #b7eaff,
+        #168ad5
+    );
+
+    color: #003d70;
+
+    font-size: 28px;
+
+    box-shadow:
+        0 0 15px #00dfff,
+        inset 0 0 10px white;
+
+    animation: robotGlow 2s infinite alternate;
+}
+
+
+/* Launcher text */
+
+.ai-launcher-text {
+    color: white;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    white-space: nowrap;
+
+    text-shadow: 0 0 8px rgba(0, 220, 255, 0.5);
+}
+
+.ai-launcher-text i {
+    color: #00eaff;
+    margin-right: 4px;
+}
+
+
+/* Launcher animations */
+
+@keyframes launcherFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes robotGlow {
+    from {
+        box-shadow: 0 0 10px #00cfff;
+    }
+
+    to {
+        box-shadow:
+            0 0 22px #00eaff,
+            0 0 35px rgba(0, 180, 255, 0.5);
+    }
+}
+
+
+/* ==========================================
+   2. CHATBOT WINDOW
+========================================== */
+
+#chatbot-window {
+    position: fixed !important;
+
+    right: 25px !important;
+    bottom: 105px !important;
+
+    width: 390px !important;
+    height: 540px !important;
+
+    max-height: calc(100vh - 125px);
+
+    display: none !important;
+
+    flex-direction: column;
+
+    overflow: hidden;
+
+    background: linear-gradient(
+        145deg,
+        #06152f,
+        #081d3d,
+        #06152e
+    ) !important;
+
+    border: 1px solid rgba(0, 220, 255, 0.8) !important;
+
+    border-radius: 22px !important;
+
+    box-shadow:
+        0 0 15px rgba(0, 210, 255, 0.35),
+        0 0 35px rgba(0, 100, 255, 0.2);
+
+    z-index: 99998 !important;
+}
+
+
+/* Open window */
+
+body.chatbot-is-open #chatbot-window {
+    display: flex !important;
+}
+
+
+/* ==========================================
+   3. CHATBOT HEADER
+========================================== */
+
+#chatbot-window .chatbot-header {
+    min-height: 90px;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 15px 18px !important;
+
+    background: linear-gradient(
+        120deg,
+        #063c70,
+        #0757a0,
+        #172d67
+    ) !important;
+
+    border-bottom: 2px solid #00dfff;
+}
+
+
+/* Header brand */
+
+.chatbot-brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+
+/* Header robot icon */
+
+.chatbot-logo {
+    width: 54px;
+    height: 54px;
+    min-width: 54px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: linear-gradient(
+        145deg,
+        #ffffff,
+        #b7eaff,
+        #087dc1
+    );
+
+    color: #003e70;
+
+    font-size: 29px;
+
+    box-shadow: 0 0 15px #00dfff;
+}
+
+
+/* Header title */
+
+.chatbot-title h5 {
+    color: #ffffff !important;
+
+    font-size: 21px !important;
+    font-weight: 700 !important;
+
+    margin: 0 0 5px 0 !important;
+}
+
+.chatbot-title small {
+    color: #c8eaff !important;
+    font-size: 12px;
+}
+
+
+/* Close button */
+
+#chatbot-close {
+    background: transparent !important;
+
+    border: 1px solid rgba(255,255,255,0.3) !important;
+
+    color: white !important;
+
+    font-size: 22px;
+
+    width: 35px;
+    height: 35px;
+
+    border-radius: 10px;
+
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#chatbot-close:hover {
+    background: rgba(0, 220, 255, 0.2) !important;
+    border-color: #00eaff !important;
+}
+
+
+/* ==========================================
+   4. CHAT MESSAGE AREA
+========================================== */
+
+#chatbot-messages {
+    flex: 1;
+    min-height: 0;
+
+    overflow-y: auto !important;
+
+    padding: 8px 15px 15px !important;
+
+    background: linear-gradient(
+        160deg,
+        #04142d,
+        #071b39,
+        #04142c
+    ) !important;
+
+    scrollbar-width: thin;
+    scrollbar-color: #00cfff #071b39;
+}
+
+
+/* Scrollbar */
+
+#chatbot-messages::-webkit-scrollbar {
+    width: 6px;
+}
+
+#chatbot-messages::-webkit-scrollbar-thumb {
+    background: #00cfff;
+    border-radius: 10px;
+}
+
+
+/* ==========================================
+   5. MESSAGE ROWS
+========================================== */
+
+.user-message-row,
+.bot-message-row {
+    display: flex;
+    align-items: flex-end;
+
+    gap: 10px;
+
+    width: 100%;
+
+    margin: 15px 0;
+}
+
+.user-message-row {
+    justify-content: flex-end;
+}
+
+.bot-message-row {
+    justify-content: flex-start;
+}
+
+
+/* Initial welcome message */
+
+.welcome-message-row {
+    align-items: flex-start;
+    margin-top: 0 !important;
+    margin-bottom: 15px;
+}
+
+
+/* ==========================================
+   6. USER AVATAR
+========================================== */
+
+.user-message-avatar {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: linear-gradient(
+        135deg,
+        #0878db,
+        #00dfff
+    );
+
+    color: white;
+
+    font-size: 17px;
+
+    border: 1px solid #00eaff;
+
+    box-shadow:
+        0 0 12px rgba(0, 220, 255, 0.45);
+}
+
+
+/* ==========================================
+   7. AI ROBOT AVATAR
+========================================== */
+
+.bot-message-avatar {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: linear-gradient(
+        145deg,
+        #ffffff,
+        #a9eaff,
+        #087dc1
+    );
+
+    color: #003e70;
+
+    font-size: 20px;
+
+    border: 1px solid #00eaff;
+
+    box-shadow:
+        0 0 13px rgba(0, 220, 255, 0.6);
+}
+
+
+/* ==========================================
+   8. BOT MESSAGE BUBBLES
+========================================== */
+
+#chatbot-window .bot-message {
+    background: linear-gradient(
+        145deg,
+        rgba(35, 66, 110, 0.9),
+        rgba(15, 39, 75, 0.95)
+    ) !important;
+
+    color: #f0f7ff !important;
+
+    border: 1px solid rgba(105, 175, 235, 0.4);
+
+    border-radius: 20px 20px 20px 5px !important;
+
+    padding: 13px 15px !important;
+
+    margin: 0 !important;
+
+    max-width: 75%;
+
+    width: fit-content;
+
+    font-size: 14px;
+    line-height: 1.6;
+
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+
+    animation: messageAppear 0.3s ease;
+}
+
+
+/* Welcome bubble */
+
+.welcome-message {
+    max-width: 75%;
+    margin: 0 !important;
+}
+
+
+/* ==========================================
+   9. USER MESSAGE BUBBLES
+========================================== */
+
+#chatbot-window .user-message {
+    background: linear-gradient(
+        120deg,
+        #00bcd4,
+        #0878db
+    ) !important;
+
+    color: #ffffff !important;
+
+    border: 1px solid #00eaff;
+
+    border-radius: 20px 20px 5px 20px !important;
+
+    padding: 13px 15px !important;
+
+    margin: 0 !important;
+
+    max-width: 75%;
+
+    width: fit-content;
+
+    font-size: 14px;
+    line-height: 1.6;
+
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+
+    box-shadow:
+        0 3px 15px rgba(0, 180, 255, 0.2);
+
+    animation: messageAppear 0.3s ease;
+}
+
+
+/* Message animation */
+
+@keyframes messageAppear {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+
+/* ==========================================
+   10. CHATBOT INPUT AREA
+========================================== */
+
+#chatbot-window .chatbot-input {
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 13px !important;
+
+    background: linear-gradient(
+        120deg,
+        #0b2445,
+        #102c53
+    ) !important;
+
+    border-top: 1px solid rgba(0, 220, 255, 0.4);
+}
+
+
+/* Input box */
+
+#chatbot-window .chatbot-input input {
+    flex: 1;
+
+    min-width: 0;
+
+    height: 46px;
+
+    background: rgba(15, 42, 75, 0.95) !important;
+
+    border: 1px solid #1689c9 !important;
+
+    border-radius: 30px !important;
+
+    padding: 0 18px !important;
+
+    color: white !important;
+
+    font-size: 14px;
+
+    outline: none !important;
+}
+
+#chatbot-window .chatbot-input input::placeholder {
+    color: #a9c5df !important;
+}
+
+#chatbot-window .chatbot-input input:focus {
+    border-color: #00eaff !important;
+
+    box-shadow:
+        0 0 12px rgba(0, 220, 255, 0.3);
+}
+
+
+/* Send button */
+
+#chatbot-window .chatbot-input button {
+    flex-shrink: 0;
+
+    width: 48px;
+    height: 48px;
+
+    border-radius: 14px !important;
+
+    background: linear-gradient(
+        135deg,
+        #00dff5,
+        #0877d5
+    ) !important;
+
+    color: white !important;
+
+    border: 1px solid #00eaff !important;
+
+    font-size: 18px;
+
+    cursor: pointer;
+
+    box-shadow:
+        0 0 12px rgba(0, 220, 255, 0.4);
+
+    transition: 0.3s;
+}
+
+#chatbot-window .chatbot-input button:hover {
+    transform: scale(1.08);
+
+    box-shadow: 0 0 20px #00dfff;
+}
+
+
+/* ==========================================
+   11. MOBILE RESPONSIVENESS
+========================================== */
+
+@media (max-width: 480px) {
+
+    #chatbot-window {
+        width: calc(100vw - 20px) !important;
+
+        right: 10px !important;
+        bottom: 90px !important;
+
+        height: min(540px, calc(100vh - 110px)) !important;
+        max-height: calc(100vh - 110px);
+    }
+
+    #chatbot-toggle {
+        right: 12px !important;
+        bottom: 15px !important;
+
+        min-width: 180px !important;
+        height: 60px !important;
+    }
+
+    .ai-launcher-icon {
+        width: 48px;
+        height: 48px;
+        min-width: 48px;
+
+        font-size: 26px;
+    }
+
+    .ai-launcher-text {
+        font-size: 12px;
+    }
+
+    .bot-message-avatar,
+    .user-message-avatar {
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+    }
+
+}
+    /* Fix excessive height of the initial welcome message */
+#chatbot-messages .welcome-message-row {
+    align-items: flex-start !important;
+}
+
+#chatbot-messages .welcome-message {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    align-self: flex-start !important;
+    flex: 0 1 auto !important;
+    padding: 2px 8px 18px !important;
+    line-height: 1.6 !important;
+    box-sizing: border-box;
+}
+/* =====================================
+   BVM ASSISTANT ROBOT LAUNCHER
+===================================== */
+
+#chatbot-toggle {
+    position: fixed !important;
+    right: 15px !important;
+    bottom: 15px !important;
+
+    width: 300px !important;
+    height: 120px !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+
+    gap: 0 !important;
+    padding: 0 !important;
+
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+
+    cursor: pointer;
+    z-index: 9999 !important;
+
+    overflow: visible !important;
+    box-shadow: none !important;
+}
+
+/* Launcher text pill */
+
+#chatbot-toggle .ai-launcher-text {
+    position: relative;
+    z-index: 1;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+
+    padding: 10px 16px;
+
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+
+    background: linear-gradient(
+        110deg,
+        #073c63,
+        #102d59
+    );
+
+    border: 2px solid #13dfff;
+    border-radius: 35px;
+
+    box-shadow:
+        0 0 10px #00dfff,
+        0 0 22px rgba(0, 220, 255, 0.65),
+        inset 0 0 12px rgba(0, 220, 255, 0.15);
+
+    transition: 0.3s ease;
+}
+
+#chatbot-toggle .ai-launcher-text i {
+    color: #00eaff;
+    font-size: 18px;
+}
+
+/* Robot illustration */
+
+#chatbot-toggle .ai-launcher-image {
+    position: relative;
+    z-index: 2;
+
+    width: 100px;
+    height: 100px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    margin-left: -5px;
+
+    animation: robotFloat 3s ease-in-out infinite;
+}
+
+#chatbot-toggle .ai-launcher-image img {
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+
+    filter:
+        drop-shadow(0 0 8px #00dfff)
+        drop-shadow(0 0 15px rgba(0, 220, 255, 0.5));
+}
+
+/* Floating animation */
+
+@keyframes robotFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-9px);
+    }
+}
+
+/* Hover effect */
+
+#chatbot-toggle:hover .ai-launcher-text {
+    box-shadow:
+        0 0 15px #00eaff,
+        0 0 30px rgba(0, 220, 255, 0.85);
+
+    transform: translateY(-3px);
+}
+
+/* Hide launcher while chatbot is open */
+
+body.chatbot-is-open #chatbot-toggle {
+    display: none !important;
+}
+
+/* Responsive layout */
+
+@media (max-width: 600px) {
+    #chatbot-toggle {
+        right: 8px !important;
+        bottom: 25px !important;
+        transform: scale(0.8);
+        transform-origin: bottom right;
+    }
+}
+    /* Fix oversized robot image beside bot messages */
+#chatbot-messages .bot-message-avatar {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+
+    flex: 0 0 42px !important;
+    flex-shrink: 0 !important;
+
+    overflow: hidden !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+#chatbot-messages .bot-message-avatar img {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+
+    object-fit: contain !important;
+    display: block !important;
+}
+
+/* Prevent the robot image from expanding the message area */
+#chatbot-messages {
+    overflow-x: hidden !important;
+}
+/* Fix chatbot header robot logo */
+.chatbot-logo {
+    width: 52px !important;
+    height: 52px !important;
+    min-width: 52px !important;
+    min-height: 52px !important;
+
+    overflow: hidden !important;
+    border-radius: 50% !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    flex-shrink: 0 !important;
+}
+
+.chatbot-logo img {
+    width: 100% !important;
+    height: 100% !important;
+
+    object-fit: contain !important;
+    object-position: center !important;
+
+    transform: none !important;
+
+    padding: 4px;
+    display: block !important;
+}
+
+/* ================= END CHATBOT STYLING ================= */
 </style>
 
 <div class="container-fluid">
@@ -1119,4 +2002,411 @@
     });
 </script>
 
+<!-- ==========================================
+     BVM ASSISTANT CHATBOT
+========================================== -->
+
+
+<!-- CHATBOT BUTTON -->
+
+<!-- BVM ASSISTANT LAUNCHER -->
+<button id="chatbot-toggle" type="button">
+
+    <span class="ai-launcher-text">
+        <i class="fas fa-sparkles"></i>
+        Ask BVM Assistant
+    </span>
+
+    <span class="ai-launcher-image">
+        <img
+            src="{% static 'images/bvm_robot.png' %}"
+            alt="BVM Assistant Robot"
+        >
+    </span>
+
+</button>
+
+
+<!-- CHATBOT WINDOW -->
+
+<div id="chatbot-window">
+
+
+    <!-- CHATBOT HEADER -->
+
+    <div class="chatbot-header">
+
+        <div class="chatbot-brand">
+
+            <div class="chatbot-logo">
+                <img src="{% static 'images/bvm_robot.png' %}" alt="BVM Assistant">
+            </div>
+
+            <div class="chatbot-title">
+
+                <h5>BVM Assistant</h5>
+
+                <small>Your Smart Assistant</small>
+
+            </div>
+
+        </div>
+
+
+        <button
+            id="chatbot-close"
+            type="button"
+            aria-label="Close chatbot">
+
+            <i class="fas fa-times"></i>
+
+        </button>
+
+    </div>
+
+
+    <!-- CHAT MESSAGES -->
+
+    <div id="chatbot-messages">
+
+
+        <!-- INITIAL WELCOME MESSAGE -->
+
+        <div class="bot-message-row welcome-message-row">
+
+            <div class="bot-message-avatar">
+                <img src="{% static 'images/bvm_robot.png' %}" alt="BVM Robot">
+            </div>
+
+            <div class="bot-message welcome-message">
+                Hello! 👋 Welcome to BVM Assistant.
+                How can I help you today?
+            </div>
+
+        </div>
+
+
+    </div>
+
+
+    <!-- CHAT INPUT -->
+
+    <div class="chatbot-input">
+
+        <input
+            type="text"
+            id="chatbot-input"
+            placeholder="Type your question..."
+            autocomplete="off"
+        >
+
+        <button
+            id="chatbot-send"
+            type="button"
+            aria-label="Send message">
+
+            <i class="fas fa-paper-plane"></i>
+
+        </button>
+
+    </div>
+
+
+</div>
+
+
+<!-- ==========================================
+     CHATBOT JAVASCRIPT
+========================================== -->
+
+<script>
+
+// ======================================
+// GET CHATBOT ELEMENTS
+// ======================================
+
+const toggleButton = document.getElementById("chatbot-toggle");
+
+const closeButton = document.getElementById("chatbot-close");
+
+const chatbotWindow = document.getElementById("chatbot-window");
+
+const sendButton = document.getElementById("chatbot-send");
+
+const inputField = document.getElementById("chatbot-input");
+
+const messages = document.getElementById("chatbot-messages");
+
+
+// ======================================
+// OPEN CHATBOT
+// ======================================
+
+toggleButton.onclick = function() {
+
+    document.body.classList.add("chatbot-is-open");
+
+    inputField.focus();
+
+};
+
+
+// ======================================
+// CLOSE CHATBOT
+// ======================================
+
+closeButton.onclick = function() {
+
+    document.body.classList.remove("chatbot-is-open");
+
+};
+
+
+// ======================================
+// DISPLAY MESSAGES WITH AVATARS
+// ======================================
+
+function addMessage(message, className) {
+
+    // Create message row
+
+    const messageRow = document.createElement("div");
+
+    messageRow.className = className + "-row";
+
+
+    // Create avatar
+
+    const avatar = document.createElement("div");
+
+    avatar.className = className + "-avatar";
+
+
+    // Create avatar icon
+
+    const avatarIcon = document.createElement("i");
+
+
+    if (className === "user-message") {
+
+    // User avatar
+    avatarIcon.className = "fas fa-user";
+    avatar.appendChild(avatarIcon);
+
+} else {
+
+    // AI Assistant custom robot avatar
+    const robotImage = document.createElement("img");
+
+    robotImage.src = "{% static 'images/bvm_robot.png' %}";
+    robotImage.alt = "BVM Assistant";
+
+    avatar.appendChild(robotImage);
+
+}
+
+
+    // Create message bubble
+
+    const messageDiv = document.createElement("div");
+
+    messageDiv.className = className;
+
+    // Safely display message text
+
+    messageDiv.textContent = message;
+
+
+    // Arrange avatar and message
+
+    if (className === "user-message") {
+
+        messageRow.appendChild(messageDiv);
+
+        messageRow.appendChild(avatar);
+
+    } else {
+
+        messageRow.appendChild(avatar);
+
+        messageRow.appendChild(messageDiv);
+
+    }
+
+
+    // Add message to chat window
+
+    messages.appendChild(messageRow);
+
+
+    // Automatically scroll to latest message
+
+    messages.scrollTop = messages.scrollHeight;
+
+}
+
+
+// ======================================
+// GET CSRF TOKEN
+// ======================================
+
+function getCookie(name) {
+
+    let cookieValue = null;
+
+    if (document.cookie && document.cookie !== '') {
+
+        const cookies = document.cookie.split(';');
+
+        for (let cookie of cookies) {
+
+            cookie = cookie.trim();
+
+            if (cookie.startsWith(name + '=')) {
+
+                cookieValue = decodeURIComponent(
+                    cookie.substring(name.length + 1)
+                );
+
+                break;
+
+            }
+
+        }
+
+    }
+
+    return cookieValue;
+
+}
+
+
+// ======================================
+// SEND MESSAGE TO DJANGO BACKEND
+// ======================================
+
+async function sendMessage() {
+
+    const question = inputField.value.trim();
+
+    if (!question) return;
+
+
+    // Display user message
+
+    addMessage(question, "user-message");
+
+    inputField.value = "";
+
+    sendButton.disabled = true;
+
+
+    try {
+
+        const response = await fetch(
+
+            "{% url 'chatbot_response' %}",
+
+            {
+
+                method: "POST",
+
+                headers: {
+
+                    "Content-Type": "application/json",
+
+                    "X-CSRFToken": getCookie("csrftoken")
+
+                },
+
+                body: JSON.stringify({
+
+                    message: question
+
+                })
+
+            }
+
+        );
+
+
+        // Check server response
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Server returned status: " + response.status
+            );
+
+        }
+
+
+        const data = await response.json();
+
+
+        // Display AI response
+
+        addMessage(
+
+            data.answer || "Sorry, something went wrong.",
+
+            "bot-message"
+
+        );
+
+    }
+
+
+    catch(error) {
+
+        // Display connection error
+
+        addMessage(
+
+            "Unable to connect to the server. Please try again.",
+
+            "bot-message"
+
+        );
+
+        console.error(error);
+
+    }
+
+
+    finally {
+
+        sendButton.disabled = false;
+
+        inputField.focus();
+
+    }
+
+}
+
+
+// ======================================
+// SEND BUTTON CLICK
+// ======================================
+
+sendButton.onclick = sendMessage;
+
+
+// ======================================
+// ENTER KEY SUPPORT
+// ======================================
+
+inputField.addEventListener("keypress", function(event) {
+
+    if (event.key === "Enter") {
+
+        event.preventDefault();
+
+        sendMessage();
+
+    }
+
+});
+
+</script>
 {% endblock content %}
