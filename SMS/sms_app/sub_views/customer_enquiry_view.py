@@ -412,6 +412,22 @@ def ajax_get_vehicle_types(request):
     return JsonResponse(list(types), safe=False)
 
 
+def _is_gps_trackable_vehicle(vehicle_no, trip=None, va=None):
+    """Return True only for BVM Own vehicles (ownership=1) that have a GPS tracking ID configured."""
+    if not vehicle_no or vehicle_no == '-':
+        return False
+    source_id = (trip.tr_vehiclesource_id if trip else None) or (va.va_vehiclesource_id if va else None)
+    if source_id in (2, 3):  # 2=ATTACHED, 3=MARKET
+        return False
+    from ..models import VehiclemasterInfo
+    vm = VehiclemasterInfo.objects.filter(
+        vm_registrationnumber__iexact=vehicle_no.strip()
+    ).values('vm_ownership_id', 'vm_gprstrackingid').first()
+    if not vm:
+        return False
+    return vm['vm_ownership_id'] == 1 and bool((vm['vm_gprstrackingid'] or '').strip())
+
+
 def compute_shipment_flow(enq=None, trip=None, va=None, is_delivered=False, pod_trip_id=None, track_link=''):
     """
     Computes comprehensive 12-step operational shipment lifecycle flow:
@@ -964,7 +980,7 @@ def customer_dashboard(request):
 
     for trip in recent_shipments:
         is_deliv = (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or (trip.tr_tripnumber and trip.tr_tripnumber in closed_trip_numbers))
-        track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={trip.tr_vehiclenumber}&trip_id={trip.id}' if trip.tr_vehiclenumber and not is_deliv else ''
+        track_link = ''
         trip.flow = compute_shipment_flow(trip.tr_enquirynumber, trip, is_delivered=is_deliv, track_link=track_link)
 
     pending_approvals_count = enquiry_qs.filter(en_is_approved=False).exclude(en_status_id=8).count()
@@ -1834,10 +1850,6 @@ def customer_enquiry_list(request):
                 is_delivered = True
 
             track_link = ''
-            if not is_delivered and vehicle_no and vehicle_no != '-':
-                track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={vehicle_no}'
-                if trip:
-                    track_link += f'&trip_id={trip.id}'
 
             pod_trip_id = None
             if trip and is_delivered:
@@ -2047,7 +2059,7 @@ def customer_shipment_tracking(request, trip_id):
     closure = Trip_closure_files_Info.objects.filter(tcf_tripnumber=trip.tr_tripnumber).first()
     is_delivered = (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or bool(closure))
     pod_trip_id = trip.id if ((closure and closure.tcf_pod) or trip.tc_pod_attachment) else None
-    track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={trip.tr_vehiclenumber}&trip_id={trip.id}' if trip.tr_vehiclenumber and not is_delivered else ''
+    track_link = ''
     flow = compute_shipment_flow(enq, trip, va, is_delivered=is_delivered, pod_trip_id=pod_trip_id, track_link=track_link)
 
     return render(request, 'asset_mgt_app/customer_shipment_tracking.html', {

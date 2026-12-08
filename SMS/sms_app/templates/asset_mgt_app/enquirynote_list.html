@@ -266,7 +266,12 @@
     <!-- Page Header -->
     <div class="modern-header mb-4 d-flex justify-content-between align-items-center">
         <h2 class="mb-0 text-white"><i class="fas fa-file-invoice mr-2"></i> Booking Note List</h2>
-        <div class="d-flex gap-2 align-items-center">
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <a href="{% if pending_allotment %}{% url 'enquirynote_list' %}{% else %}{% url 'enquirynote_list' %}?pending_allotment=true{% endif %}"
+               class="btn-modern py-2 px-3 mr-2"
+               style="font-size: 0.92rem; text-decoration: none; border-radius: 12px; font-weight: 700; {% if pending_allotment %}background: #f59e0b; color: #0f172a; border: 1px solid #d97706;{% else %}background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;{% endif %}">
+                <i class="fas fa-clock mr-1"></i> Pending Allotment ({{ pending_allotment_count }})
+            </a>
             <button class="premium-status-btn" data-toggle="modal" data-target="#vehicleSummaryModal">
                 <i class="fas fa-truck-moving"></i> Vehicle Status
             </button>
@@ -343,6 +348,7 @@
                 <tr>
                     <th style="display: none;"><input type="text" class="form-control filter-input-modern filter-input" placeholder="ID"></th>
                     <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="Created On"></th>
+                    <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="Pickup Due"></th>
                     <th></th>
                     <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="Enquiry Number"></th>
                     <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="Customer"></th>
@@ -366,6 +372,7 @@
                 <tr>
                     <th style="display: none;">ID</th>
                     <th>Created On</th>
+                    <th>Pickup Due</th>
                     <th class="text-center">Edit</th>
                     <th style="min-width:180px; width:220px; white-space:normal; word-break:break-word;">Enquiry Number</th>
                     <th>Customer Name</th>
@@ -394,6 +401,23 @@
                     <td>
                         {{ data.enquiry.en_created_at|date:"d-m-Y" }}<br>
                         <span class="small text-muted font-weight-bold">{{ data.enquiry.en_created_at|date:"h:i A" }}</span>
+                    </td>
+                    <td>
+                        {% if data.pickup_dt %}
+                            <span class="font-weight-bold">{{ data.pickup_dt|date:"d-m-Y" }}</span><br>
+                            <span class="small text-muted font-weight-bold">{{ data.pickup_dt|date:"h:i A" }}</span>
+                            {% if data.pickup_urgency == 'overdue' %}
+                            <br><span class="badge badge-danger mt-1">Overdue</span>
+                            {% elif data.pickup_urgency == 'today' %}
+                            <br><span class="badge badge-danger mt-1">Due Today</span>
+                            {% elif data.pickup_urgency == 'tomorrow' %}
+                            <br><span class="badge badge-warning mt-1">Due Tomorrow</span>
+                            {% elif data.pickup_urgency == 'upcoming' %}
+                            <br><span class="badge badge-info mt-1">Scheduled</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
                     </td>
                     <td class="text-center">
                         {% if "Cancel" in data.enquiry.en_status.status_name or "Cancel" in data.enquiry.en_status|stringformat:"s" %}
@@ -770,7 +794,7 @@
             paging: false,       // disable DataTables pagination
             info: false,         // remove "showing 1 of 50"
             scrollX: true,
-            order: [[0, 'desc']],
+            order: {% if pending_allotment %}[]{% else %}[[0, 'desc']]{% endif %},
             dom: "<'d-flex align-items-center justify-content-between mb-2'Bf>rtip",
             buttons: ['copy', 'csv', 'excel', 'print']
         });
