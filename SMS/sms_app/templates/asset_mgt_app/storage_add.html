@@ -220,7 +220,7 @@
                         {% for item in goods_list %}
                         <tr>
                             <td style="text-align: center;">
-                                <input type="checkbox" class="stock-checkbox" name="selected_stock_ids" value="{{ item.id }}" data-bay-id="{{ item.wh_bay_id|default:'' }}" data-area="{{ item.wh_goods_area|default:0 }}" data-vol="{{ item.wh_goods_volume_weight|default:0 }}" data-volweight="{{ item.wh_chargeable_weight|default:0 }}" data-cbm="{{ item.wh_cbm|default:0 }}">
+                                <input type="checkbox" class="stock-checkbox" name="selected_stock_ids" value="{{ item.id }}" data-bay-id="{{ item.wh_bay_id|default:'' }}" data-area="{{ item.wh_goods_area|default:0 }}" data-vol="{{ item.wh_goods_volume_weight|default:0 }}" data-volweight="{{ item.wh_chargeable_weight|default:0 }}" data-cbm="{{ item.wh_cbm|default:0 }}"{% if item.wh_bay_id %} checked{% endif %}>
                             </td>
                             <td class="font-weight-bold">{{ item.wh_qr_rand_num|default:item.id }}</td>
                             <td class="font-weight-bold">{{ item.wh_goods_length }}×{{ item.wh_goods_width }}×{{ item.wh_goods_height }} {{ item.wh_uom }}</td>
