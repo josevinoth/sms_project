@@ -43,7 +43,8 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
 
     <!-- Include the Select2 CSS-->
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="{% static 'chatbot/css/style.css' %}">
     <style>
         /* Force Select2 Clear Button Visibility (Bypass Cache & Bootstrap4) */
         .select2-container--default .select2-selection--single,
@@ -78,6 +79,7 @@
             background: transparent !important;
         }
     </style>
+
 </head>
 <body style="background-color: whitesmoke ">
 
@@ -182,6 +184,59 @@
     })();
 </script>
 {% endif %}
+<!-- Chatbot Floating Button -->
+<button class="chat-toggle" id="chatToggle">
+    <span>💬</span>
+</button>
+
+<!-- Chatbot Window -->
+<div class="chatbot" id="chatbot">
+
+    <!-- Header -->
+    <div class="chat-header">
+        <div class="brand">
+            <div class="logo">BVM</div>
+            <div>
+                <h3>BVM Assistant</h3>
+                <p>● Online | AI Support</p>
+            </div>
+        </div>
+
+        <button id="closeChat">✕</button>
+    </div>
+
+    <!-- Chat Body -->
+    <div class="chat-body" id="chatBody">
+
+        <div class="welcome">
+            <h2>Hello! 👋</h2>
+            <h3>Welcome to BVM Assistant</h3>
+            <p>How can I help you today?</p>
+        </div>
+
+        <div class="service-title">Choose your service</div>
+
+        <div class="service-buttons">
+            <button onclick="selectService('Employee Services')">
+                💼 Employee Services
+            </button>
+
+            <button onclick="selectService('Customer Services')">
+                📦 Customer Services
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Message Input -->
+    <div class="chat-footer">
+        <input type="text" id="userInput"
+               placeholder="Type your message...">
+        <button id="sendButton">➤</button>
+    </div>
+
+</div>
+<script src="{% static 'chatbot/js/script.js' %}"></script>
 
 </body>
 </html>

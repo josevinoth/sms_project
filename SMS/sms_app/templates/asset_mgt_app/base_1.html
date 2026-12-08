@@ -34,8 +34,7 @@
     {% load static %}
     <link rel="stylesheet" href="{% static 'all.css' %}?v=20261113_0848">
     <link rel="stylesheet" href="{% static 'modern_css.css' %}?v=20260818_1745">
-
-
+    <link rel="stylesheet" href="{% static 'chatbot/css/style.css' %}">
     <script src="{% static 'common-chart-config.js' %}"></script>    <style>
         /* Force Select2 Clear Button Visibility (Bypass Cache & Bootstrap4) */
         .select2-container--default .select2-selection--single,
@@ -69,6 +68,64 @@
             color: #dc2626 !important; /* darker red on hover */
             background: transparent !important;
         }
+
+/* BVM AI Agent - Floating Robot Button */
+button#bvmChatToggle.bvm-chat-toggle {
+    position: fixed !important;
+    right: 25px !important;
+    bottom: 25px !important;
+
+    width: 110px !important;
+    height: 110px !important;
+    min-width: 110px !important;
+    min-height: 110px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    background: transparent !important;
+    border: none !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+
+    font-size: 80px !important;
+    line-height: 1 !important;
+    text-transform: none !important;
+
+    cursor: pointer !important;
+    z-index: 10000 !important;
+}
+
+button#bvmChatToggle .bvm-agent-icon {
+    display: inline-block !important;
+    font-size: 80px !important;
+    line-height: 1 !important;
+    animation: bvmRobotFloat 2s ease-in-out infinite !important;
+}
+
+@keyframes bvmRobotFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+@media (max-width: 430px) {
+    button#bvmChatToggle.bvm-chat-toggle {
+        right: 15px !important;
+        bottom: 15px !important;
+    }
+}   button#bvmChatToggle.bvm-chat-toggle::before {
+        content: none !important;
+        display: none !important;
+}
+
     </style>
 </head>
 
@@ -165,6 +222,9 @@
 
 
 {% block scripts %}{% endblock scripts %}
+
+<script src="{% static 'chatbot/js/script.js' %}"></script>
+
 </body>
 </html>
 

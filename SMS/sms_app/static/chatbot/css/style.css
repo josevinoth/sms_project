@@ -1,0 +1,502 @@
+
+/* ==============================
+   BVM CHATBOT - GENERAL
+================================ */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+
+/* AI Robot Icon */
+.bvm-chat-toggle::before {
+    content: "🤖";
+    font-size: 43px;
+    line-height: 1;
+}
+
+/* Hover Effect */
+.bvm-chat-toggle:hover {
+    transform: scale(1.12);
+    box-shadow: 0 0 28px #168bff;
+    animation-play-state: paused;
+}
+
+/* Floating Animation */
+@keyframes bvmAgentFloat {
+    0%, 100% {
+        transform: translateY(0);
+        box-shadow: 0 0 15px #168bff88;
+    }
+
+    50% {
+        transform: translateY(-9px);
+        box-shadow: 0 0 28px #168bff;
+    }
+}
+
+/* ==============================
+   CHATBOT WINDOW
+================================ */
+
+.bvm-chat-window {
+    display: none;
+    position: fixed;
+    bottom: 100px;
+    right: 25px;
+    width: 370px;
+    height: 540px;
+    background: #111c30;
+    border: 1px solid #28436d;
+    border-radius: 15px;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 8px 30px #0008;
+    color: white;
+    z-index: 9999;
+}
+
+.bvm-chat-window.active {
+    display: flex;
+}
+
+/* ==============================
+   CHAT HEADER
+================================ */
+
+.bvm-chat-header {
+    background: #172b4d;
+    padding: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #1769e0;
+}
+
+.bvm-chat-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.bvm-chat-logo {
+    background: #1769e0;
+    padding: 10px;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.bvm-chat-brand-info h3 {
+    font-size: 16px;
+}
+
+.bvm-chat-brand-info p {
+    font-size: 11px;
+    color: #4ade80;
+    margin-top: 5px;
+}
+
+.bvm-chat-close {
+    background: transparent;
+    color: white;
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+/* ==============================
+   CHAT BODY
+================================ */
+
+.bvm-chat-body {
+    padding: 20px;
+    flex: 1;
+    overflow-y: auto;
+}
+
+.bvm-chat-welcome {
+    margin-bottom: 25px;
+    line-height: 1.8;
+}
+
+.bvm-chat-welcome h2 {
+    color: #60a5fa;
+}
+
+.bvm-chat-welcome h3 {
+    font-size: 18px;
+}
+
+.bvm-chat-welcome p {
+    color: #aab8cf;
+    font-size: 13px;
+}
+
+/* ==============================
+   SERVICE SELECTION
+================================ */
+
+.bvm-chat-service-title {
+    font-size: 14px;
+    margin-bottom: 12px;
+    color: #93c5fd;
+}
+
+.bvm-chat-service-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.bvm-chat-service-buttons button {
+    padding: 15px;
+    background: #1d3152;
+    color: white;
+    border: 1px solid #36547e;
+    border-radius: 9px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.bvm-chat-service-buttons button:hover {
+    background: #2455a0;
+}
+
+/* ==============================
+   CHAT FOOTER
+================================ */
+
+.bvm-chat-footer {
+    display: flex;
+    padding: 15px;
+    gap: 10px;
+    border-top: 1px solid #30415d;
+}
+
+.bvm-chat-footer input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #405574;
+    background: #1b2940;
+    color: #0a1520;
+    outline: none;
+}
+
+.bvm-chat-footer input::placeholder {
+    color: #aab8cf;
+}
+
+.bvm-chat-footer button {
+    width: 42px;
+    background: #1769e0;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.bvm-chat-footer button:hover {
+    background: #1255bd;
+}
+
+/* ==============================
+   CHAT MESSAGES
+================================ */
+
+.message {
+    padding: 11px 13px;
+    margin: 12px 0;
+    border-radius: 10px;
+    max-width: 90%;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.user-message {
+    background: #1769e0;
+    color: white;
+    margin-left: auto;
+}
+
+.bot-message {
+    background: #263955;
+    color: white;
+    margin-right: auto;
+}
+.message {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    line-height: 1.5;
+}
+/* ==============================
+   MOBILE RESPONSIVE
+================================ */
+
+@media (max-width: 430px) {
+
+    .bvm-chat-window {
+        width: calc(100% - 24px);
+        right: 12px;
+        bottom: 85px;
+        height: min(540px, 75vh);
+    }
+
+    .bvm-chat-toggle {
+        right: 15px;
+        bottom: 15px;
+    }
+
+    .bvm-chat-header {
+        padding: 14px;
+    }
+
+    .bvm-chat-body {
+        padding: 15px;
+    }
+
+    .bvm-chat-footer {
+        padding: 12px;
+    }
+}
+}
+
+/* BVM AI AGENT - FINAL OVERRIDE */
+
+.bvm-chat-toggle {
+    width: 82px !important;
+    height: 82px !important;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #087fe8, #173b9b) !important;
+    border: 2px solid #60a5fa !important;
+    box-shadow: 0 0 20px #168bff99;
+    animation: bvmAgentFloat 2.5s ease-in-out infinite;
+}
+
+
+
+.bvm-chat-toggle:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 30px #168bff;
+}
+
+@keyframes bvmAgentFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-9px);
+    }
+}
+
+@media (max-width: 430px) {
+    .bvm-chat-toggle {
+        width: 68px !important;
+        height: 68px !important;
+    }
+
+    .bvm-chat-toggle::before {
+        font-size: 40px;
+    }
+}
+
+
+/* BVM AI AGENT - ROBOT ONLY DESIGN */
+
+.bvm-chat-toggle {
+    position: fixed !important;
+    width: 95px !important;
+    height: 95px !important;
+    min-width: 95px !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+
+    background: transparent !important;
+    box-shadow: none !important;
+
+    cursor: pointer;
+    animation: bvmRobotFloat 2.5s ease-in-out infinite;
+}
+
+.bvm-agent-icon {
+    font-size: 65px !important;
+    line-height: 1 !important;
+    display: block !important;
+    filter: drop-shadow(0 0 12px #168bff);
+}
+
+@keyframes bvmRobotFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+.bvm-chat-toggle:hover .bvm-agent-icon {
+    transform: scale(1.15);
+}
+
+@media (max-width: 430px) {
+    .bvm-chat-toggle {
+        width: 75px !important;
+        height: 75px !important;
+        min-width: 75px !important;
+    }
+
+    .bvm-agent-icon {
+        font-size: 52px !important;
+    }
+}
+
+/* BVM AI AGENT FLOATING BUTTON - FINAL OVERRIDE */
+
+button.bvm-chat-toggle {
+    position: fixed !important;
+    right: 25px !important;
+    bottom: 25px !important;
+
+    width: 82px !important;
+    height: 82px !important;
+    min-width: 82px !important;
+    min-height: 82px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    background: transparent !important;
+    border: none !important;
+    border-radius: 50% !important;
+
+    box-shadow: none !important;
+    cursor: pointer !important;
+    z-index: 10000 !important;
+
+    text-transform: none !important;
+    font-size: 42px !important;
+    line-height: 1 !important;
+
+    animation: bvmAgentFloat 2.5s ease-in-out infinite !important;
+}
+
+.bvm-chat-toggle .bvm-agent-icon {
+    display: inline-block !important;
+    font-size: 46px !important;
+    line-height: 1 !important;
+    background: transparent !important;
+    animation: bvmAgentGlow 2s ease-in-out infinite !important;
+}
+
+.bvm-chat-toggle:hover {
+    background: transparent !important;
+    transform: scale(1.12) !important;
+}
+
+@keyframes bvmAgentFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-7px);
+    }
+}
+
+@keyframes bvmAgentGlow {
+    0%, 100% {
+        filter: drop-shadow(0 0 3px #38bdf8);
+    }
+    50% {
+        filter: drop-shadow(0 0 12px #38bdf8);
+    }
+}
+
+@media (max-width: 430px) {
+    button.bvm-chat-toggle {
+        right: 15px !important;
+        bottom: 15px !important;
+    }
+}
+
+/* BVM AI AGENT BUTTON */
+
+button#bvmChatToggle.bvm-chat-toggle {
+    position: fixed !important;
+    right: 25px !important;
+    bottom: 25px !important;
+
+    width: 90px !important;
+    height: 90px !important;
+    min-width: 90px !important;
+    min-height: 90px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    background: transparent !important;
+    border: none !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+
+    text-transform: none !important;
+    cursor: pointer !important;
+    z-index: 10000 !important;
+
+    animation: bvmRobotFloat 2.5s ease-in-out infinite !important;
+}
+
+button#bvmChatToggle .bvm-agent-icon {
+    display: block !important;
+    font-size: 65px !important;
+    line-height: 1 !important;
+    background: transparent !important;
+    filter: drop-shadow(0 0 10px #38bdf8);
+}
+
+@keyframes bvmRobotFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-9px);
+    }
+}
+
+@media (max-width: 430px) {
+    button#bvmChatToggle.bvm-chat-toggle {
+        width: 75px !important;
+        height: 75px !important;
+        min-width: 75px !important;
+        min-height: 75px !important;
+        right: 15px !important;
+        bottom: 15px !important;
+    }
+
+    button#bvmChatToggle .bvm-agent-icon {
+        font-size: 52px !important;
+    }
+}
+

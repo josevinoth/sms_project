@@ -23,6 +23,7 @@ urlpatterns = [
     path('SMS/admin/', admin.site.urls),
     path('SMS/',include('sms_app.urls')),
     path('audit/', include('audit.urls')),
+    path("api/chatbot/", include("chatbot_api.urls")),
      # path('accounts/', include('django.contrib.auth.urls')),
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

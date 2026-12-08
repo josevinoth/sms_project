@@ -1,0 +1,107 @@
+
+{% load static %}
+
+
+<!-- BVM AI Agent Floating Button -->
+<button
+    type="button"
+    class="bvm-chat-toggle"
+    id="bvmChatToggle"
+    aria-label="Open BVM Assistant"
+>
+      <span class="bvm-agent-icon">🤖</span>
+</button>
+
+
+
+<!-- BVM Chatbot Window -->
+
+<div class="bvm-chat-window" id="bvmChatWindow">
+
+    <!-- Chat Header -->
+
+    <div class="bvm-chat-header">
+
+        <div class="bvm-chat-brand">
+
+            <div class="bvm-chat-logo">
+                BVM
+            </div>
+
+            <div class="bvm-chat-brand-info">
+                <h3>BVM Assistant</h3>
+                <p>● Online | AI Support</p>
+            </div>
+
+        </div>
+
+        <button
+            type="button"
+            class="bvm-chat-close"
+            id="bvmChatClose"
+            aria-label="Close chatbot"
+        >
+            ✕
+        </button>
+
+    </div>
+
+
+    <!-- Chat Body -->
+
+    <div class="bvm-chat-body" id="bvmChatBody">
+
+        <div class="bvm-chat-welcome">
+            <h2>Hello! 👋</h2>
+            <h3>Welcome to BVM Assistant</h3>
+            <p>How can I help you today?</p>
+        </div>
+
+        <!-- Service Selection -->
+
+        <div class="bvm-chat-service-title">
+            Choose your service
+        </div>
+
+        <div class="bvm-chat-service-buttons">
+
+            <button type="button" data-service="Employee Services">
+                💼 Employee Services
+            </button>
+
+            <button type="button" data-service="Customer Services">
+                📦 Customer Services
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- Message Input -->
+
+    <div class="bvm-chat-footer">
+
+        <input
+            type="text"
+            id="bvmChatInput"
+            placeholder="Type your message..."
+            autocomplete="off"
+        >
+
+        <button
+            type="button"
+            id="bvmChatSend"
+            aria-label="Send message"
+        >
+            ➤
+        </button>
+
+    </div>
+
+</div>
+
+
+<!-- Chatbot JavaScript -->
+
+<script src="{% static 'chatbot/js/script.js' %}"></script>

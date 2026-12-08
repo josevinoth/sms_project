@@ -1118,5 +1118,33 @@
       });
     });
 </script>
+    <script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const toggle = document.getElementById("bvmChatToggle");
+    const chatWindow = document.getElementById("bvmChatWindow");
+    const close = document.getElementById("bvmChatClose");
+
+    console.log("Toggle:", toggle);
+    console.log("Chat window:", chatWindow);
+
+    if (!toggle || !chatWindow) {
+        console.error("Chatbot HTML elements not found!");
+        return;
+    }
+
+    toggle.addEventListener("click", function () {
+        chatWindow.classList.toggle("active");
+    });
+
+    if (close) {
+        close.addEventListener("click", function () {
+            chatWindow.classList.remove("active");
+        });
+    }
+
+});
+</script>
+{% include 'chatbot/index.html' %}
 
 {% endblock content %}
