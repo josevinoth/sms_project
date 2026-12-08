@@ -20,7 +20,6 @@ def login_page(request):
             user_obj = User.objects.get(username=username)
             user_ext = User_extInfo.objects.get(user=user_obj)
             org_id = user_ext.emp_organisation.id if user_ext.emp_organisation else None
-            print(f"[login_page] Organisation ID for user '{username}': {org_id}")  # Debug print
         except User.DoesNotExist:
             print(f"[login_page] User '{username}' does not exist")  # Debug print
             messages.error(request, "User does not exist")

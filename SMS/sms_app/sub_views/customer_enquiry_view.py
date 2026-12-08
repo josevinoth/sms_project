@@ -12,6 +12,7 @@ from ..sub_models.user_ext_mod import User_extInfo
 from ..sub_models.tripdetail_mod import TripdetailInfo, Trip_closure_files_Info
 from ..sub_models.consignmentdetail_mod import ConsignmentdetailInfo
 from ..sub_models.enquirynote_vehicle_mod import Enquirynotevehicle
+from ..sub_models.customer_portal_master_mod import CustomerBuyerMaster, CustomerContactMaster
 from ..models import Location_info, StatusList, MyUser, CustomerdepartmentInfo, Places, VehiclecategoryInfo, VehicletypeInfo, VehiclemasterInfo
 from .general_utils import get_financial_year, generate_next_number
 
@@ -64,6 +65,343 @@ def get_customer_context(request):
         pass
         
     return customer, department, is_lp, agent_name
+
+
+def get_portal_role_context(request):
+    """Return Parent-Child, Agent Account, and Brandix Dual-Login role metadata for the current portal user."""
+    portal_role = 'STANDARD'
+    agent_account = ''
+    assigned_plant = ''
+    assigned_cs = None
+    linked_customer = None
+    bill_to_customer = None
+
+    try:
+        user_ext = User_extInfo.objects.select_related('linked_customer', 'linked_customer__cu_parent_customer', 'assigned_cs').get(user=request.user)
+        portal_role = user_ext.portal_role or 'STANDARD'
+        agent_account = user_ext.agent_account or ''
+        assigned_plant = user_ext.assigned_plant or ''
+        assigned_cs = user_ext.assigned_cs
+        linked_customer = user_ext.linked_customer
+        if linked_customer:
+            bill_to_customer = linked_customer.cu_parent_customer or linked_customer
+    except User_extInfo.DoesNotExist:
+        pass
+
+    return {
+        'portal_role': portal_role,
+        'agent_account': agent_account,
+        'assigned_plant': assigned_plant,
+        'assigned_cs': assigned_cs,
+        'linked_customer': linked_customer,
+        'bill_to_customer': bill_to_customer,
+        'is_factory': portal_role == 'FACTORY',
+        'is_logistics': portal_role == 'LOGISTICS',
+        'is_parent': portal_role == 'PARENT',
+        'hide_commercials': portal_role == 'FACTORY',
+    }
+
+
+def get_portal_enquiry_queryset(customer, portal_ctx):
+    """Return the scoped EnquirynoteInfo queryset based on Parent/Child/Agent/Factory/Logistics role."""
+    role = portal_ctx.get('portal_role', 'STANDARD')
+    agent_account = portal_ctx.get('agent_account', '')
+    if role == 'PARENT':
+        return EnquirynoteInfo.objects.filter(
+            Q(en_customername=customer) | Q(en_sub_customer__cu_parent_customer=customer)
+        )
+    if role in ('FACTORY', 'LOGISTICS'):
+        qs = EnquirynoteInfo.objects.filter(
+            Q(en_sub_customer=customer) | Q(en_customername=customer)
+        )
+        if agent_account:
+            qs = qs.filter(en_agent_name__iexact=agent_account)
+        if role == 'FACTORY' and portal_ctx.get('assigned_plant'):
+            qs = qs.filter(en_plant_code__iexact=portal_ctx['assigned_plant'])
+        return qs
+    return EnquirynoteInfo.objects.filter(en_customername=customer)
+
+
+def _get_master_customer(customer, portal_ctx):
+    """Return the parent (bill-to) customer for shared portal Buyer/Contact masters."""
+    return (portal_ctx.get('bill_to_customer') if portal_ctx else None) or customer
+
+
+def _get_portal_masters_context(customer, portal_ctx):
+    """Fetch active Buyer, Pickup Contact, and Delivery Contact master lists for the customer."""
+    master_cust = _get_master_customer(customer, portal_ctx)
+    if not master_cust:
+        return {'buyer_masters': [], 'pickup_contacts': [], 'delivery_contacts': []}
+    buyers = CustomerBuyerMaster.objects.filter(customer=master_cust, is_active=True).order_by('buyer_name')
+    pickup_contacts = CustomerContactMaster.objects.filter(
+        customer=master_cust, is_active=True, contact_type__in=['pickup', 'both']
+    ).order_by('contact_name')
+    delivery_contacts = CustomerContactMaster.objects.filter(
+        customer=master_cust, is_active=True, contact_type__in=['delivery', 'both']
+    ).order_by('contact_name')
+    return {
+        'buyer_masters': buyers,
+        'pickup_contacts': pickup_contacts,
+        'delivery_contacts': delivery_contacts,
+    }
+
+
+def _upsert_portal_masters(customer, portal_ctx, buyer_name='', pickup_name='', pickup_mobile='', delivery_name='', delivery_mobile=''):
+    """Auto-save new Buyer / Pickup Contact / Delivery Contact entries into master tables."""
+    master_cust = _get_master_customer(customer, portal_ctx)
+    if not master_cust:
+        return
+    if buyer_name and buyer_name.strip():
+        CustomerBuyerMaster.objects.get_or_create(
+            customer=master_cust,
+            buyer_name=buyer_name.strip(),
+            defaults={'is_active': True},
+        )
+    if pickup_name and pickup_name.strip():
+        CustomerContactMaster.objects.get_or_create(
+            customer=master_cust,
+            contact_type='pickup',
+            contact_name=pickup_name.strip(),
+            mobile_no=(pickup_mobile or '').strip(),
+            defaults={'is_active': True},
+        )
+    if delivery_name and delivery_name.strip():
+        CustomerContactMaster.objects.get_or_create(
+            customer=master_cust,
+            contact_type='delivery',
+            contact_name=delivery_name.strip(),
+            mobile_no=(delivery_mobile or '').strip(),
+            defaults={'is_active': True},
+        )
+
+
+def _send_factory_booking_alert_to_logistics(request, enquiry, customer, bill_to_cust):
+    """Send a booking alert email to active Logistics users under the same customer/parent in a background thread."""
+    import threading
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+    from django.urls import reverse
+
+    cust_filter = Q(linked_customer=bill_to_cust) | Q(linked_customer__cu_parent_customer=bill_to_cust)
+    if customer and customer != bill_to_cust:
+        cust_filter = cust_filter | Q(linked_customer=customer)
+
+    recipient_emails = list(
+        User_extInfo.objects.filter(portal_role='LOGISTICS', is_approved=True)
+        .filter(cust_filter)
+        .select_related('user')
+        .values_list('user__email', flat=True)
+    )
+    recipient_emails = sorted({e.strip() for e in recipient_emails if e and '@' in e})
+    if not recipient_emails:
+        return
+
+    approve_url = request.build_absolute_uri(reverse('customer_enquiry_approve', args=[enquiry.id]))
+    plant = enquiry.en_plant_code or (customer.cu_name if customer else 'Factory')
+    route = f"{enquiry.en_fromlocaion.place_name if enquiry.en_fromlocaion else '-'} -> {enquiry.en_tolocation.place_name if enquiry.en_tolocation else '-'}"
+    arr_str = enquiry.en_requested_arrival_time.strftime('%d %b %Y, %H:%M') if hasattr(enquiry.en_requested_arrival_time, 'strftime') else str(enquiry.en_requested_arrival_time or '-')
+
+    subject = f"[BVM Booking Alert] New Factory Request {enquiry.en_enquirynumber} ({plant}) - {route}"
+    text_body = (
+        f"New Factory Movement Request submitted for Logistics Sizing & Approval:\n\n"
+        f"Enquiry No: {enquiry.en_enquirynumber}\n"
+        f"Factory / Plant: {plant}\n"
+        f"Route: {route}\n"
+        f"Buyer / PO: {enquiry.en_buyer_name or '-'} / {enquiry.en_po_numbers or '-'}\n"
+        f"Requested Arrival: {arr_str}\n"
+        f"Cargo: {enquiry.en_no_of_pcs or 0} Pkgs | {enquiry.en_weight or '-'} Kg | {enquiry.en_cbm or '-'} CBM\n"
+        f"Requested By: {enquiry.en_requestor or '-'}\n\n"
+        f"Review & Approve here: {approve_url}\n"
+    )
+    html_body = (
+        f"<div style='font-family:Arial,sans-serif;max-width:600px;border:1px solid #e2e8f0;border-radius:10px;padding:20px;'>"
+        f"<h2 style='color:#0284c7;margin-top:0;'>New Factory Movement Request</h2>"
+        f"<p style='color:#334155;'>A new movement request has been submitted by <strong>{plant}</strong> and requires Logistics vehicle sizing &amp; approval.</p>"
+        f"<table style='width:100%;border-collapse:collapse;font-size:14px;margin:14px 0;'>"
+        f"<tr><td style='padding:6px 0;color:#64748b;'>Enquiry No</td><td><strong>{enquiry.en_enquirynumber}</strong></td></tr>"
+        f"<tr><td style='padding:6px 0;color:#64748b;'>Route</td><td><strong>{route}</strong></td></tr>"
+        f"<tr><td style='padding:6px 0;color:#64748b;'>Buyer / PO</td><td>{enquiry.en_buyer_name or '-'} / {enquiry.en_po_numbers or '-'}</td></tr>"
+        f"<tr><td style='padding:6px 0;color:#64748b;'>Requested Arrival</td><td>{arr_str}</td></tr>"
+        f"<tr><td style='padding:6px 0;color:#64748b;'>Cargo</td><td>{enquiry.en_no_of_pcs or 0} Pkgs &bull; {enquiry.en_weight or '-'} Kg &bull; {enquiry.en_cbm or '-'} CBM</td></tr>"
+        f"<tr><td style='padding:6px 0;color:#64748b;'>Requested By</td><td>{enquiry.en_requestor or '-'}</td></tr>"
+        f"</table>"
+        f"<a href='{approve_url}' style='display:inline-block;background:#0284c7;color:#ffffff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;'>Review &amp; Approve Booking</a>"
+        f"</div>"
+    )
+
+    from_email = getattr(settings, 'EMAIL_HOST_USER', None) or 'noreply@thebvmgroup.com'
+
+    def _dispatch():
+        try:
+            msg = EmailMultiAlternatives(subject, text_body, from_email, recipient_emails)
+            msg.attach_alternative(html_body, 'text/html')
+            msg.send(fail_silently=True)
+        except Exception as mail_err:
+            print(f"[Brandix Booking Alert Email] Failed: {mail_err}")
+
+    threading.Thread(target=_dispatch, daemon=True).start()
+
+
+@login_required(login_url='/SMS/customer_login/2/')
+def customer_portal_master_save(request):
+    """AJAX endpoint to save a new Buyer or Pickup/Delivery Contact master from the booking form."""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'POST required'}, status=405)
+
+    customer, _, _, _ = get_customer_context(request)
+    portal_ctx = get_portal_role_context(request)
+    master_cust = _get_master_customer(customer, portal_ctx)
+    if not master_cust:
+        return JsonResponse({'success': False, 'error': 'Customer link missing'}, status=400)
+
+    master_type = (request.POST.get('master_type') or '').strip().lower()
+    name = (request.POST.get('name') or '').strip()
+    mobile = (request.POST.get('mobile') or '').strip()
+
+    if not name:
+        return JsonResponse({'success': False, 'error': 'Name is required'}, status=400)
+
+    if master_type == 'buyer':
+        obj, _ = CustomerBuyerMaster.objects.get_or_create(
+            customer=master_cust,
+            buyer_name=name,
+            defaults={'is_active': True},
+        )
+        return JsonResponse({'success': True, 'id': obj.id, 'name': obj.buyer_name})
+    elif master_type in ('pickup', 'delivery'):
+        if not mobile:
+            return JsonResponse({'success': False, 'error': 'Mobile number is required'}, status=400)
+        obj, _ = CustomerContactMaster.objects.get_or_create(
+            customer=master_cust,
+            contact_type=master_type,
+            contact_name=name,
+            mobile_no=mobile,
+            defaults={'is_active': True},
+        )
+        return JsonResponse({'success': True, 'id': obj.id, 'name': obj.contact_name, 'mobile': obj.mobile_no})
+
+    return JsonResponse({'success': False, 'error': 'Invalid master_type'}, status=400)
+
+
+def get_portal_trip_queryset(customer, portal_ctx):
+    """Return the scoped TripdetailInfo queryset based on Parent/Child/Agent/Factory/Logistics role."""
+    role = portal_ctx.get('portal_role', 'STANDARD')
+    agent_account = portal_ctx.get('agent_account', '')
+    if role == 'PARENT':
+        return TripdetailInfo.objects.filter(
+            Q(tr_enquirynumber__en_customername=customer) |
+            Q(tr_enquirynumber__en_sub_customer__cu_parent_customer=customer)
+        )
+    if role in ('FACTORY', 'LOGISTICS'):
+        qs = TripdetailInfo.objects.filter(
+            Q(tr_enquirynumber__en_sub_customer=customer) |
+            Q(tr_enquirynumber__en_customername=customer)
+        )
+        if agent_account:
+            qs = qs.filter(tr_enquirynumber__en_agent_name__iexact=agent_account)
+        if role == 'FACTORY' and portal_ctx.get('assigned_plant'):
+            qs = qs.filter(tr_enquirynumber__en_plant_code__iexact=portal_ctx['assigned_plant'])
+        return qs
+    return TripdetailInfo.objects.filter(tr_enquirynumber__en_customername=customer)
+
+
+def _ensure_aware(dt):
+    if dt and timezone.is_naive(dt):
+        return timezone.make_aware(dt, timezone.get_current_timezone())
+    return dt
+
+
+def compute_brandix_kpis(enq, trip=None):
+    """
+    Auto-calculate Brandix SLA & Turnaround KPIs from enquiry & trip timestamps:
+    - Late Booking (48-hr rule)
+    - Placement Status, On-Time Placement (OTP), On-Time Delivery (OTD), Same Day Delivery
+    - Spent at PP Hrs / %, Spent at DP Hrs / %, Transit Time Hrs / %
+    """
+    kpis = {
+        'late_booking': '-',
+        'placement_status': 'Not Placed',
+        'on_time_placement': '-',
+        'on_time_delivery': '-',
+        'same_day_delivery': '-',
+        'spent_at_pp_hrs': None,
+        'spent_at_dp_hrs': None,
+        'transit_time_hrs': None,
+        'spent_at_pp_pct': None,
+        'spent_at_dp_pct': None,
+        'transit_time_pct': None,
+    }
+    if not enq:
+        return kpis
+
+    req_arr = _ensure_aware(enq.en_requested_arrival_time)
+    req_del = _ensure_aware(enq.en_requested_delivery_time)
+    created_at = _ensure_aware(enq.en_created_at)
+
+    # 1. Late Booking (< 48 hours prior to requested arrival time)
+    if req_arr and created_at:
+        try:
+            diff_hrs = (req_arr - created_at).total_seconds() / 3600.0
+            kpis['late_booking'] = 'Yes' if diff_hrs < 48.0 else 'No'
+        except Exception:
+            pass
+
+    if not trip:
+        return kpis
+
+    # 2. Placement Status
+    arrived_pp = _ensure_aware(trip.tr_reporteddate_pickup or trip.tr_dock_in_time)
+    departed_pp = _ensure_aware(trip.tr_departeddate_pickup or trip.tr_dock_out_time)
+    arrived_dp = _ensure_aware(trip.tr_reporteddate_delivery or trip.tr_reporteddate)
+    departed_dp = _ensure_aware(trip.tr_departeddate_delivery or trip.tr_unloading_time)
+
+    if arrived_pp or (trip.tr_vehiclenumber and trip.tr_vehiclenumber != '-'):
+        kpis['placement_status'] = 'Placed'
+
+    # 3. On-Time Placement (OTP)
+    if arrived_pp and req_arr:
+        try:
+            kpis['on_time_placement'] = 'Yes' if arrived_pp <= req_arr else 'No'
+        except Exception:
+            pass
+
+    # 4. On-Time Delivery (OTD)
+    if arrived_dp and req_del:
+        try:
+            kpis['on_time_delivery'] = 'Yes' if arrived_dp <= req_del else 'No'
+        except Exception:
+            pass
+
+    # 5. Same Day Delivery
+    if arrived_pp and arrived_dp:
+        try:
+            kpis['same_day_delivery'] = 'Yes' if arrived_dp.date() == arrived_pp.date() else 'No'
+        except Exception:
+            pass
+
+    # 6. Dwell & Transit Hours
+    pp_hrs = dp_hrs = transit_hrs = None
+    if arrived_pp and departed_pp and departed_pp >= arrived_pp:
+        pp_hrs = round((departed_pp - arrived_pp).total_seconds() / 3600.0, 2)
+    if arrived_dp and departed_dp and departed_dp >= arrived_dp:
+        dp_hrs = round((departed_dp - arrived_dp).total_seconds() / 3600.0, 2)
+    if departed_pp and arrived_dp and arrived_dp >= departed_pp:
+        transit_hrs = round((arrived_dp - departed_pp).total_seconds() / 3600.0, 2)
+
+    kpis['spent_at_pp_hrs'] = pp_hrs
+    kpis['spent_at_dp_hrs'] = dp_hrs
+    kpis['transit_time_hrs'] = transit_hrs
+
+    total_hrs = sum(h for h in (pp_hrs, dp_hrs, transit_hrs) if h is not None)
+    if total_hrs > 0:
+        if pp_hrs is not None:
+            kpis['spent_at_pp_pct'] = round((pp_hrs / total_hrs) * 100.0, 1)
+        if dp_hrs is not None:
+            kpis['spent_at_dp_pct'] = round((dp_hrs / total_hrs) * 100.0, 1)
+        if transit_hrs is not None:
+            kpis['transit_time_pct'] = round((transit_hrs / total_hrs) * 100.0, 1)
+
+    return kpis
 
 @login_required
 def ajax_get_vehicle_types(request):
@@ -118,6 +456,9 @@ def compute_shipment_flow(enq=None, trip=None, va=None, is_delivered=False, pod_
     elif va and (va.va_drivername or va.va_drivernumber):
         driver_name = va.va_drivername or ''
         driver_phone = va.va_drivernumber or ''
+    if driver_name:
+        import re as _re
+        driver_name = _re.sub(r'\s*\(\d+\)\s*$', '', str(driver_name)).strip()
 
     # Check delivery status
     if not is_delivered and trip:
@@ -151,9 +492,9 @@ def compute_shipment_flow(enq=None, trip=None, va=None, is_delivered=False, pod_
     t6_done = bool(trip and (trip.tr_dock_out_time or trip.tr_departeddate or is_delivered))
     t6_time = (trip.tr_dock_out_time or trip.tr_departeddate) if trip else None
 
-    # Step 7: Trip Started / Departed (In-Transit)
+    # Step 7: Trip Started / Departed (In-Transit) — only active when Trip Status is Trip Started (1)
     t7_done = bool(trip and (is_delivered or trip.tc_financestatus_id in [2, 7, 9] or trip.tr_reporteddate or trip.tr_reporteddate_delivery or trip.tr_unloading_time or trip.tr_departeddate_delivery))
-    t7_active = bool(trip and not is_delivered and (trip.tc_financestatus_id == 1 or trip.tr_departeddate or (t6_done and not (trip.tr_reporteddate or trip.tr_reporteddate_delivery))))
+    t7_active = bool(trip and not is_delivered and trip.tc_financestatus_id == 1)
     t7_time = (trip.tr_departeddate or trip.tr_dock_out_time) if trip else None
 
     # Step 8: Reported at Unloading Point (Destination arrival)
@@ -177,7 +518,13 @@ def compute_shipment_flow(enq=None, trip=None, va=None, is_delivered=False, pod_
     t12_time = (trip.tr_reporteddate_delivery or trip.tr_unloading_time or trip.tr_reporteddate or trip.tr_updated_at) if (trip and is_delivered) else None
 
     # Determine current step (1 to 12)
-    if t12_done:
+    if enq and enq.en_status_id == 8:
+        current_step = 1
+        stage_label = 'Cancelled'
+        stage_class = 'cancelled'
+        stage_color = '#ef4444'
+        stage_icon = 'fa-ban'
+    elif t12_done:
         current_step = 12
         stage_label = 'Trip Completed & POD Verified'
         stage_class = 'completed'
@@ -245,10 +592,16 @@ def compute_shipment_flow(enq=None, trip=None, va=None, is_delivered=False, pod_
         stage_icon = 'fa-truck-front'
     else:
         current_step = 1
-        stage_label = 'Indent Placed'
-        stage_class = 'indent'
-        stage_color = '#38bdf8'
-        stage_icon = 'fa-file-invoice'
+        if enq and not enq.en_is_approved:
+            stage_label = 'Pending Logistics Approval'
+            stage_class = 'indent'
+            stage_color = '#f59e0b'
+            stage_icon = 'fa-hourglass-half'
+        else:
+            stage_label = 'Indent Placed'
+            stage_class = 'indent'
+            stage_color = '#38bdf8'
+            stage_icon = 'fa-file-invoice'
 
     def get_step_status(step_num):
         if t12_done:
@@ -267,7 +620,7 @@ def compute_shipment_flow(enq=None, trip=None, va=None, is_delivered=False, pod_
             'phase_icon': 'fa-clipboard-check',
             'phase_color': '#38bdf8',
             'title': 'Indent Placed',
-            'desc': f"Booking #{enq.en_enquirynumber}" if enq else "Indent Placed",
+            'desc': f"Movement Request ({from_loc_name} -> {to_loc_name})" if enq else "Indent Placed",
             'sub': f"Route: {from_loc_name} → {to_loc_name}",
             'time': t1_time,
             'status': get_step_status(1),
@@ -451,15 +804,40 @@ def customer_dashboard(request):
             return redirect('home_page')
         return redirect('login_page')
 
+    portal_ctx = get_portal_role_context(request)
+
     # Base queryset for enquiries
-    enquiry_qs = EnquirynoteInfo.objects.filter(en_customername=customer)
+    enquiry_qs = get_portal_enquiry_queryset(customer, portal_ctx)
     if department:
         enquiry_qs = enquiry_qs.filter(en_customerdepartment=department)
 
     # All trips for this customer
-    all_trips = TripdetailInfo.objects.filter(tr_enquirynumber__en_customername=customer)
+    all_trips = get_portal_trip_queryset(customer, portal_ctx)
     if department:
         all_trips = all_trips.filter(tr_enquirynumber__en_customerdepartment=department)
+
+    # Factory-wise tabs (All, B1, B2, B3...) for Logistics & Parent logins
+    factory_tabs = []
+    selected_plant = ''
+    if portal_ctx.get('is_logistics') or portal_ctx.get('is_parent'):
+        enq_plants = set(
+            p.strip() for p in enquiry_qs.exclude(en_plant_code__isnull=True).exclude(en_plant_code='')
+            .values_list('en_plant_code', flat=True).distinct() if p and p.strip()
+        )
+        bill_to = portal_ctx.get('bill_to_customer') or customer
+        user_plants = set(
+            p.strip() for p in User_extInfo.objects.filter(
+                portal_role='FACTORY', is_approved=True
+            ).filter(
+                Q(linked_customer=bill_to) | Q(linked_customer__cu_parent_customer=bill_to) | Q(linked_customer=customer)
+            ).exclude(assigned_plant__isnull=True).exclude(assigned_plant='')
+            .values_list('assigned_plant', flat=True) if p and p.strip()
+        )
+        factory_tabs = sorted(enq_plants | user_plants)
+        selected_plant = (request.GET.get('plant') or '').strip()
+        if selected_plant:
+            enquiry_qs = enquiry_qs.filter(en_plant_code__iexact=selected_plant)
+            all_trips = all_trips.filter(tr_enquirynumber__en_plant_code__iexact=selected_plant)
 
     from ..sub_models.vehicle_allotment_mod import Vehicle_allotmentInfo
     from datetime import timedelta
@@ -477,7 +855,9 @@ def customer_dashboard(request):
     ).values_list('tr_enquirynumber_id', flat=True).distinct()
     in_transit = enquiry_qs.filter(id__in=in_transit_enq_ids).count()
     from sms_app.models import Trip_closure_files_Info
-    closed_trip_numbers = Trip_closure_files_Info.objects.values_list('tcf_tripnumber', flat=True)
+    closed_trip_numbers = Trip_closure_files_Info.objects.exclude(
+        Q(tcf_pod__isnull=True) | Q(tcf_pod='')
+    ).values_list('tcf_tripnumber', flat=True)
     
     active_trip_enq_ids = list(business_trips.filter(
         tc_financestatus_id__in=[1, 8]
@@ -518,7 +898,7 @@ def customer_dashboard(request):
     ).values_list('tr_enquirynumber_id', flat=True).distinct()
 
     allotted_va_ids = Vehicle_allotmentInfo.objects.filter(
-        va_enquirynumber__en_customername=customer,
+        va_enquirynumber__in=enquiry_qs,
         va_enquirynumber__en_created_at__gte=first_day_of_month
     ).filter(
         ~Q(va_vehiclenumber__isnull=True) | (~Q(va_vehiclenumber_mkt='') & ~Q(va_vehiclenumber_mkt__isnull=True))
@@ -526,8 +906,8 @@ def customer_dashboard(request):
 
     allotted_all_ids = list(set(list(allotted_trip_enq_ids) + list(allotted_va_ids)))
 
-    # Exclude explicitly dead/cancelled/completed enquiries (status 5 = Cancelled/Dead)
-    dead_enq_ids = list(enquiry_qs.filter(en_status_id__in=[5]).values_list('id', flat=True))
+    # Exclude explicitly dead/cancelled/completed enquiries (status 5 = Completed, 8 = Cancelled)
+    dead_enq_ids = list(enquiry_qs.filter(en_status_id__in=[5, 8]).values_list('id', flat=True))
     cancelled_trip_enq_ids = list(all_trips.filter(
         Q(tc_financestatus_id__in=[10, 11]) |
         Q(tc_financestatus__status__icontains='Cancellation') |
@@ -541,8 +921,8 @@ def customer_dashboard(request):
     any_trip_enq_ids = all_trips.values_list('tr_enquirynumber_id', flat=True).distinct()
     fully_closed_enq_ids = list(set(any_trip_enq_ids) - set(active_trips_enq_ids))
 
-    # Allotted: has vehicle, created in current month, but no business trip running or closed yet
-    allotted = enquiry_qs.filter(
+    # Allotted: count total allotted vehicles on enquiries created in current month with no active/closed trip
+    allotted_enq_ids = list(enquiry_qs.filter(
         id__in=allotted_all_ids,
         en_created_at__gte=first_day_of_month
     ).exclude(
@@ -553,7 +933,15 @@ def customer_dashboard(request):
         id__in=dead_enq_ids
     ).exclude(
         id__in=fully_closed_enq_ids
-    ).count()
+    ).values_list('id', flat=True))
+
+    allotted = 0
+    for eid in allotted_enq_ids:
+        va_count = Vehicle_allotmentInfo.objects.filter(va_enquirynumber_id=eid).filter(
+            ~Q(va_vehiclenumber__isnull=True) | (~Q(va_vehiclenumber_mkt='') & ~Q(va_vehiclenumber_mkt__isnull=True))
+        ).count()
+        tr_count = business_trips.filter(tr_enquirynumber_id=eid, tr_vehiclenumber__isnull=False).exclude(tr_vehiclenumber='').count()
+        allotted += max(va_count, tr_count, 1)
 
     # Active = enquiries with NO vehicle allotted yet (recent 3 days)
     recent_limit = timezone.now() - timedelta(days=3)
@@ -577,6 +965,8 @@ def customer_dashboard(request):
         track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={trip.tr_vehiclenumber}&trip_id={trip.id}' if trip.tr_vehiclenumber and not is_deliv else ''
         trip.flow = compute_shipment_flow(trip.tr_enquirynumber, trip, is_delivered=is_deliv, track_link=track_link)
 
+    pending_approvals_count = enquiry_qs.filter(en_is_approved=False).exclude(en_status_id=8).count()
+
     return render(request, 'asset_mgt_app/customer_portal_dashboard.html', {
         'customer': customer,
         'department': department,
@@ -584,15 +974,24 @@ def customer_dashboard(request):
         'in_transit': in_transit,
         'delivered': delivered,
         'allotted': allotted,
-        'recent_shipments': recent_shipments
+        'recent_shipments': recent_shipments,
+        'portal_ctx': portal_ctx,
+        'pending_approvals_count': pending_approvals_count,
+        'factory_tabs': factory_tabs,
+        'selected_plant': selected_plant,
     })
 
 @login_required(login_url='/SMS/customer_login/2/')
 def customer_enquiry_add(request):
     """
     Simplified enquiry submission form for logged-in customers.
+    Supports Standard, Parent, Brandix Factory (request without vehicle sizing),
+    and Brandix Logistics (full booking) roles.
     """
     customer, department, is_lp, agent_name = get_customer_context(request)
+    portal_ctx = get_portal_role_context(request)
+    is_factory = portal_ctx['is_factory']
+    is_logistics = portal_ctx['is_logistics']
     
     from ..sub_models.tr_triptype_mod import Tr_triptype_Info
     places = Places.objects.all().order_by('place_name')
@@ -609,6 +1008,10 @@ def customer_enquiry_add(request):
         cargo_details = request.POST.get('cargo_details', '')
         
         pickup_datetime_str = request.POST.get('pickup_datetime', '')
+        req_arrival_str = request.POST.get('requested_arrival_time', '')
+        if is_factory and not pickup_datetime_str and req_arrival_str:
+            pickup_datetime_str = req_arrival_str
+
         pickup_date = None
         req_time = None
         if pickup_datetime_str:
@@ -626,7 +1029,7 @@ def customer_enquiry_add(request):
         
         dept_id = request.POST.get('customer_department')
         trip_type_id = request.POST.get('trip_type')
-        agent_name = request.POST.get('agent_name', agent_name)
+        agent_name = request.POST.get('agent_name') or portal_ctx.get('agent_account') or agent_name
         no_of_veh = request.POST.get('no_of_veh', '')
         no_of_pcs = request.POST.get('no_of_pcs', 0)
         weight = request.POST.get('weight')
@@ -637,6 +1040,18 @@ def customer_enquiry_add(request):
         pickup_contact_mobile = request.POST.get('pickup_contact_mobile')
         delivery_contact_name = request.POST.get('delivery_contact_name')
         delivery_contact_mobile = request.POST.get('delivery_contact_mobile')
+
+        # Brandix / Child Portal fields
+        plant_code = request.POST.get('plant_code') or portal_ctx.get('assigned_plant') or ''
+        buyer_name = request.POST.get('buyer_name') or ''
+        po_numbers = request.POST.get('po_numbers') or ''
+        req_delivery_str = request.POST.get('requested_delivery_time') or None
+        otd_cutoff_str = request.POST.get('otd_cutoff') or None
+        shipment_type = request.POST.get('shipment_type') or ''
+        vessel_name = request.POST.get('vessel_name') or ''
+        voyage_no = request.POST.get('voyage_no') or ''
+        bl_cutoff_str = request.POST.get('bl_cutoff') or None
+        special_instructions = request.POST.get('special_instructions') or ''
         
         if not customer:
             messages.error(request, 'Account link missing.')
@@ -651,34 +1066,36 @@ def customer_enquiry_add(request):
             vc_obj = VehiclecategoryInfo.objects.filter(id=category_id).first() if category_id else None
             vt_obj = VehicletypeInfo.objects.filter(id=type_id).first() if type_id else None
 
-            # Validate 8 mandatory fields:
-            # 1. Department, 2. Trip Type, 3. Vehicle Required Date & Time, 4. Origin,
-            # 5. Destination, 6. Vehicle Category, 7. Vehicle Type, 8. No. of Vehicles
+            # Validate mandatory fields
             errors = []
             if not selected_dept:
                 errors.append('Please select a Department.')
             if not trip_type_obj:
                 errors.append('Please select a Trip Type.')
             if not pickup_datetime_str and not pickup_date:
-                errors.append('Please select Vehicle Required Date & Time.')
+                errors.append('Please select Requested Arrival Date & Time.' if is_factory else 'Please select Vehicle Required Date & Time.')
             if not from_loc:
                 errors.append('Please select an Origin.')
             if not to_loc:
                 errors.append('Please select a Destination.')
-            if not vc_obj:
-                errors.append('Please select a Vehicle Category.')
-            if not vt_obj:
-                errors.append('Please select a Vehicle Type.')
-            try:
-                veh_count = int(no_of_veh)
-                if veh_count < 1:
+
+            veh_count = 0
+            if not is_factory:
+                if not vc_obj:
+                    errors.append('Please select a Vehicle Category.')
+                if not vt_obj:
+                    errors.append('Please select a Vehicle Type.')
+                try:
+                    veh_count = int(no_of_veh)
+                    if veh_count < 1:
+                        errors.append('Please enter Number of Vehicles (minimum 1).')
+                except (ValueError, TypeError):
                     errors.append('Please enter Number of Vehicles (minimum 1).')
-            except (ValueError, TypeError):
-                errors.append('Please enter Number of Vehicles (minimum 1).')
 
             if errors:
                 for err in errors:
                     messages.error(request, err)
+                masters_ctx = _get_portal_masters_context(customer, portal_ctx)
                 return render(request, 'asset_mgt_app/customer_enquiry_add.html', {
                     'customer': customer,
                     'department': selected_dept or department,
@@ -688,23 +1105,37 @@ def customer_enquiry_add(request):
                     'types': types,
                     'trip_types': trip_types,
                     'is_lp': is_lp,
-                    'default_agent_name': agent_name
+                    'default_agent_name': agent_name,
+                    'portal_ctx': portal_ctx,
+                    **masters_ctx,
                 })
 
             category_name = vc_obj.vc_vehiclecategory if vc_obj else ""
             if not cargo_details and vt_obj:
                 cargo_details = vt_obj.vt_vehicletype
 
-            assigned_user = MyUser.objects.filter(is_superuser=True).first() or request.user
-            if customer and "EIPL" in customer.cu_name:
-                ajay_user = MyUser.objects.filter(first_name__icontains='Ajay', last_name__icontains='R').first()
-                if not ajay_user:
-                    ajay_user = MyUser.objects.filter(first_name__icontains='Ajay').first()
-                if ajay_user:
-                    assigned_user = ajay_user
+            assigned_user = portal_ctx.get('assigned_cs')
+            if not assigned_user:
+                assigned_user = MyUser.objects.filter(is_superuser=True).first() or request.user
+                if customer and "EIPL" in customer.cu_name:
+                    ajay_user = MyUser.objects.filter(first_name__icontains='Ajay', last_name__icontains='R').first()
+                    if not ajay_user:
+                        ajay_user = MyUser.objects.filter(first_name__icontains='Ajay').first()
+                    if ajay_user:
+                        assigned_user = ajay_user
+
+            # Parent-Child billing binding
+            bill_to_cust = portal_ctx['bill_to_customer'] or customer
+            sub_cust = customer if (customer != bill_to_cust or is_factory or is_logistics) else None
+
+            # Strict Approval Gate: Factory indents require Logistics approval before BVM dispatch
+            is_approved_flag = False if is_factory else True
+            approved_by_val = (request.user.get_full_name() or request.user.username) if is_logistics else None
+            approved_date_val = timezone.now() if is_logistics else None
 
             enquiry = EnquirynoteInfo(
-                en_customername=customer,
+                en_customername=bill_to_cust,
+                en_sub_customer=sub_cust,
                 en_customerdepartment=selected_dept,
                 en_assignedto=assigned_user,
                 en_status=StatusList.objects.filter(id=6).first(),
@@ -725,7 +1156,22 @@ def customer_enquiry_add(request):
                 en_pickup_contact_name=pickup_contact_name,
                 en_pickup_contact_mobile=pickup_contact_mobile,
                 en_delivery_contact_name=delivery_contact_name,
-                en_delivery_contact_mobile=delivery_contact_mobile
+                en_delivery_contact_mobile=delivery_contact_mobile,
+                en_plant_code=plant_code or None,
+                en_is_approved=is_approved_flag,
+                en_approved_by=approved_by_val,
+                en_approved_date=approved_date_val,
+                en_requested_arrival_time=req_arrival_str or (pickup_datetime_str if is_factory else None),
+                en_requested_delivery_time=req_delivery_str,
+                en_otd_cutoff=otd_cutoff_str,
+                en_buyer_name=buyer_name or None,
+                en_po_numbers=po_numbers or None,
+                en_shipment_type=shipment_type or None,
+                en_vessel_name=vessel_name or None,
+                en_voyage_no=voyage_no or None,
+                en_bl_cutoff=bl_cutoff_str,
+                en_special_instructions=special_instructions or None,
+                en_requestor=request.user.get_full_name() or request.user.username,
             )
             enquiry.save()
             
@@ -734,7 +1180,7 @@ def customer_enquiry_add(request):
             enquiry.en_enquirynumber = generate_next_number(EnquirynoteInfo, 'en_enquirynumber', prefix, 6)
             enquiry.save(update_fields=['en_enquirynumber'])
             
-            if vc_obj and vt_obj:
+            if vc_obj and vt_obj and veh_count > 0:
                 try:
                     Enquirynotevehicle.objects.create(
                         env_enquirynumber=enquiry,
@@ -746,19 +1192,27 @@ def customer_enquiry_add(request):
                 except Exception as inner_e:
                      print(f"Failed to create vehicle detail: {inner_e}")
             
-            messages.success(request, f'Booking {enquiry.en_enquirynumber} submitted successfully!')
+            if is_factory or is_logistics:
+                _upsert_portal_masters(
+                    customer, portal_ctx,
+                    buyer_name=buyer_name,
+                    pickup_name=pickup_contact_name,
+                    pickup_mobile=pickup_contact_mobile,
+                    delivery_name=delivery_contact_name,
+                    delivery_mobile=delivery_contact_mobile,
+                )
+
+            if is_factory:
+                _send_factory_booking_alert_to_logistics(request, enquiry, customer, bill_to_cust)
+                messages.success(request, f'Movement request ({from_loc.place_name} → {to_loc.place_name}) submitted to Logistics for vehicle sizing & approval!')
+            else:
+                messages.success(request, f'Booking ({from_loc.place_name} → {to_loc.place_name}) submitted successfully!')
             return redirect('customer_enquiry_list')
             
         except Exception as e:
             messages.error(request, f'Error: {str(e)}')
-            
-    from ..sub_models.tr_triptype_mod import Tr_triptype_Info
-    places = Places.objects.all().order_by('place_name')
-    categories = VehiclecategoryInfo.objects.all().order_by('vc_vehiclecategory')
-    types = VehicletypeInfo.objects.all().order_by('vt_vehicletype')
-    departments = CustomerdepartmentInfo.objects.all().order_by('ct_customerdepartment')
-    trip_types = Tr_triptype_Info.objects.all().order_by('tr_trip_type')
 
+    masters_ctx = _get_portal_masters_context(customer, portal_ctx)
     return render(request, 'asset_mgt_app/customer_enquiry_add.html', {
         'customer': customer,
         'department': department,
@@ -768,7 +1222,114 @@ def customer_enquiry_add(request):
         'types': types,
         'trip_types': trip_types,
         'is_lp': is_lp,
-        'default_agent_name': agent_name
+        'default_agent_name': agent_name,
+        'portal_ctx': portal_ctx,
+        **masters_ctx,
+    })
+
+
+@login_required(login_url='/SMS/customer_login/2/')
+def customer_enquiry_approve(request, enquiry_id):
+    """
+    Brandix Logistics Approval & Vehicle Sizing view.
+    Reviews a Factory indent, assigns Vehicle Category/Type/Count + Export Shipping details,
+    and unlocks the booking for BVM Dispatch.
+    """
+    customer, department, is_lp, agent_name = get_customer_context(request)
+    portal_ctx = get_portal_role_context(request)
+    if not customer:
+        return redirect('customer_dashboard')
+
+    if not portal_ctx['is_logistics'] and not request.user.is_superuser:
+        messages.error(request, 'Only Logistics Officers can approve and size vehicle requests.')
+        return redirect('customer_enquiry_list')
+
+    enquiry = get_object_or_404(
+        get_portal_enquiry_queryset(customer, portal_ctx),
+        id=enquiry_id
+    )
+
+    if enquiry.en_status_id == 8:
+        messages.error(request, 'Cancelled bookings cannot be approved.')
+        return redirect('customer_enquiry_list')
+
+    categories = VehiclecategoryInfo.objects.all().order_by('vc_vehiclecategory')
+    types = VehicletypeInfo.objects.all().order_by('vt_vehicletype')
+
+    if request.method == 'POST':
+        category_id = request.POST.get('vehicle_category')
+        type_id = request.POST.get('vehicle_type')
+        no_of_veh = request.POST.get('no_of_veh', '')
+
+        vc_obj = VehiclecategoryInfo.objects.filter(id=category_id).first() if category_id else None
+        vt_obj = VehicletypeInfo.objects.filter(id=type_id).first() if type_id else None
+
+        errors = []
+        if not vc_obj:
+            errors.append('Please select a Vehicle Category.')
+        if not vt_obj:
+            errors.append('Please select a Vehicle Type.')
+        try:
+            veh_count = int(no_of_veh)
+            if veh_count < 1:
+                errors.append('Please enter Number of Vehicles (minimum 1).')
+        except (ValueError, TypeError):
+            veh_count = 0
+            errors.append('Please enter Number of Vehicles (minimum 1).')
+
+        if errors:
+            for err in errors:
+                messages.error(request, err)
+            return render(request, 'asset_mgt_app/customer_enquiry_approve.html', {
+                'customer': customer,
+                'enquiry': enquiry,
+                'categories': categories,
+                'types': types,
+                'portal_ctx': portal_ctx,
+            })
+
+        enquiry.en_vehicledetails = vc_obj.vc_vehiclecategory
+        enquiry.en_no_of_vehicles = veh_count
+        if not enquiry.en_consignmentdetails and vt_obj:
+            enquiry.en_consignmentdetails = vt_obj.vt_vehicletype
+
+        enquiry.en_shipment_type = request.POST.get('shipment_type') or enquiry.en_shipment_type
+        enquiry.en_vessel_name = request.POST.get('vessel_name') or enquiry.en_vessel_name
+        enquiry.en_voyage_no = request.POST.get('voyage_no') or enquiry.en_voyage_no
+        bl_cutoff_val = request.POST.get('bl_cutoff')
+        if bl_cutoff_val:
+            enquiry.en_bl_cutoff = bl_cutoff_val
+        special_instr = request.POST.get('special_instructions')
+        if special_instr is not None:
+            enquiry.en_special_instructions = special_instr
+
+        enquiry.en_is_approved = True
+        enquiry.en_approved_by = request.user.get_full_name() or request.user.username
+        enquiry.en_approved_date = timezone.now()
+        enquiry.save()
+
+        Enquirynotevehicle.objects.update_or_create(
+            env_enquirynumber=enquiry,
+            defaults={
+                'env_vehiclecategory': vc_obj,
+                'env_vehicletype': vt_obj,
+                'env_quantity': veh_count,
+                'env_updated_by': request.user,
+            }
+        )
+
+        route_label = f"{enquiry.en_fromlocaion.place_name} → {enquiry.en_tolocation.place_name}" if enquiry.en_fromlocaion and enquiry.en_tolocation else "Shipment"
+        messages.success(request, f'{route_label} approved and sent to BVM Dispatch!')
+        return redirect('customer_enquiry_list')
+
+    env = Enquirynotevehicle.objects.filter(env_enquirynumber=enquiry).first()
+    return render(request, 'asset_mgt_app/customer_enquiry_approve.html', {
+        'customer': customer,
+        'enquiry': enquiry,
+        'env': env,
+        'categories': categories,
+        'types': types,
+        'portal_ctx': portal_ctx,
     })
 
 @login_required(login_url='/SMS/customer_login/2/')
@@ -779,7 +1340,23 @@ def customer_enquiry_edit(request, enquiry_id):
     if not customer:
         return redirect('customer_dashboard')
 
-    enquiry = get_object_or_404(EnquirynoteInfo, id=enquiry_id, en_customername=customer)
+    portal_ctx = get_portal_role_context(request)
+    is_factory = portal_ctx['is_factory']
+    is_logistics = portal_ctx['is_logistics']
+
+    enquiry = get_object_or_404(get_portal_enquiry_queryset(customer, portal_ctx), id=enquiry_id)
+
+    if enquiry.en_status_id == 8:
+        messages.error(request, 'Cancelled bookings cannot be edited.')
+        return redirect('customer_enquiry_list')
+
+    if is_factory and enquiry.en_is_approved:
+        messages.error(request, 'Approved bookings cannot be edited by Factory. Please contact Logistics.')
+        return redirect('customer_enquiry_list')
+
+    # If Logistics clicks edit on an unapproved Factory request, send them to the Approval & Sizing screen
+    if is_logistics and not enquiry.en_is_approved:
+        return redirect('customer_enquiry_approve', enquiry_id=enquiry.id)
 
     if request.method == 'POST':
         from_loc_id = request.POST.get('from_location')
@@ -789,6 +1366,10 @@ def customer_enquiry_edit(request, enquiry_id):
         cargo_details = request.POST.get('cargo_details', '')
         
         pickup_datetime_str = request.POST.get('pickup_datetime', '')
+        req_arrival_str = request.POST.get('requested_arrival_time', '')
+        if is_factory and not pickup_datetime_str and req_arrival_str:
+            pickup_datetime_str = req_arrival_str
+
         req_time = None
         if pickup_datetime_str:
             try:
@@ -809,32 +1390,33 @@ def customer_enquiry_edit(request, enquiry_id):
         vc_obj = VehiclecategoryInfo.objects.filter(id=category_id).first() if category_id else None
         vt_obj = VehicletypeInfo.objects.filter(id=type_id).first() if type_id else None
 
-        # Check vehicle count
-        try:
-            veh_count = int(no_veh_val)
-            if veh_count < 1:
+        veh_count = enquiry.en_no_of_vehicles or 0
+        if not is_factory:
+            try:
+                veh_count = int(no_veh_val)
+                if veh_count < 1:
+                    veh_count = None
+            except (ValueError, TypeError):
                 veh_count = None
-        except (ValueError, TypeError):
-            veh_count = None
 
-        # Validate 8 mandatory fields
         errors = []
         if not selected_dept:
             errors.append('Please select a Department.')
         if not tt_obj:
             errors.append('Please select a Trip Type.')
         if not pickup_datetime_str and not enquiry.en_pickupdatetime:
-            errors.append('Please select Vehicle Required Date & Time.')
+            errors.append('Please select Requested Arrival Date & Time.' if is_factory else 'Please select Vehicle Required Date & Time.')
         if not from_loc:
             errors.append('Please select an Origin.')
         if not to_loc:
             errors.append('Please select a Destination.')
-        if not vc_obj:
-            errors.append('Please select a Vehicle Category.')
-        if not vt_obj:
-            errors.append('Please select a Vehicle Type.')
-        if not veh_count:
-            errors.append('Please enter Number of Vehicles (minimum 1).')
+        if not is_factory:
+            if not vc_obj:
+                errors.append('Please select a Vehicle Category.')
+            if not vt_obj:
+                errors.append('Please select a Vehicle Type.')
+            if not veh_count:
+                errors.append('Please enter Number of Vehicles (minimum 1).')
 
         if errors:
             for err in errors:
@@ -845,6 +1427,7 @@ def customer_enquiry_edit(request, enquiry_id):
             departments = CustomerdepartmentInfo.objects.all().order_by('ct_customerdepartment')
             trip_types = Tr_triptype_Info.objects.all().order_by('tr_trip_type')
             env = Enquirynotevehicle.objects.filter(env_enquirynumber=enquiry).first()
+            masters_ctx = _get_portal_masters_context(customer, portal_ctx)
             return render(request, 'asset_mgt_app/customer_enquiry_add.html', {
                 'customer': customer,
                 'department': selected_dept,
@@ -857,7 +1440,9 @@ def customer_enquiry_edit(request, enquiry_id):
                 'enquiry': enquiry,
                 'env': env,
                 'edit_mode': True,
-                'default_agent_name': agent_name
+                'default_agent_name': agent_name,
+                'portal_ctx': portal_ctx,
+                **masters_ctx,
             })
 
         # Update enquiry fields
@@ -865,7 +1450,8 @@ def customer_enquiry_edit(request, enquiry_id):
         enquiry.en_customerdepartment = selected_dept
         enquiry.en_fromlocaion = from_loc
         enquiry.en_tolocation = to_loc
-        enquiry.en_vehicledetails = vc_obj.vc_vehiclecategory if vc_obj else enquiry.en_vehicledetails
+        if vc_obj:
+            enquiry.en_vehicledetails = vc_obj.vc_vehiclecategory
 
         if pickup_datetime_str:
             enquiry.en_pickupdatetime = pickup_datetime_str
@@ -877,8 +1463,30 @@ def customer_enquiry_edit(request, enquiry_id):
         elif vt_obj:
             enquiry.en_consignmentdetails = vt_obj.vt_vehicletype
 
-        enquiry.en_agent_name = request.POST.get('agent_name', enquiry.en_agent_name)
-        enquiry.en_no_of_vehicles = veh_count
+        enquiry.en_agent_name = request.POST.get('agent_name') or portal_ctx.get('agent_account') or enquiry.en_agent_name
+        if not is_factory and veh_count is not None:
+            enquiry.en_no_of_vehicles = veh_count
+
+        if is_factory or is_logistics:
+            enquiry.en_plant_code = request.POST.get('plant_code') or enquiry.en_plant_code
+            enquiry.en_buyer_name = request.POST.get('buyer_name') or enquiry.en_buyer_name
+            enquiry.en_po_numbers = request.POST.get('po_numbers') or enquiry.en_po_numbers
+            if req_arrival_str:
+                enquiry.en_requested_arrival_time = req_arrival_str
+            req_del_str = request.POST.get('requested_delivery_time')
+            if req_del_str:
+                enquiry.en_requested_delivery_time = req_del_str
+            otd_str = request.POST.get('otd_cutoff')
+            if otd_str:
+                enquiry.en_otd_cutoff = otd_str
+
+        if is_logistics:
+            enquiry.en_shipment_type = request.POST.get('shipment_type') or enquiry.en_shipment_type
+            enquiry.en_vessel_name = request.POST.get('vessel_name') or enquiry.en_vessel_name
+            enquiry.en_voyage_no = request.POST.get('voyage_no') or enquiry.en_voyage_no
+            bl_str = request.POST.get('bl_cutoff')
+            if bl_str:
+                enquiry.en_bl_cutoff = bl_str
 
         no_pcs_val = request.POST.get('no_of_pcs')
         if no_pcs_val not in (None, ''):
@@ -897,8 +1505,17 @@ def customer_enquiry_edit(request, enquiry_id):
 
         enquiry.save()
 
-        # Update structured vehicle detail
-        if vc_obj and vt_obj:
+        if is_factory or is_logistics:
+            _upsert_portal_masters(
+                customer, portal_ctx,
+                buyer_name=enquiry.en_buyer_name,
+                pickup_name=enquiry.en_pickup_contact_name,
+                pickup_mobile=enquiry.en_pickup_contact_mobile,
+                delivery_name=enquiry.en_delivery_contact_name,
+                delivery_mobile=enquiry.en_delivery_contact_mobile,
+            )
+
+        if not is_factory and vc_obj and vt_obj:
             Enquirynotevehicle.objects.update_or_create(
                 env_enquirynumber=enquiry,
                 defaults={
@@ -909,7 +1526,7 @@ def customer_enquiry_edit(request, enquiry_id):
                 }
             )
 
-        messages.success(request, f'Booking {enquiry.en_enquirynumber} updated successfully!')
+        messages.success(request, f'Booking ({from_loc.place_name} → {to_loc.place_name}) updated successfully!')
         return redirect('customer_enquiry_list')
 
     places = Places.objects.all().order_by('place_name')
@@ -921,6 +1538,7 @@ def customer_enquiry_edit(request, enquiry_id):
     # Get current vehicle detail for pre-selection
     env = Enquirynotevehicle.objects.filter(env_enquirynumber=enquiry).first()
 
+    masters_ctx = _get_portal_masters_context(customer, portal_ctx)
     return render(request, 'asset_mgt_app/customer_enquiry_add.html', {
         'customer': customer,
         'department': enquiry.en_customerdepartment,
@@ -933,7 +1551,9 @@ def customer_enquiry_edit(request, enquiry_id):
         'enquiry': enquiry,
         'env': env,
         'edit_mode': True,
-        'default_agent_name': enquiry.en_agent_name or agent_name
+        'default_agent_name': enquiry.en_agent_name or agent_name,
+        'portal_ctx': portal_ctx,
+        **masters_ctx,
     })
 
 @login_required(login_url='/SMS/customer_login/2/')
@@ -945,13 +1565,19 @@ def customer_enquiry_list(request):
     if not customer:
         return redirect('customer_dashboard')
 
-    search_query = request.GET.get('q', '')
+    portal_ctx = get_portal_role_context(request)
+    search_query = request.GET.get('q', '').strip()
+    approval_filter = request.GET.get('approval', '')
+    date_from = request.GET.get('date_from', '').strip()
+    date_to = request.GET.get('date_to', '').strip()
     
-    # Get enquiries with optimized queries using select_related
-    enquiries_qs = EnquirynoteInfo.objects.filter(
-        en_customername=customer
-    ).select_related(
+    # Get enquiries scoped by role (Standard, Parent, Factory, Logistics)
+    base_qs = get_portal_enquiry_queryset(customer, portal_ctx)
+    pending_approvals_count = base_qs.filter(en_is_approved=False).exclude(en_status_id=8).count()
+
+    enquiries_qs = base_qs.select_related(
         'en_customername',
+        'en_sub_customer',
         'en_fromlocaion',
         'en_tolocation',
         'en_customerdepartment'
@@ -960,7 +1586,15 @@ def customer_enquiry_list(request):
         'vehicle_allotmentinfo_set',
         'consignmentdetailinfo_set'
     )
+
+    if approval_filter == 'pending':
+        enquiries_qs = enquiries_qs.filter(en_is_approved=False).exclude(en_status_id=8)
     
+    if date_from:
+        enquiries_qs = enquiries_qs.filter(en_created_at__date__gte=date_from)
+    if date_to:
+        enquiries_qs = enquiries_qs.filter(en_created_at__date__lte=date_to)
+
     if search_query:
         enquiries_qs = enquiries_qs.filter(
             Q(en_enquirynumber__icontains=search_query) |
@@ -1012,7 +1646,9 @@ def customer_enquiry_list(request):
     ).values_list('tr_enquirynumber_id', flat=True).distinct())
 
     from sms_app.models import Trip_closure_files_Info
-    _closed_trip_numbers = Trip_closure_files_Info.objects.values_list('tcf_tripnumber', flat=True)
+    _closed_trip_numbers = Trip_closure_files_Info.objects.exclude(
+        Q(tcf_pod__isnull=True) | Q(tcf_pod='')
+    ).values_list('tcf_tripnumber', flat=True)
     _all_closed_via_closure_enq_ids = _business_trips.filter(
         tr_tripnumber__in=_closed_trip_numbers
     ).values_list('tr_enquirynumber_id', flat=True).distinct()
@@ -1040,7 +1676,7 @@ def customer_enquiry_list(request):
 
     # Exclusions for dead/closed/cancelled enquiries
     _all_trips = TripdetailInfo.objects.filter(tr_enquirynumber__en_customername=customer)
-    _dead_enq_ids = list(enquiries_qs.filter(en_status_id__in=[5]).values_list('id', flat=True))
+    _dead_enq_ids = list(enquiries_qs.filter(en_status_id__in=[5, 8]).values_list('id', flat=True))
     _cancelled_trip_enq_ids = list(_all_trips.filter(
         Q(tc_financestatus_id__in=[10, 11]) |
         Q(tc_financestatus__status__icontains='Cancellation') |
@@ -1071,6 +1707,8 @@ def customer_enquiry_list(request):
     elif status_filter == 'delivered':
         # Delivered = business trips with status 2 or 7 (closed/settled)
         enquiries_qs = enquiries_qs.filter(id__in=_delivered_enq_ids)
+    elif status_filter == 'cancelled':
+        enquiries_qs = enquiries_qs.filter(id__in=_dead_enq_ids)
     elif status_filter == 'allotted':
         # Allotted = has vehicle, created or allotted in current month, but NOT yet in-transit or delivered, and NOT dead
         enquiries_qs = enquiries_qs.filter(
@@ -1094,8 +1732,9 @@ def customer_enquiry_list(request):
             id__in=_fully_closed_enq_ids
         )
     else:
-        # Default (My Bookings list with no status filter): filter by current month
-        enquiries_qs = enquiries_qs.filter(en_created_at__gte=first_day_of_month)
+        # Default (All): show current month only unless user filters by date or search
+        if not date_from and not date_to and not search_query and not approval_filter:
+            enquiries_qs = enquiries_qs.filter(en_created_at__gte=first_day_of_month)
 
     enquiries_qs = enquiries_qs.order_by('-en_created_at')
 
@@ -1105,145 +1744,222 @@ def customer_enquiry_list(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
-    # Build enriched data for template
+    # Build enriched data for template (1 row per enquiry, with per-vehicle flows & modals)
     enquiry_list = []
-    for enq in page_obj:
-        # When status filter is active, pick the matching trip
+    flow_modals = []
+    for row_idx, enq in enumerate(page_obj, start=1):
+        cn = enq.consignmentdetailinfo_set.first()
+
         if status_filter == 'transit':
-            trip = enq.tripdetailinfo_set.filter(tc_financestatus_id=1, tr_category_id=1).first()
+            trips_qs = list(enq.tripdetailinfo_set.filter(tc_financestatus_id=1, tr_category_id=1))
+            vas_qs = []
         elif status_filter == 'delivered':
-            trip = enq.tripdetailinfo_set.filter(
+            trips_qs = list(enq.tripdetailinfo_set.filter(
                 Q(tc_financestatus_id__in=[2, 7, 9]) | Q(tr_tripnumber__in=_closed_trip_numbers),
                 tr_category_id=1
-            ).first()
+            ))
+            vas_qs = []
         elif status_filter == 'allotted':
-            # Allotted: business trip exists but not in-transit or delivered
-            trip = enq.tripdetailinfo_set.filter(tr_category_id=1).exclude(
+            trips_qs = list(enq.tripdetailinfo_set.filter(tr_category_id=1).exclude(
                 tc_financestatus_id__in=[1, 2, 3, 7, 9]
             ).exclude(
                 tr_tripnumber__in=_closed_trip_numbers
-            ).first()
+            ))
+            vas_qs = list(enq.vehicle_allotmentinfo_set.all())
         elif status_filter == 'active':
-            trip = None  # Active enquiries have no trips yet
+            trips_qs = []
+            vas_qs = []
         else:
-            trip = enq.tripdetailinfo_set.filter(tr_category_id=1).first()
-        va = enq.vehicle_allotmentinfo_set.first()
-        cn = enq.consignmentdetailinfo_set.first()
+            trips_qs = list(enq.tripdetailinfo_set.filter(tr_category_id=1))
+            vas_qs = list(enq.vehicle_allotmentinfo_set.all())
 
-        # If a search query is active, try to find a trip that matches it to display relevant info
-        if search_query:
-            matched_trip = enq.tripdetailinfo_set.filter(
-                Q(tr_vehiclenumber__icontains=search_query) | Q(tr_tripnumber__icontains=search_query)
-            ).first()
-            if matched_trip:
-                trip = matched_trip
+        pairs = []
+        covered_vehicles = set()
+        for t in trips_qs:
+            t_veh = (t.tr_vehiclenumber or '').strip().upper()
+            if t_veh:
+                covered_vehicles.add(t_veh)
+            matched_va = None
+            for v in vas_qs:
+                v_veh = (str(v.va_vehiclenumber) if v.va_vehiclenumber else (v.va_vehiclenumber_mkt or '')).strip().upper()
+                if v_veh and v_veh == t_veh:
+                    matched_va = v
+                    break
+            pairs.append((t, matched_va))
 
-        # Vehicle number: trip > allotment (own) > allotment (market)
-        vehicle_no = '-'
-        if trip and trip.tr_vehiclenumber:
-            vehicle_no = trip.tr_vehiclenumber
-        elif va:
-            if va.va_vehiclenumber:
-                vehicle_no = str(va.va_vehiclenumber)
-            elif va.va_vehiclenumber_mkt:
-                vehicle_no = va.va_vehiclenumber_mkt
-        
-        # If the search query matched a secondary allotment not captured above, display it
-        if search_query and search_query.upper() not in vehicle_no.upper():
-            matched_va = enq.vehicle_allotmentinfo_set.filter(
-                Q(va_vehiclenumber__vm_registrationnumber__icontains=search_query) |
-                Q(va_vehiclenumber_mkt__icontains=search_query)
-            ).first()
-            if matched_va:
-                if matched_va.va_vehiclenumber:
-                    vehicle_no = str(matched_va.va_vehiclenumber)
-                elif matched_va.va_vehiclenumber_mkt:
-                    vehicle_no = matched_va.va_vehiclenumber_mkt
+        for v in vas_qs:
+            v_veh = (str(v.va_vehiclenumber) if v.va_vehiclenumber else (v.va_vehiclenumber_mkt or '')).strip().upper()
+            if v_veh and v_veh in covered_vehicles:
+                continue
+            if v_veh:
+                covered_vehicles.add(v_veh)
+            pairs.append((None, v))
 
-        # Customer reference
+        import re
+        vehicles = []
+        for trip, va in pairs:
+            vehicle_no = '-'
+            if trip and trip.tr_vehiclenumber:
+                vehicle_no = trip.tr_vehiclenumber
+            elif va:
+                if va.va_vehiclenumber:
+                    vehicle_no = str(va.va_vehiclenumber)
+                elif va.va_vehiclenumber_mkt:
+                    vehicle_no = va.va_vehiclenumber_mkt
+
+            driver_name = None
+            if trip and trip.tr_drivername:
+                driver_name = trip.tr_drivername
+            elif va and va.va_drivername:
+                driver_name = va.va_drivername
+            if driver_name:
+                driver_name = re.sub(r'\s*\(\d+\)\s*$', '', str(driver_name)).strip()
+
+            driver_number = None
+            if trip and trip.tr_drivernumber:
+                driver_number = trip.tr_drivernumber
+            elif va and va.va_drivernumber:
+                driver_number = va.va_drivernumber
+
+            is_delivered = False
+            if trip and (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or (trip.tr_tripnumber and trip.tr_tripnumber in _closed_trip_numbers)):
+                is_delivered = True
+
+            track_link = ''
+            if not is_delivered and vehicle_no and vehicle_no != '-':
+                track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={vehicle_no}'
+                if trip:
+                    track_link += f'&trip_id={trip.id}'
+
+            pod_trip_id = None
+            if trip and is_delivered:
+                from ..models import TripAttachmentInfo
+                closure = Trip_closure_files_Info.objects.filter(tcf_tripnumber=trip.tr_tripnumber).first()
+                if closure and closure.tcf_pod:
+                    pod_trip_id = trip.id
+                if not pod_trip_id and trip.tc_pod_attachment:
+                    pod_trip_id = trip.id
+                if not pod_trip_id and trip.tr_tripnumber and TripAttachmentInfo.objects.filter(ta_tripnumber=trip.tr_tripnumber).exists():
+                    pod_trip_id = trip.id
+
+            if vehicle_no != '-' or driver_name or driver_number:
+                v_flow = compute_shipment_flow(
+                    enq=enq,
+                    trip=trip,
+                    va=va,
+                    is_delivered=is_delivered,
+                    pod_trip_id=pod_trip_id,
+                    track_link=track_link
+                )
+                v_cn = trip.tr_consignmentnumber if (trip and trip.tr_consignmentnumber) else cn
+                seal_no = (
+                    (v_cn.co_seal_number if v_cn else None)
+                    or (trip.tr_seal_number if trip else None)
+                    or ''
+                ).strip()
+                has_seals = bool(
+                    seal_no
+                    or (v_cn and (v_cn.co_eseal_number or v_cn.co_dan_aod_no or v_cn.co_client_invoice_no))
+                    or (trip and (trip.tr_eseal_number or trip.tr_dan_aod_no or trip.tr_client_invoice_no or trip.tr_return_job))
+                )
+                vehicles.append({
+                    'trip_id': trip.id if trip else None,
+                    'vehicle_no': vehicle_no,
+                    'driver_name': driver_name,
+                    'driver_number': driver_number,
+                    'track_link': track_link,
+                    'pod_trip_id': pod_trip_id,
+                    'cnote_id': v_cn.id if v_cn else None,
+                    'cnote_no': v_cn.co_consignmentnumber if v_cn else '',
+                    'is_delivered': is_delivered,
+                    'has_seals': has_seals,
+                    'seal_no': seal_no,
+                    'flow': v_flow,
+                })
+
+        # Primary trip / va for enquiry-level summary & flow modal
+        primary_trip, primary_va = pairs[0] if pairs else (None, None)
+        primary_veh = vehicles[0]['vehicle_no'] if vehicles else '-'
+        primary_driver_name = vehicles[0]['driver_name'] if vehicles else None
+        primary_driver_number = vehicles[0]['driver_number'] if vehicles else None
+        primary_track_link = vehicles[0]['track_link'] if vehicles else ''
+        primary_pod_trip_id = vehicles[0]['pod_trip_id'] if vehicles else None
+        primary_is_delivered = vehicles[0]['is_delivered'] if vehicles else False
+
         customer_ref = enq.en_enquirynumber
-        if trip and trip.tr_customerref:
-            customer_ref = trip.tr_customerref
+        if primary_trip and primary_trip.tr_customerref:
+            customer_ref = primary_trip.tr_customerref
 
-        # Consignment number: trip > direct consignment > trip number
         cnote = '-'
-        if trip and trip.tr_consignmentnumber and trip.tr_consignmentnumber.co_consignmentnumber:
-            cnote = trip.tr_consignmentnumber.co_consignmentnumber
+        if primary_trip and primary_trip.tr_consignmentnumber and primary_trip.tr_consignmentnumber.co_consignmentnumber:
+            cnote = primary_trip.tr_consignmentnumber.co_consignmentnumber
         elif cn and cn.co_consignmentnumber:
             cnote = cn.co_consignmentnumber
-        elif trip and trip.tr_tripnumber:
-            cnote = trip.tr_tripnumber
+        elif primary_trip and primary_trip.tr_tripnumber:
+            cnote = primary_trip.tr_tripnumber
 
-        # Is Delivered?
-        is_delivered = False
-        if trip and (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or (trip.tr_tripnumber and trip.tr_tripnumber in _closed_trip_numbers)):
-            is_delivered = True
-
-        # Tracking link - generate from vehicle number using Trans GPS (only if NOT delivered)
-        track_link = ''
-        if not is_delivered and vehicle_no and vehicle_no != '-':
-            track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={vehicle_no}'
-            if trip:
-                track_link += f'&trip_id={trip.id}'
-
-        # POD download - only show if file actually exists
-        import os
-        from django.conf import settings
-        pod_trip_id = None
-        if trip and is_delivered:
-            # Check closure files
-            closure = Trip_closure_files_Info.objects.filter(tcf_tripnumber=trip.tr_tripnumber).first()
-            if closure and closure.tcf_pod:
-                pod_trip_id = trip.id
-            
-            # Check trip attachment
-            if not pod_trip_id and trip.tc_pod_attachment:
-                pod_trip_id = trip.id
-
-        # Consignment ID for PDF link
         consignment_id = None
         cus_ref_num = None
-        if trip and trip.tr_consignmentnumber:
-            consignment_id = trip.tr_consignmentnumber.id
-            cus_ref_num = trip.tr_consignmentnumber.co_cusrefnum
+        if primary_trip and primary_trip.tr_consignmentnumber:
+            consignment_id = primary_trip.tr_consignmentnumber.id
+            cus_ref_num = primary_trip.tr_consignmentnumber.co_cusrefnum
         elif cn:
             consignment_id = cn.id
             cus_ref_num = cn.co_cusrefnum
 
-        # Driver number
-        driver_number = None
-        if trip and trip.tr_drivernumber:
-            driver_number = trip.tr_drivernumber
-
-        # Compute status flow
         flow = compute_shipment_flow(
             enq=enq,
-            trip=trip,
-            va=va,
-            is_delivered=is_delivered,
-            pod_trip_id=pod_trip_id,
-            track_link=track_link
+            trip=primary_trip,
+            va=primary_va,
+            is_delivered=primary_is_delivered,
+            pod_trip_id=primary_pod_trip_id,
+            track_link=primary_track_link
+        )
+
+        if vehicles:
+            for v_idx, v in enumerate(vehicles, start=1):
+                m_id = f"flow-modal-{row_idx}-{v_idx}"
+                v['modal_id'] = m_id
+                flow_modals.append({'modal_id': m_id, 'enq': enq, 'flow': v['flow']})
+        elif flow:
+            m_id = f"flow-modal-{row_idx}"
+            flow_modals.append({'modal_id': m_id, 'enq': enq, 'flow': flow})
+
+        has_gate_or_beyond = any(v['flow'].get('current_stage', 1) >= 3 for v in vehicles)
+        can_cancel = (
+            enq.en_status_id not in (5, 8)
+            and not has_gate_or_beyond
+            and not portal_ctx.get('is_parent')
         )
 
         enquiry_list.append({
             'enq': enq,
-            'vehicle_no': vehicle_no,
+            'vehicles': vehicles,
+            'can_cancel': can_cancel,
+            'vehicle_no': primary_veh,
             'customer_ref': customer_ref,
             'cnote': cnote,
-            'track_link': track_link,
-            'pod_trip_id': pod_trip_id,
+            'track_link': primary_track_link,
+            'pod_trip_id': primary_pod_trip_id,
             'consignment_id': consignment_id,
             'cus_ref_num': cus_ref_num,
-            'driver_number': driver_number,
-            'is_delivered': is_delivered,
+            'driver_name': primary_driver_name,
+            'driver_number': primary_driver_number,
+            'is_delivered': primary_is_delivered,
             'flow': flow,
         })
     
     return render(request, 'asset_mgt_app/customer_enquiry_list.html', {
         'enquiry_list': enquiry_list,
+        'flow_modals': flow_modals,
         'search_query': search_query,
+        'date_from': date_from,
+        'date_to': date_to,
         'page_obj': page_obj,
         'status_filter': status_filter,
+        'approval_filter': approval_filter,
+        'pending_approvals_count': pending_approvals_count,
+        'portal_ctx': portal_ctx,
     })
 
 @login_required
@@ -1424,27 +2140,35 @@ def customer_documents(request):
     customer, department, is_lp, agent_name = get_customer_context(request)
     if not customer:
         return redirect('customer_dashboard')
+
+    portal_ctx = get_portal_role_context(request)
     
     from django.core.paginator import Paginator
     from django.db.models import Prefetch
+    from ..models import TripAttachmentInfo
 
-    # Get trip numbers that have a POD in the closure table
+    # Get trip numbers that have a POD in the closure table or TripAttachmentInfo
     closure_trip_numbers = list(Trip_closure_files_Info.objects.exclude(
         tcf_pod__isnull=True
     ).exclude(
         tcf_pod=''
     ).values_list('tcf_tripnumber', flat=True))
 
-    # Get all trips for this customer that have a POD
-    trips_qs = TripdetailInfo.objects.filter(
-        tr_enquirynumber__en_customername=customer
-    ).filter(
+    attachment_trip_numbers = list(
+        TripAttachmentInfo.objects.values_list('ta_tripnumber', flat=True).distinct()
+    )
+
+    # Get all trips scoped by role (Factory / Logistics / Parent / Standard) that have a POD or C-Note
+    trips_qs = get_portal_trip_queryset(customer, portal_ctx).filter(
         Q(tc_pod_attachment__isnull=False, tc_pod_attachment__gt='') |
-        Q(tr_tripnumber__in=closure_trip_numbers)
+        Q(tr_tripnumber__in=closure_trip_numbers) |
+        Q(tr_tripnumber__in=attachment_trip_numbers) |
+        Q(tr_consignmentnumber__isnull=False)
     ).select_related(
         'tr_enquirynumber',
         'tr_enquirynumber__en_fromlocaion',
         'tr_enquirynumber__en_tolocation',
+        'tr_consignmentnumber',
         'tc_financestatus'
     ).order_by('-tr_created_at')
 
@@ -1464,12 +2188,16 @@ def customer_documents(request):
     trip_numbers = [t.tr_tripnumber for t in page_obj if t.tr_tripnumber]
     closures = Trip_closure_files_Info.objects.filter(tcf_tripnumber__in=trip_numbers).only('tcf_tripnumber', 'tcf_pod')
     closure_map = {c.tcf_tripnumber: c for c in closures}
+    attachment_trip_set = set(
+        TripAttachmentInfo.objects.filter(ta_tripnumber__in=trip_numbers).values_list('ta_tripnumber', flat=True)
+    )
     
     documents = []
     for trip in page_obj:
         closure = closure_map.get(trip.tr_tripnumber)
         has_pod = False
         pod_source = ''
+        file_url = ''
         
         if closure and closure.tcf_pod:
             has_pod = True
@@ -1479,9 +2207,17 @@ def customer_documents(request):
             has_pod = True
             pod_source = 'trip'
             file_url = trip.tc_pod_attachment.url
+        if not has_pod and trip.tr_tripnumber in attachment_trip_set:
+            has_pod = True
+            pod_source = 'attachment'
         
-        if has_pod:
-            file_name = os.path.basename(file_url) if file_url else f"POD_{trip.tr_tripnumber}"
+        has_cnote = bool(trip.tr_consignmentnumber_id)
+        if has_pod or has_cnote:
+            doc_types = []
+            if has_cnote:
+                doc_types.append('C-Note')
+            if has_pod:
+                doc_types.append('POD')
             documents.append({
                 'trip': trip,
                 'trip_number': trip.tr_tripnumber,
@@ -1490,7 +2226,10 @@ def customer_documents(request):
                 'vehicle_no': trip.tr_vehiclenumber or '-',
                 'status': trip.tc_financestatus.status if trip.tc_financestatus else '-',
                 'date': trip.tr_created_at,
-                'doc_type': 'POD',
+                'doc_type': ' + '.join(doc_types),
+                'has_pod': has_pod,
+                'has_cnote': has_cnote,
+                'cnote_id': trip.tr_consignmentnumber_id,
                 'pod_source': pod_source,
             })
     
@@ -1508,12 +2247,14 @@ def customer_profile(request):
     if not customer:
         return redirect('customer_dashboard')
     
+    portal_ctx = get_portal_role_context(request)
     return render(request, 'asset_mgt_app/customer_profile.html', {
         'customer': customer,
         'department': department,
         'is_lp': is_lp,
         'agent_name': agent_name,
-        'user': request.user
+        'user': request.user,
+        'portal_ctx': portal_ctx,
     })
 
 @login_required(login_url='/SMS/customer_login/2/')
@@ -1531,15 +2272,287 @@ def customer_support(request):
 
 
 @login_required(login_url='/SMS/customer_login/2/')
+def customer_gate_update(request, enquiry_id):
+    """
+    Allows Brandix Factory / Logistics (or Customer Portal users) to update Gate Sealing,
+    Export Invoice, DAN/AOD, Demurrage Reason, and Return Job fields.
+    """
+    customer, _, _, _ = get_customer_context(request)
+    portal_ctx = get_portal_role_context(request)
+    if not customer:
+        return redirect('customer_dashboard')
+
+    if not portal_ctx['is_factory'] and not request.user.is_superuser:
+        messages.error(request, 'Only Factory users can update Gate & Sealing details.')
+        return redirect('customer_enquiry_list')
+
+    enquiry = get_object_or_404(get_portal_enquiry_queryset(customer, portal_ctx), id=enquiry_id)
+    vehicle_no = (request.GET.get('vehicle') or request.POST.get('vehicle') or '').strip()
+    trip_id = (request.GET.get('trip_id') or request.POST.get('trip_id') or '').strip()
+
+    if trip_id and trip_id.isdigit():
+        trip = enquiry.tripdetailinfo_set.filter(id=int(trip_id)).first()
+    elif vehicle_no:
+        trip = enquiry.tripdetailinfo_set.filter(tr_vehiclenumber__iexact=vehicle_no).first()
+    else:
+        trip = enquiry.tripdetailinfo_set.first()
+
+    if trip and trip.tr_consignmentnumber:
+        cn = trip.tr_consignmentnumber
+    elif vehicle_no:
+        cn = enquiry.consignmentdetailinfo_set.filter(co_vehicelnumber__iexact=vehicle_no).first() or enquiry.consignmentdetailinfo_set.first()
+    else:
+        cn = enquiry.consignmentdetailinfo_set.first()
+
+    target_vehicle = vehicle_no or (trip.tr_vehiclenumber if trip else '')
+
+    if not trip:
+        messages.warning(request, 'Gate & Seals are available once a trip is created and the vehicle reports at the loading gate.')
+        return redirect('customer_enquiry_list')
+
+    gate_flow = compute_shipment_flow(enq=enquiry, trip=trip)
+    if gate_flow.get('current_stage', 1) < 3:
+        messages.warning(request, f'Vehicle {target_vehicle or ""} is still en route. Gate & Seals unlock once it reports at the loading gate.')
+        return redirect('customer_enquiry_list')
+
+    from ..models import Stock_type, ConsignmentgoodsInfo
+    stock_types = Stock_type.objects.all().order_by('stock_type')
+    cg_obj = ConsignmentgoodsInfo.objects.filter(cg_consignmentnumber=cn).first() if cn else None
+
+    if request.method == 'POST':
+        seal_no = request.POST.get('co_seal_number', '').strip()
+        eseal_no = request.POST.get('co_eseal_number', '').strip()
+        dan_no = request.POST.get('co_dan_aod_no', '').strip()
+        inv_no = request.POST.get('co_client_invoice_no', '').strip()
+        inv_date = request.POST.get('co_client_invoice_date') or None
+
+        # Goods details updated by factory person
+        goods_desc_id = request.POST.get('cg_description') or None
+        goods_notes = request.POST.get('en_consignmentdetails', '').strip()
+        goods_pcs = request.POST.get('en_no_of_pcs', '').strip()
+        goods_weight = request.POST.get('en_weight', '').strip()
+        goods_cbm = request.POST.get('en_cbm', '').strip()
+
+        if goods_notes:
+            enquiry.en_consignmentdetails = goods_notes
+        if goods_pcs:
+            try:
+                enquiry.en_no_of_pcs = int(goods_pcs)
+            except (ValueError, TypeError):
+                pass
+        if goods_weight:
+            enquiry.en_weight = goods_weight
+        if goods_cbm:
+            enquiry.en_cbm = goods_cbm
+        enquiry.save()
+
+        trip.tr_seal_number = seal_no or None
+        trip.tr_eseal_number = eseal_no or None
+        trip.tr_dan_aod_no = dan_no or None
+        trip.tr_client_invoice_no = inv_no or None
+        if inv_date:
+            trip.tr_client_invoice_date = inv_date
+        trip.tr_demurrage_reason = request.POST.get('tr_demurrage_reason', trip.tr_demurrage_reason)
+        trip.tr_return_job = (request.POST.get('tr_return_job') == 'on')
+        trip.save()
+
+        if cn:
+            cn.co_seal_number = seal_no or cn.co_seal_number
+            cn.co_eseal_number = eseal_no or cn.co_eseal_number
+            cn.co_smart_lock_number = eseal_no or cn.co_smart_lock_number
+            cn.co_dan_aod_no = dan_no or cn.co_dan_aod_no
+            cn.co_client_invoice_no = inv_no or cn.co_client_invoice_no
+            if inv_date:
+                cn.co_client_invoice_date = inv_date
+            cn.save()
+
+            if cg_obj:
+                if goods_desc_id:
+                    cg_obj.cg_description_id = int(goods_desc_id)
+                if goods_pcs:
+                    try:
+                        cg_obj.cg_qty = int(goods_pcs)
+                    except (ValueError, TypeError):
+                        pass
+                if goods_weight:
+                    try:
+                        cg_obj.cg_weight = float(goods_weight)
+                    except (ValueError, TypeError):
+                        pass
+                if goods_cbm:
+                    try:
+                        cg_obj.cg_cbm = float(goods_cbm)
+                    except (ValueError, TypeError):
+                        pass
+                if inv_no:
+                    cg_obj.cg_consignerinvoice = inv_no
+                if inv_date:
+                    cg_obj.cg_consignerinvoice_date = inv_date
+                cg_obj.save()
+
+        label = f"Vehicle {target_vehicle}" if target_vehicle else "Shipment"
+        messages.success(request, f'Gate, Sealing & Goods details updated for {label}.')
+        return redirect('customer_enquiry_list')
+
+    return render(request, 'asset_mgt_app/customer_gate_update.html', {
+        'customer': customer,
+        'enquiry': enquiry,
+        'cn': cn,
+        'cg_obj': cg_obj,
+        'stock_types': stock_types,
+        'trip': trip,
+        'vehicle_no': target_vehicle,
+        'trip_id': trip.id,
+        'portal_ctx': portal_ctx,
+    })
+
+
+@login_required(login_url='/SMS/customer_login/2/')
+def customer_enquiry_cancel(request, enquiry_id):
+    """Cancel a booking before any vehicle reaches the loading gate (Stage < 3)."""
+    customer, _, _, _ = get_customer_context(request)
+    portal_ctx = get_portal_role_context(request)
+    if not customer:
+        return redirect('customer_dashboard')
+
+    if portal_ctx['is_parent']:
+        messages.error(request, 'Parent account has read-only access.')
+        return redirect('customer_enquiry_list')
+
+    enquiry = get_portal_enquiry_queryset(customer, portal_ctx).filter(id=enquiry_id).first()
+    if not enquiry:
+        messages.error(request, 'Booking not found or access denied.')
+        return redirect('customer_enquiry_list')
+
+    if enquiry.en_status_id == 8:
+        messages.info(request, 'Booking is already cancelled.')
+        return redirect('customer_enquiry_list')
+
+    trips = enquiry.tripdetailinfo_set.filter(tr_category_id=1)
+    for t in trips:
+        if compute_shipment_flow(enq=enquiry, trip=t).get('current_stage', 1) >= 3:
+            messages.warning(request, 'Cannot cancel after a vehicle has reached the loading gate. Use Gate & Seals -> Return The Job instead.')
+            return redirect('customer_enquiry_list')
+
+    if request.method == 'POST':
+        reason = (request.POST.get('cancel_reason') or '').strip()
+        note = f"[CANCELLED by {request.user.username}]" + (f" {reason}" if reason else "")
+        existing_req = (enquiry.en_special_instructions or '').strip()
+        enquiry.en_special_instructions = f"{existing_req}\n{note}".strip() if existing_req else note
+        enquiry.en_status_id = 8
+        enquiry.save(update_fields=['en_status', 'en_special_instructions'])
+        route_label = f"{enquiry.en_fromlocaion.place_name} → {enquiry.en_tolocation.place_name}" if enquiry.en_fromlocaion and enquiry.en_tolocation else "Shipment"
+        messages.success(request, f'Booking ({route_label}) has been cancelled.')
+
+    return redirect('customer_enquiry_list')
+
+
+def build_brandix_dmr_data(trips, hide_commercials=False):
+    """
+    Build Brandix OKI/DOKI DMR headers and rows with auto-calculated SLA & Turnaround KPIs.
+    Masks commercial charges when hide_commercials=True (Factory Login).
+    """
+    headers = [
+        'S.No', 'Request Id', 'Job No', 'Plant / Shipper', 'Created By', 'Created Date',
+        'Approved By', 'Approved Date', 'Vehicle No', 'Driver', 'Attended By',
+        'Pickup', 'Delivery', 'Requested Arrival', 'Arrived at Pickup', 'Departed Pickup',
+        'Requested Delivery', 'Arrived at Delivery', 'Departed Delivery',
+        'Late Booking', 'Placement Status', 'OTP (On-Time Placement)', 'OTD (On-Time Delivery)',
+        'Same Day Delivery', 'Spent at PP (Hrs)', 'Spent at DP (Hrs)', 'Transit Time (Hrs)',
+        'Buyer', 'Reference PO No', 'Shipment Type', 'Vessel', 'Voyage', 'BL Cutoff',
+        'Security Seal', 'E-Seal No', 'DAN/AOD No', 'Export Invoice No',
+        'Demurrage Reason', 'Demurrage Hrs', 'Return Job', 'Current Status'
+    ]
+    if not hide_commercials:
+        headers.extend(['Transport Charge', 'Demurrage Charge', 'Total Charge'])
+
+    rows = []
+    for idx, trip in enumerate(trips, start=1):
+        enq = trip.tr_enquirynumber
+        cn = trip.tr_consignmentnumber or (enq.consignmentdetailinfo_set.first() if enq else None)
+        kpis = compute_brandix_kpis(enq, trip)
+
+        arrived_pp = trip.tr_reporteddate_pickup or trip.tr_dock_in_time
+        departed_pp = trip.tr_departeddate_pickup or trip.tr_dock_out_time
+        arrived_dp = trip.tr_reporteddate_delivery or trip.tr_reporteddate
+        departed_dp = trip.tr_departeddate_delivery or trip.tr_unloading_time
+        attended_by = trip.tr_attended_by or (
+            (trip.tr_updated_by.get_full_name() or trip.tr_updated_by.username)
+            if trip.tr_updated_by else None
+        )
+
+        cg_inv = None
+        if cn:
+            from ..sub_models.consignmentgoods_mod import ConsignmentgoodsInfo
+            cg_first = ConsignmentgoodsInfo.objects.filter(
+                cg_consignmentnumber=cn.id,
+                cg_consignerinvoice__isnull=False
+            ).exclude(cg_consignerinvoice='').first()
+            if cg_first:
+                cg_inv = cg_first.cg_consignerinvoice
+        row = [
+            idx,
+            enq.en_enquirynumber if enq else '-',
+            (cn.co_consignmentnumber if cn else None) or trip.tr_tripnumber or '-',
+            (enq.en_plant_code if enq and enq.en_plant_code else None) or (enq.en_sub_customer.cu_name if enq and enq.en_sub_customer else '-'),
+            (enq.en_requestor if enq else None) or '-',
+            enq.en_created_at.strftime('%d-%m-%Y %H:%M') if enq and enq.en_created_at else '-',
+            (enq.en_approved_by if enq else None) or '-',
+            enq.en_approved_date.strftime('%d-%m-%Y %H:%M') if enq and enq.en_approved_date else '-',
+            trip.tr_vehiclenumber or '-',
+            trip.tr_drivername or '-',
+            attended_by or '-',
+            enq.en_fromlocaion.place_name if enq and enq.en_fromlocaion else '-',
+            enq.en_tolocation.place_name if enq and enq.en_tolocation else '-',
+            enq.en_requested_arrival_time.strftime('%d-%m-%Y %H:%M') if enq and enq.en_requested_arrival_time else '-',
+            arrived_pp.strftime('%d-%m-%Y %H:%M') if arrived_pp else '-',
+            departed_pp.strftime('%d-%m-%Y %H:%M') if departed_pp else '-',
+            enq.en_requested_delivery_time.strftime('%d-%m-%Y %H:%M') if enq and enq.en_requested_delivery_time else '-',
+            arrived_dp.strftime('%d-%m-%Y %H:%M') if arrived_dp else '-',
+            departed_dp.strftime('%d-%m-%Y %H:%M') if departed_dp else '-',
+            kpis['late_booking'],
+            kpis['placement_status'],
+            kpis['on_time_placement'],
+            kpis['on_time_delivery'],
+            kpis['same_day_delivery'],
+            kpis['spent_at_pp_hrs'] if kpis['spent_at_pp_hrs'] is not None else '-',
+            kpis['spent_at_dp_hrs'] if kpis['spent_at_dp_hrs'] is not None else '-',
+            kpis['transit_time_hrs'] if kpis['transit_time_hrs'] is not None else '-',
+            (enq.en_buyer_name if enq else None) or '-',
+            (enq.en_po_numbers if enq else None) or '-',
+            (enq.en_shipment_type if enq else None) or '-',
+            (enq.en_vessel_name if enq else None) or '-',
+            (enq.en_voyage_no if enq else None) or '-',
+            enq.en_bl_cutoff.strftime('%d-%m-%Y %H:%M') if enq and enq.en_bl_cutoff else '-',
+            (cn.co_seal_number if cn else None) or trip.tr_seal_number or '-',
+            (cn.co_smart_lock_number if cn else None) or (cn.co_eseal_number if cn else None) or trip.tr_eseal_number or '-',
+            (cn.co_dan_aod_no if cn else None) or trip.tr_dan_aod_no or '-',
+            cg_inv or (cn.co_client_invoice_no if cn else None) or trip.tr_client_invoice_no or '-',
+            trip.tr_demurrage_reason or '-',
+            str(trip.tr_demurrage_hours) if trip.tr_demurrage_hours else '0',
+            'Yes' if trip.tr_return_job else 'No',
+            trip.tc_financestatus.status if trip.tc_financestatus else 'Active',
+        ]
+        if not hide_commercials:
+            t_cost = float(trip.tc_tripcost or 0)
+            d_cost = float(trip.tc_total_halting_cost or trip.tc_haltingcost or 0)
+            row.extend([t_cost, d_cost, t_cost + d_cost])
+        rows.append(row)
+    return headers, rows
+
+
+@login_required(login_url='/SMS/customer_login/2/')
 def customer_dmr_report(request):
     """
     Daily Movement Report (DMR) strictly scoped to the logged-in customer.
-    Supports Date Range, Month/Year, Department filters, Search, and Excel Export.
+    Supports Date Range, Month/Year, Department filters, Search, Brandix SLA KPIs, and Excel Export.
     """
     customer, department, is_lp, agent_name = get_customer_context(request)
     if not customer:
         messages.error(request, 'Your account is not linked to a Customer Profile. Please contact support.')
         return redirect('customer_dashboard')
+
+    portal_ctx = get_portal_role_context(request)
 
     from .dmr_report_view import (
         BASE_DMR_Q, apply_dmr_date_filter, build_dmr_search_filter,
@@ -1555,13 +2568,13 @@ def customer_dmr_report(request):
     search_query = request.GET.get('q', '').strip()
     dept_id = request.GET.get('customer_department', '')
 
-    # Base trips for this customer
-    trips = TripdetailInfo.objects.filter(
-        BASE_DMR_Q,
-        tr_enquirynumber__en_customername=customer
+    # Base trips scoped by Parent/Child/Factory/Logistics role
+    trips = get_portal_trip_queryset(customer, portal_ctx).filter(
+        BASE_DMR_Q
     ).select_related(
         'tr_enquirynumber',
         'tr_enquirynumber__en_customername',
+        'tr_enquirynumber__en_sub_customer',
         'tr_enquirynumber__en_customerdepartment',
         'tr_enquirynumber__en_fromlocaion',
         'tr_enquirynumber__en_tolocation',
@@ -1605,15 +2618,19 @@ def customer_dmr_report(request):
     page_obj = paginator.get_page(page_number)
 
     # Headers & dynamic rows
-    headers, template_key = get_dmr_headers(
-        customer.cu_name, dept_name, None, None,
-        customer_id=customer.id, dept_id=int(dept_id) if dept_id and str(dept_id).isdigit() else None
-    )
-    data_rows = get_dmr_rows(page_obj, headers, template_key, customer.cu_name, start_idx=page_obj.start_index())
+    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or ('brandix' in (customer.cu_name or '').lower())
+    if use_brandix_dmr:
+        headers, data_rows = build_brandix_dmr_data(page_obj, hide_commercials=portal_ctx['hide_commercials'])
+    else:
+        headers, template_key = get_dmr_headers(
+            customer.cu_name, dept_name, None, None,
+            customer_id=customer.id, dept_id=int(dept_id) if dept_id and str(dept_id).isdigit() else None
+        )
+        data_rows = get_dmr_rows(page_obj, headers, template_key, customer.cu_name, start_idx=page_obj.start_index())
 
     # Available departments for filter dropdown
     available_departments = CustomerdepartmentInfo.objects.filter(
-        enquirynoteinfo__en_customername=customer
+        enquirynoteinfo__in=get_portal_enquiry_queryset(customer, portal_ctx)
     ).distinct().order_by('ct_customerdepartment')
 
     current_year = today_dt.year
@@ -1636,6 +2653,7 @@ def customer_dmr_report(request):
         'selected_year': int(selected_year) if (selected_year and str(selected_year).isdigit()) else current_year,
         'years': range(current_year - 5, current_year + 1),
         'search_query': search_query,
+        'portal_ctx': portal_ctx,
     })
 
 
@@ -1646,6 +2664,8 @@ def customer_dmr_export_excel(request):
     if not customer:
         messages.error(request, 'Customer context not found.')
         return redirect('customer_dashboard')
+
+    portal_ctx = get_portal_role_context(request)
 
     from .dmr_report_view import (
         BASE_DMR_Q, apply_dmr_date_filter, build_dmr_search_filter,
@@ -1660,12 +2680,12 @@ def customer_dmr_export_excel(request):
     search_query = request.GET.get('q', '').strip()
     dept_id = request.GET.get('customer_department', '')
 
-    trips = TripdetailInfo.objects.filter(
-        BASE_DMR_Q,
-        tr_enquirynumber__en_customername=customer
+    trips = get_portal_trip_queryset(customer, portal_ctx).filter(
+        BASE_DMR_Q
     ).select_related(
         'tr_enquirynumber',
         'tr_enquirynumber__en_customername',
+        'tr_enquirynumber__en_sub_customer',
         'tr_enquirynumber__en_customerdepartment',
         'tr_enquirynumber__en_fromlocaion',
         'tr_enquirynumber__en_tolocation',
@@ -1693,14 +2713,31 @@ def customer_dmr_export_excel(request):
 
     trips = trips.order_by('-effective_dmr_date', '-id').distinct()
 
-    wb, _ = build_dmr_excel_workbook(
-        customer_obj=customer,
-        dept_id=int(dept_id) if dept_id and str(dept_id).isdigit() else None,
-        dept_name=dept_name or "Logistics",
-        from_loc=None,
-        to_loc=None,
-        trips=list(trips)
-    )
+    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or ('brandix' in (customer.cu_name or '').lower())
+    if use_brandix_dmr:
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Brandix DMR"
+        headers, rows = build_brandix_dmr_data(list(trips), hide_commercials=portal_ctx['hide_commercials'])
+        ws.append(headers)
+        header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+        header_font = Font(color="FFFFFF", bold=True)
+        for cell in ws[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+        for r in rows:
+            ws.append(r)
+    else:
+        wb, _ = build_dmr_excel_workbook(
+            customer_obj=customer,
+            dept_id=int(dept_id) if dept_id and str(dept_id).isdigit() else None,
+            dept_name=dept_name or "Logistics",
+            from_loc=None,
+            to_loc=None,
+            trips=list(trips)
+        )
 
     output = BytesIO()
     wb.save(output)

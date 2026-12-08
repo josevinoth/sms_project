@@ -5,23 +5,49 @@
 
 <div class="container-fluid px-3 py-2 compact-form">
     <div class="row justify-content-center">
-        <div class="col-12 col-md-8 col-lg-6">
+        <div class="col-12 {% if company_template %}col-lg-10{% else %}col-md-8 col-lg-6{% endif %}">
             <!-- ══ Page Header ══ -->
             <div class="modern-header d-flex justify-content-between align-items-center mb-3">
                 <h3 class="mb-0 text-white" style="font-size: 1.35rem; font-weight: 700; letter-spacing: 0.5px;">
                     <i class="fas fa-file-invoice mr-2"></i> Add / Update Sales Multiple
+                    {% if selected_company_label %}
+                        <span class="badge badge-light ml-2" style="font-size: 0.78rem; vertical-align: middle;">{{ selected_company_label }}</span>
+                    {% endif %}
                 </h3>
-                <div>
+                <div class="d-flex align-items-center" style="gap: 8px;">
+                    <a href="{% url 'quoted_rates_history' %}{% if enquiry_id and enquiry_id != 0 %}?enquiry_id={{ enquiry_id }}{% endif %}" class="btn-modern btn-cancel py-1 px-3" style="font-size: 0.85rem; text-decoration: none; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+                        <i class="fas fa-history mr-1"></i> Quoted Rates History
+                    </a>
+                    {% if enquiry_id and enquiry_id != 0 %}
+                    <a href="{% url 'sale_enquiry_update' enquiry_id %}" class="btn-modern btn-cancel py-1 px-3" style="font-size: 0.88rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+                        <i class="fas fa-arrow-left mr-1"></i> Back
+                    </a>
+                    {% else %}
                     <a href="{% url 'sale_enquiry_list' %}" class="btn-modern btn-cancel py-1 px-3" style="font-size: 0.88rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
                         <i class="fas fa-arrow-left mr-1"></i> Back
                     </a>
+                    {% endif %}
                 </div>
             </div>
+
+            {% if active_companies|length > 1 and sales_multiple_id == 0 %}
+            <div class="modern-card p-2 mb-3 d-flex align-items-center flex-wrap" style="gap: 8px;">
+                <span class="font-weight-bold text-muted mr-2" style="font-size: 0.82rem;">Company Tab:</span>
+                {% for comp in active_companies %}
+                <a href="{% url 'sales_multiple_item_add_with_enquiry' enquiry_id %}?company={{ comp.key }}"
+                   class="btn-modern py-1 px-3 {% if selected_company == comp.key %}btn-submit{% else %}btn-cancel{% endif %}"
+                   style="font-size: 0.8rem; text-decoration: none;">
+                    {{ comp.label }}
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
 
             <!-- ══ Form Card ══ -->
             <div class="modern-card p-3 mb-0 w-100">
                 <form method="POST" enctype="multipart/form-data">
                     {% csrf_token %}
+                    <input type="hidden" name="sm_company" value="{{ selected_company }}">
                     <div class="form-section p-3 mb-3">
                         <div class="form-section-title mb-3">
                             <i class="fas fa-edit text-primary mr-1"></i> Quote Details
@@ -43,6 +69,11 @@
                         </div>
 
                         <div class="form-group-modern mb-2">
+                            <label class="form-label-modern font-weight-bold">Quote Validity To</label>
+                            <input type="date" name="sm_validity_to" id="sm_validity_to" class="form-control form-control-modern" value="{% if quote_meta.validity_to %}{{ quote_meta.validity_to|date:'Y-m-d' }}{% endif %}">
+                        </div>
+
+                        <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Quote Ref</label>
                             {% render_field form.sm_Quote_Ref id="sm_Quote_Ref" class="form-control form-control-modern" %}
                         </div>
@@ -57,6 +88,42 @@
                             {% render_field form.sm_quote_status id="sm_quote_status" class="form-control form-control-modern" %}
                         </div>
 
+                        <div id="business-won-route-fields" class="p-2 mb-2" style="display: none; background: rgba(16, 185, 129, 0.06); border: 1px dashed #10b981; border-radius: 8px;">
+                            <div class="font-weight-bold text-success mb-2" style="font-size: 0.78rem;">
+                                <i class="fas fa-route mr-1"></i> Route Rate Master Details (Auto-synced on Business Won)
+                            </div>
+                            <div class="row">
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group-modern mb-2">
+                                        <label class="form-label-modern font-weight-bold">Customer Department <span class="text-danger">*</span></label>
+                                        <select name="sm_customer_department" id="sm_customer_department" class="form-control form-control-modern">
+                                            <option value="">--Select--</option>
+                                            {% for dept in customer_departments %}
+                                            <option value="{{ dept.id }}" {% if quote_meta.customer_department_id == dept.id %}selected{% endif %}>{{ dept.ct_customerdepartment }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group-modern mb-2">
+                                        <label class="form-label-modern font-weight-bold">Agreement Type</label>
+                                        <select name="sm_agreement_type" id="sm_agreement_type" class="form-control form-control-modern">
+                                            <option value="">--Select--</option>
+                                            {% for ag in agreement_types %}
+                                            <option value="{{ ag.id }}" {% if quote_meta.agreement_type_id == ag.id %}selected{% endif %}>{{ ag.agreement_name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group-modern mb-2">
+                                        <label class="form-label-modern font-weight-bold">Validity From</label>
+                                        <input type="date" name="sm_validity_from" id="sm_validity_from" class="form-control form-control-modern" value="{% if quote_meta.validity_from %}{{ quote_meta.validity_from|date:'Y-m-d' }}{% endif %}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Reason</label>
                             {% render_field form.sm_reason id="sm_reason" class="form-control form-control-modern" rows="2" %}
@@ -69,6 +136,10 @@
 
                         {% render_field form.sm_lastmodifiedby id="sm_lastmodifiedby" hidden="True" class="form-control" %}
                     </div>
+
+                    {% if company_template %}
+                        {% include company_template %}
+                    {% endif %}
 
                     <!-- Messages -->
                     {% if messages %}
@@ -91,9 +162,15 @@
                         <button type="submit" class="btn-modern btn-submit py-1 px-4" id="save-btn">
                             <i class="fas fa-check mr-1"></i> Submit
                         </button>
+                        {% if enquiry_id and enquiry_id != 0 %}
+                        <a href="{% url 'sale_enquiry_update' enquiry_id %}" class="btn-modern btn-cancel py-1 px-4" style="text-decoration:none;">
+                            <i class="fas fa-times mr-1"></i> Cancel
+                        </a>
+                        {% else %}
                         <a href="{% url 'sale_enquiry_list' %}" class="btn-modern btn-cancel py-1 px-4" style="text-decoration:none;">
                             <i class="fas fa-times mr-1"></i> Cancel
                         </a>
+                        {% endif %}
                     </div>
                 </form>
             </div>
@@ -141,11 +218,26 @@
 
 <script>
     $(document).ready(function() {
-        document.getElementById("sm_sales_num").value ='{{sales_id}}';
-        if ('{{enquiry_id}}' != '0') {
-            document.getElementById("sm_enquiry_num").value ='{{enquiry_id}}';
+        if ('{{ sales_multiple_id }}' === '0') {
+            if ('{{sales_id}}' && '{{sales_id}}' !== 'None') {
+                document.getElementById("sm_sales_num").value = '{{sales_id}}';
+            }
+            if ('{{enquiry_id}}' && '{{enquiry_id}}' !== '0') {
+                document.getElementById("sm_enquiry_num").value = '{{enquiry_id}}';
+            }
         }
-        document.getElementById("sm_lastmodifiedby").value ='{{user_id}}';
+        if ('{{user_id}}' && '{{user_id}}' !== 'None') {
+            document.getElementById("sm_lastmodifiedby").value = '{{user_id}}';
+        }
+
+        function toggleBusinessWonFields() {
+            var statusText = ($('#sm_quote_status option:selected').text() || '').trim().toLowerCase();
+            var isWon = (statusText === 'business won');
+            $('#business-won-route-fields').toggle(isWon);
+            $('#sm_customer_department').prop('required', isWon);
+        }
+        $('#sm_quote_status').on('change', toggleBusinessWonFields);
+        toggleBusinessWonFields();
     });
 </script>
 

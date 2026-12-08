@@ -31,6 +31,7 @@ PAGE_CATALOG = [
                 'group_name': 'Billing & Invoicing',
                 'pages': [
                     {'key': 'tms_trans_invoice', 'name': 'Invoice List', 'url_name': 'trans_invoice_list', 'prefixes': ['/SMS/trans_invoice'], 'icon': 'fas fa-file-invoice'},
+                    {'key': 'tms_sales_return', 'name': 'Sales Return List', 'url_name': 'sales_return_invoice_list', 'prefixes': ['/SMS/sales_return_invoice'], 'icon': 'fas fa-undo-alt'},
                     {'key': 'tms_invoice_docs', 'name': 'Invoice Supportings', 'url_name': 'invoice_documents_list', 'prefixes': ['/SMS/invoice_documents'], 'icon': 'fas fa-file-alt'},
                     {'key': 'tms_attached_bill', 'name': 'Attached Bill', 'url_name': 'attached_bill_list', 'prefixes': ['/SMS/attached_bill'], 'icon': 'fas fa-paperclip'},
                     {'key': 'tms_market_bill', 'name': 'Market Bill', 'url_name': 'market_bill_list', 'prefixes': ['/SMS/market_bill'], 'icon': 'fas fa-shopping-cart'},

@@ -23,38 +23,26 @@ def iou_add(request,iou_id=0):
         form = IouForm(request.POST)
 
         if form.is_valid():
-            # Check for duplicates before saving
-            staff_id = form.cleaned_data['staff_id']
-            staff_name = form.cleaned_data['staff_name']
-            transaction_type = form.cleaned_data['transaction_type']
-            transaction_date = form.cleaned_data['transaction_date']
-            business_type = form.cleaned_data['business_type']
-            amount = form.cleaned_data['amount']
-            if not iou_info.objects.filter(staff_id=staff_id,staff_name=staff_name,transaction_type=transaction_type,transaction_date=transaction_date,business_type=business_type,amount=amount).exclude(id=iou_id).exists():
-                if iou_id == 0:
-                    instance = form.save()
-                    # Generate IOU number based on financial year (Branch specific)
-                    fy = get_financial_year()
-                    branch_id = get_session_branch_id(request)
-                    branch_code = get_branch_code(branch_id)
-                    prefix = f"{fy}_{branch_code}_IOU_"
-                    req_num_next = generate_next_number(iou_info, 'iou_number', prefix, 6)
-                    
-                    iou_info.objects.filter(id=instance.id).update(iou_number=req_num_next)
-                    print("IOU Form saved")
-                    messages.success(request, 'Record Updated Successfully')
-                    url = instance.get_absolute_url_iou()
-                    return redirect(url)
-                else:
-                    iou = iou_info.objects.get(pk=iou_id)
-                    form = IouForm(request.POST, instance=iou)
-                    form.save()
-                    print("IOU Form saved")
-                    messages.success(request, 'Record Updated Successfully')
-                    return redirect(request.META['HTTP_REFERER'])
+            if iou_id == 0:
+                instance = form.save()
+                # Generate IOU number based on financial year (Branch specific)
+                fy = get_financial_year()
+                branch_id = get_session_branch_id(request)
+                branch_code = get_branch_code(branch_id)
+                prefix = f"{fy}_{branch_code}_IOU_"
+                req_num_next = generate_next_number(iou_info, 'iou_number', prefix, 6)
+                
+                iou_info.objects.filter(id=instance.id).update(iou_number=req_num_next)
+                print("IOU Form saved")
+                messages.success(request, 'Record Updated Successfully')
+                url = instance.get_absolute_url_iou()
+                return redirect(url)
             else:
-                print("IOU Form not saved - Duplicate found")
-                messages.error(request, 'Duplicate Record Found. Please enter a unique name.')
+                iou = iou_info.objects.get(pk=iou_id)
+                form = IouForm(request.POST, instance=iou)
+                form.save()
+                print("IOU Form saved")
+                messages.success(request, 'Record Updated Successfully')
                 return redirect(request.META['HTTP_REFERER'])
         else:
             print("IOU Form not saved")

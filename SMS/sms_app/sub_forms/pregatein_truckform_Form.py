@@ -1,7 +1,7 @@
 from django import forms
 from django.forms import DateInput, TextInput
 
-from ..models import Pregateintruckinfo, Transporter_name
+from ..models import Pregateintruckinfo, Transporter_name, VehicletypeInfo, CustomerInfo
 
 class PregateintruckForm(forms.ModelForm):
     class Meta:
@@ -23,6 +23,24 @@ class PregateintruckForm(forms.ModelForm):
         self.fields['pregatein_transporter_name'].queryset = Transporter_name.objects.all()
         self.fields['pregatein_commodity'].empty_label = "--Select--"
         self.fields['pregatein_approval_status'].empty_label = "--Select--"
+        self.fields['pregatein_customer'].empty_label = "--Select--"
+        self.fields['pregatein_customer'].required = False
+        self.fields['pregatein_customer'].queryset = CustomerInfo.objects.filter(
+            cu_name__icontains='(W)'
+        ).order_by('cu_name')
+        self.fields['pregatein_billing_type'].empty_label = "--Select--"
+        self.fields['pregatein_billing_type'].required = False
+        self.fields['pregatein_billing_type'].queryset = VehicletypeInfo.objects.filter(
+            vt_vehicletype__in=[
+                '20 FEET CLOSED',
+                '14 FEET CLOSED',
+                '407 CLOSED',
+                'TATA ACE CLOSED',
+                '17 FEET CLOSED',
+            ]
+        ).order_by('vt_vehicletype')
+        self.fields['pregatein_storage_cost'].required = False
+        self.fields['pregatein_job_storage_cost'].required = False
         self.fields['pregatein_invoice_ref'].required = True
 
         # OPTIMIZATION: Do not load 33,000 records into the select dropdown

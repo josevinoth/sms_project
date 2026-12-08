@@ -524,7 +524,27 @@
                 font-size: 0.75rem;
             }
         }
+
+        .factory-tab {
+            padding: 0.45rem 1rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid var(--glass-border);
+            background: var(--glass);
+            color: #cbd5e1;
+            transition: all 0.2s ease;
+        }
+
+        .factory-tab.active {
+            border-color: #00f2fe;
+            background: rgba(0, 242, 254, 0.16);
+            color: #00f2fe;
+        }
     </style>
+    <link id="portalLightTheme" rel="stylesheet" href="{% static 'customer_portal_light.css' %}">
+    <script src="{% static 'customer_portal_theme.js' %}"></script>
 </head>
 
 <body>
@@ -580,17 +600,40 @@
     <div class="container">
         <header>
             <div class="welcome">
-                <h1>Welcome back, {{ customer.cu_nameshort|default:customer.cu_name|default:request.user.username }}</h1>
+                <h1>
+                    Welcome back,
+                    {% if portal_ctx.agent_account %}
+                        {{ portal_ctx.agent_account }}{% if portal_ctx.is_factory and portal_ctx.assigned_plant %} ({{ portal_ctx.assigned_plant }}){% elif portal_ctx.is_logistics %} Logistics{% endif %}
+                    {% else %}
+                        {{ customer.cu_nameshort|default:customer.cu_name|default:request.user.username }}
+                    {% endif %}
+                </h1>
                 {% if department %}
                 <p
                     style="font-size: 1.1rem; color: #4facfe; margin-top: -0.5rem; margin-bottom: 0.5rem; font-weight: 600;">
                     {{ department.ct_customerdepartment }} Department</p>
                 {% endif %}
-                <p>Real-time visibility of your logistics ecosystem.</p>
+                <p>
+                    {% if portal_ctx.is_factory %}
+                        Plant Movement Request &amp; Gate Operations Portal.
+                    {% elif portal_ctx.is_logistics %}
+                        Central Logistics Vehicle Sizing, Approvals &amp; SLA Portal.
+                    {% else %}
+                        Real-time visibility of your logistics ecosystem.
+                    {% endif %}
+                </p>
             </div>
-            <a href="{% url 'customer_enquiry_add' %}" class="btn-primary">
-                <i class="fas fa-plus"></i> New Booking
-            </a>
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                {% if portal_ctx.is_logistics and pending_approvals_count > 0 %}
+                <a href="{% url 'customer_enquiry_list' %}?approval=pending"
+                   style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.2rem; border-radius: 12px; background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #fbbf24; text-decoration: none; font-weight: 700;">
+                    <i class="fas fa-clock"></i> Pending Approvals ({{ pending_approvals_count }})
+                </a>
+                {% endif %}
+                <a href="{% url 'customer_enquiry_add' %}" class="btn-primary">
+                    <i class="fas fa-plus"></i> {% if portal_ctx.is_factory %}Request Movement{% else %}New Booking{% endif %}
+                </a>
+            </div>
         </header>
 
         {% if messages %}
@@ -600,6 +643,24 @@
             {{ message }}
         </div>
         {% endfor %}
+        {% endif %}
+
+        {% if factory_tabs %}
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+            <span style="font-size: 0.82rem; color: #94a3b8; font-weight: 600; margin-right: 0.25rem;">
+                <i class="fas fa-industry"></i> Factory:
+            </span>
+            <a href="{% url 'customer_dashboard' %}"
+               class="factory-tab{% if not selected_plant %} active{% endif %}">
+                All
+            </a>
+            {% for plant in factory_tabs %}
+            <a href="{% url 'customer_dashboard' %}?plant={{ plant|urlencode }}"
+               class="factory-tab{% if selected_plant|lower == plant|lower %} active{% endif %}">
+                {{ plant }}
+            </a>
+            {% endfor %}
+        </div>
         {% endif %}
 
         <div class="stats-grid">

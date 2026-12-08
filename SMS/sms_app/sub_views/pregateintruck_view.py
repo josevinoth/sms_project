@@ -17,7 +17,7 @@ from itertools import groupby
 from operator import itemgetter
 from .general_utils import get_base64_image
 from ..forms import PregateintruckForm
-from ..models import Pregateintruckinfo,Gatein_pre_info,HighvalueInfo,Gatein_info,Warehouse_goods_info
+from ..models import Pregateintruckinfo,Gatein_pre_info,HighvalueInfo,Gatein_info,Warehouse_goods_info,WhratemasterInfo,CustomerInfo
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from .send_department_email import send_department_email
@@ -26,6 +26,10 @@ from ..sub_models.loadingbay_mod import Loadingbay_Info
 from ..sub_models.transporter_mod import Transporter_name
 from django.utils import timezone
 
+from django.views.decorators.cache import never_cache
+
+
+@never_cache
 @login_required(login_url='login_page')
 def pregateintruck_add(request, pregateintruck_id=0):
     first_name = request.session.get('first_name')
@@ -40,6 +44,9 @@ def pregateintruck_add(request, pregateintruck_id=0):
         if not gatein_num_id:
             messages.error(request, 'Session expired or missing Gate In Number. Please search again.')
             return redirect('/SMS/pre_gatein_search/')
+        if Pregateintruckinfo.objects.filter(pregatein_number_id=gatein_num_id).exists():
+            messages.warning(request, 'Only one truck can be added per Pre-Gate-In.')
+            return redirect(f'/SMS/gatein_pre_update/{gatein_num_id}/')
             
     print(gatein_num_id, 'gatein')
 
@@ -89,6 +96,14 @@ def pregateintruck_add(request, pregateintruck_id=0):
         return render(request, "asset_mgt_app/pregateintruck_add.html", context)
 
     else:
+        cust_id = request.POST.get('pregatein_customer')
+        veh_id = request.POST.get('pregatein_billing_type')
+        if cust_id and veh_id:
+            _, rate_found, customer_type_id = _lookup_pregatein_storage_rate(cust_id, veh_id)
+            if customer_type_id not in (2, 3) and not rate_found:
+                messages.error(request, 'Storage rate not found for selected Customer & Billing Type. Please add the rate in Rate Master.')
+                return redirect(request.META.get('HTTP_REFERER', '/SMS/pre_gatein_search/'))
+
         if pregateintruck_id == 0:
             form = PregateintruckForm(request.POST)
             if form.is_valid():
@@ -239,10 +254,10 @@ def pregateintruck_delete(request,pregateintruck_id):
     pregateintruck.delete()
     gatein_num_id = request.session['gatein_num_id']
     pregateintruckdetails_list(request,gatein_num_id)
-    return (redirect(request.META['HTTP_REFERER'])
+    return redirect(request.META.get('HTTP_REFERER', f'/SMS/gatein_pre_update/{gatein_num_id}/'))
 
 # Cancel pregateintruck
-@login_required(login_url='login_page'))
+@login_required(login_url='login_page')
 def pregateintruck_cancel(request):
     gatein_num_id = request.session['gatein_num_id']
     return redirect('/SMS/gatein_pre_update/' + str(gatein_num_id))
@@ -428,7 +443,7 @@ def pregateintruck_list_ajax(request):
     driver_name = request.GET.get('driver_name', '')
 
     queryset = Pregateintruckinfo.objects.select_related(
-        'pregatein_number', 'pregatein_updated_by'
+        'pregatein_number', 'pregatein_customer', 'pregatein_updated_by'
     ).all()
 
     if pre_gate_in:
@@ -442,6 +457,7 @@ def pregateintruck_list_ajax(request):
         queryset = queryset.filter(
             Q(id__icontains=search_value) |
             Q(pregatein_number__gatein_pre_number__icontains=search_value) |
+            Q(pregatein_customer__cu_name__icontains=search_value) |
             Q(pregatein_truck_number__icontains=search_value) |
             Q(pregatein_driver__icontains=search_value)
         )
@@ -455,6 +471,7 @@ def pregateintruck_list_ajax(request):
 
     columns = [
         'id', 'id', 'pregatein_created_at', 'pregatein_number__gatein_pre_number',
+        'pregatein_customer__cu_name',
         'pregatein_number__gatein_pre_branch__loc_name',
         'pregatein_truck_number', 'pregatein_driver', 'pregatein_updated_at',
         'pregatein_updated_by__username'
@@ -498,6 +515,7 @@ def pregateintruck_list_ajax(request):
             'id': item.id,
             'gatein_pre_created_at': timezone.localtime(item.pregatein_created_at).strftime('%d-%m-%Y %I:%M %p') if item.pregatein_created_at else '',
             'gatein_pre_number': str(pre_gatein.gatein_pre_number) if pre_gatein else '',
+            'pregatein_customer': item.pregatein_customer.cu_name if item.pregatein_customer else '',
             'gatein_pre_branch': branch_name,
             'gatein_pre_truck_number': item.pregatein_truck_number or '',
             'gatein_pre_driver_name': item.pregatein_driver or '',
@@ -511,6 +529,45 @@ def pregateintruck_list_ajax(request):
         'recordsTotal': total_records,
         'recordsFiltered': filtered_records,
         'data': data
+    })
+
+
+def _lookup_pregatein_storage_rate(customer_id, vehicle_type_id):
+    """Look up Warehouse Rate Master daily storage rate, rate_found, and customer_type_id."""
+    storage_cost = 0.0
+    rate_found = False
+    customer_type_id = None
+    if customer_id and str(customer_id).isdigit():
+        cust = CustomerInfo.objects.filter(pk=int(customer_id)).only('cu_businessmodel_id').first()
+        customer_type_id = cust.cu_businessmodel_id if cust else None
+        rate_obj = None
+        if vehicle_type_id and str(vehicle_type_id).isdigit():
+            rate_obj = WhratemasterInfo.objects.filter(
+                whrm_customer_name_id=int(customer_id),
+                whrm_charge_type_id=1,
+                whrm_vehicle_type_id=int(vehicle_type_id),
+            ).first()
+        if not rate_obj and customer_type_id in (2, 3):
+            rate_obj = WhratemasterInfo.objects.filter(
+                whrm_customer_name_id=int(customer_id),
+                whrm_charge_type_id=1,
+            ).first()
+        if rate_obj and rate_obj.whrm_rate is not None:
+            storage_cost = float(rate_obj.whrm_rate)
+            rate_found = True
+    return storage_cost, rate_found, customer_type_id
+
+
+@login_required(login_url='login_page')
+def load_pregatein_storage_rate(request):
+    """Return Warehouse Rate Master daily storage rate for customer + billing vehicle type."""
+    customer_id = request.GET.get('customer_id')
+    vehicle_type_id = request.GET.get('vehicle_type_id')
+    storage_cost, rate_found, customer_type_id = _lookup_pregatein_storage_rate(customer_id, vehicle_type_id)
+    return JsonResponse({
+        'storage_cost': storage_cost,
+        'rate_found': rate_found,
+        'customer_type_id': customer_type_id,
     })
 
 

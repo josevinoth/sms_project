@@ -386,8 +386,7 @@ body { padding: 0 !important; margin: 0 !important; background: #fff !important;
                 )
                 b.close()
                 return pdf_bytes
-    except Exception as e:
-        print(f"Playwright rendering failed, falling back to xhtml2pdf: {e}")
+    except Exception:
         ctx = get_petty_cash_voucher_context(obj, pc_type)
         html_fallback = render_to_string('asset_mgt_app/petty_cash_voucher_pdf.html', ctx)
         voucher_pdf_buf = io.BytesIO()

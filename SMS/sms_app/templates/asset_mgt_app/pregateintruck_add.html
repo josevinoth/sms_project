@@ -129,6 +129,29 @@
                         {% render_field form.pregatein_number id="pregatein_number" class="form-control form-control-modern disable_a_href" %}
                     </div>
                     <div class="form-group form-group-modern mb-2">
+                        <label class="form-label-modern field-label d-block">Customer Name</label>
+                        {% render_field form.pregatein_customer id="pregatein_customer" class="form-control form-control-modern" %}
+                    </div>
+                    <div id="case_to_case_billing_fields">
+                    <div class="form-group form-group-modern mb-2">
+                        <label class="form-label-modern field-label d-block">Billing Type</label>
+                        {% render_field form.pregatein_billing_type id="pregatein_billing_type" class="form-control form-control-modern" %}
+                        <div id="billing-rate-warning" class="alert alert-warning py-1 px-2 mt-1 mb-0" style="display: none; font-size: 0.72rem; line-height: 1.3;">
+                            <i class="fas fa-exclamation-triangle mr-1"></i>
+                            Rate not found for this Customer &amp; Billing Type.
+                            <a href="{% url 'whratemaster_insert' %}" target="_blank" class="font-weight-bold text-primary" style="text-decoration: underline;">Add in Rate Master</a>
+                        </div>
+                    </div>
+                    <div class="form-group form-group-modern mb-2">
+                        <label class="form-label-modern field-label d-block">Storage Cost</label>
+                        {% render_field form.pregatein_storage_cost id="pregatein_storage_cost" class="form-control form-control-modern" readonly="readonly" tabindex="-1" %}
+                    </div>
+                    <div class="form-group form-group-modern mb-2">
+                        <label class="form-label-modern field-label d-block">Job Wise Storage Cost</label>
+                        {% render_field form.pregatein_job_storage_cost id="pregatein_job_storage_cost" class="form-control form-control-modern" readonly="readonly" tabindex="-1" %}
+                    </div>
+                    </div>
+                    <div class="form-group form-group-modern mb-2">
                         <label class="form-label-modern field-label d-block">Transporter</label>
                         <div class="d-flex gap-2">
                             <div class="flex-grow-1" style="width: 100%;">
@@ -144,7 +167,7 @@
                         {% render_field form.pregatein_truck_number class="form-control form-control-modern" %}
                     </div>
                     <div class="form-group form-group-modern mb-2">
-                        <label class="form-label-modern field-label d-block">Truck Type</label>
+                        <label class="form-label-modern field-label d-block">Truck Type Placed </label>
                         {% render_field form.pregatein_truck_type id="pregatein_truck_type" class="form-control form-control-modern" %}
                     </div>
                 </div>
@@ -185,11 +208,11 @@
                         <label class="form-label-modern field-label d-block">Arrival Date & Time</label>
                         {% render_field form.pregatein_arrival_date_time type="datetime-local" class="form-control form-control-modern" %}
                     </div>
-                    <div class="form-group form-group-modern mb-2">
+                    <div class="form-group form-group-modern mb-2" style="display: none;">
                         <label class="form-label-modern field-label d-block">Dock-In Date & Time</label>
                         {% render_field form.pregatein_dock_in_date_time id="pregatein_dock_in_date_time" type="datetime-local" class="form-control form-control-modern" %}
                     </div>
-                    <div class="form-group form-group-modern mb-2">
+                    <div class="form-group form-group-modern mb-2" style="display: none;">
                         <label class="form-label-modern field-label d-block">Commodity</label>
                         {% render_field form.pregatein_commodity id="pregatein_commodity" class="form-control form-control-modern"  %}
                     </div>
@@ -757,5 +780,96 @@ document.getElementById("pregatein_invoice_value").addEventListener("input", che
     align-items: center;
 }
 </style>
+<script>
+    $(document).ready(function() {
+        $('#pregatein_customer').select2({
+            width: '100%',
+            placeholder: '--Select--',
+            allowClear: true
+        });
+
+        function updateJobWiseStorageCost() {
+            var storageCost = parseFloat($('#pregatein_storage_cost').val()) || 0;
+            var invoiceCount = parseFloat($('#pregatein_invoice_ref').val()) || 0;
+            var jobWiseCost = invoiceCount > 0 ? (storageCost / invoiceCount) : 0;
+            $('#pregatein_job_storage_cost').val(jobWiseCost.toFixed(2));
+        }
+
+        var $truckForm = $('#pregatein_customer').closest('form');
+        var $saveBtn = $truckForm.find('button[type="submit"]');
+        var rateBlocked = false;
+
+        function fetchStorageCost() {
+            var customerId = $('#pregatein_customer').val();
+            var vehicleTypeId = $('#pregatein_billing_type').val();
+            if (!customerId) {
+                $('#case_to_case_billing_fields').show();
+                rateBlocked = false;
+                $saveBtn.prop('disabled', false);
+                $('#billing-rate-warning').hide();
+                $('#pregatein_storage_cost').val('0.00');
+                updateJobWiseStorageCost();
+                return;
+            }
+            $.ajax({
+                url: '{% url "load_pregatein_storage_rate" %}',
+                cache: false,
+                data: {
+                    'customer_id': customerId,
+                    'vehicle_type_id': vehicleTypeId
+                },
+                success: function(data) {
+                    if (data.customer_type_id === 2 || data.customer_type_id === 3) {
+                        $('#case_to_case_billing_fields').hide();
+                        $('#pregatein_billing_type').val('');
+                        $('#pregatein_storage_cost').val('0.00');
+                        $('#pregatein_job_storage_cost').val('0.00');
+                        $('#billing-rate-warning').hide();
+                        rateBlocked = false;
+                        $saveBtn.prop('disabled', false);
+                        return;
+                    }
+                    $('#case_to_case_billing_fields').show();
+                    if (!vehicleTypeId) {
+                        rateBlocked = false;
+                        $saveBtn.prop('disabled', false);
+                        $('#billing-rate-warning').hide();
+                        $('#pregatein_storage_cost').val('0.00');
+                        updateJobWiseStorageCost();
+                        return;
+                    }
+                    if (data.rate_found) {
+                        rateBlocked = false;
+                        $saveBtn.prop('disabled', false);
+                        $('#billing-rate-warning').hide();
+                    } else {
+                        rateBlocked = true;
+                        $saveBtn.prop('disabled', true);
+                        $('#billing-rate-warning').show();
+                    }
+                    var cost = parseFloat(data.storage_cost) || 0;
+                    $('#pregatein_storage_cost').val(cost.toFixed(2));
+                    updateJobWiseStorageCost();
+                }
+            });
+        }
+
+        $truckForm.on('submit', function(e) {
+            if (rateBlocked) {
+                e.preventDefault();
+                $('#billing-rate-warning').show();
+                return false;
+            }
+        });
+
+        $('#pregatein_customer, #pregatein_billing_type').on('change', fetchStorageCost);
+        $('#pregatein_invoice_ref').on('input change', updateJobWiseStorageCost);
+        if ($('#pregatein_customer').val()) {
+            fetchStorageCost();
+        } else {
+            updateJobWiseStorageCost();
+        }
+    });
+</script>
 {% endblock scripts %}
 {% endblock content %}

@@ -382,6 +382,8 @@
             }
         }
     </style>
+    <link id="portalLightTheme" rel="stylesheet" href="{% static 'customer_portal_light.css' %}">
+    <script src="{% static 'customer_portal_theme.js' %}"></script>
 </head>
 
 <body>
@@ -412,19 +414,24 @@
         </div>
         <ul class="nav-links">
             <li><a href="{% url 'customer_dashboard' %}">Dashboard</a></li>
-            <li><a href="{% url 'customer_enquiry_list' %}">My Shipments</a></li>
+            <li><a href="{% url 'customer_enquiry_list' %}">My Bookings</a></li>
             <li><a href="{% url 'customer_dmr_report' %}">DMR Report</a></li>
             <li><a href="{% url 'customer_documents' %}" class="active">Documents</a></li>
             <li><a href="{% url 'customer_support' %}">Support</a></li>
             <li><a href="{% url 'customer_profile' %}">Profile</a></li>
         </ul>
-        <div style="display: flex; align-items: center; gap: 0.8rem;">
-            <div
-                style="width: 36px; height: 36px; background: linear-gradient(var(--primary), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--dark); font-size: 0.85rem;">
+        <div class="user-profile" style="display: flex; align-items: center; gap: 0.9rem;">
+            <span id="currentTime" style="color: #64748b; font-size: 0.9rem;"></span>
+            <a href="javascript:location.reload();" title="Refresh"
+                style="color: #64748b; text-decoration: none; font-size: 1.05rem;">
+                <i class="fas fa-sync-alt"></i>
+            </a>
+            <div class="user-avatar"
+                style="width: 36px; height: 36px; background: linear-gradient(var(--primary), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #ffffff; font-size: 0.85rem;">
                 {{ request.user.username|make_list|first|upper }}
             </div>
             <a href="{% url 'logout_page' %}?is_customer=1&business_id={{ customer.cu_business_sol.id|default:'2' }}" title="Logout"
-                style="color: #94a3b8; text-decoration: none;"><i class="fas fa-sign-out-alt"></i></a>
+                style="color: #475569; text-decoration: none; font-size: 1.1rem;"><i class="fas fa-sign-out-alt"></i></a>
         </div>
     </nav>
 
@@ -447,7 +454,6 @@
                             <th>From</th>
                             <th>To</th>
                             <th>Date</th>
-                            <th>Type</th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -459,17 +465,24 @@
                             <td>{{ doc.from_location }}</td>
                             <td>{{ doc.to_location }}</td>
                             <td>{{ doc.date|date:"d M Y" }}</td>
-                            <td><span class="doc-badge"><i class="fas fa-file-pdf"></i> {{ doc.doc_type }}</span></td>
                             <td>
+                                {% if doc.has_cnote and doc.cnote_id %}
+                                <a href="{% url 'consignment_note_pdf' doc.cnote_id %}" target="_blank"
+                                    class="download-btn" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; background: #f8fafc; border: 1px solid #cbd5e1; color: #111827;">
+                                    <i class="fas fa-file-invoice"></i> C-Note
+                                </a>
+                                {% endif %}
+                                {% if doc.has_pod %}
                                 <button onclick="openDownload('{% url 'download_pod' doc.trip.id %}')"
                                     class="download-btn">
-                                    <i class="fas fa-download"></i> Download
+                                    <i class="fas fa-download"></i> POD
                                 </button>
+                                {% endif %}
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="7">
+                            <td colspan="6">
                                 <div class="empty-state">
                                     <i class="fas fa-folder-open"></i>
                                     No documents available yet. PODs will appear here once drivers upload them.

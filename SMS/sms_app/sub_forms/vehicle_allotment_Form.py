@@ -1,6 +1,6 @@
 from django import forms
-from django.db.models import Q
-from ..models import Vehicle_allotmentInfo, VehiclemasterInfo, TripdetailInfo
+from django.db.models import Max, Q
+from ..models import EnquirynoteInfo, TripdetailInfo, Vehicle_allotmentInfo, VehiclemasterInfo
 
 class VehicleallotmentForm(forms.ModelForm):
     va_vehicletype_selection_requested = forms.BooleanField(initial=True,required=False)
@@ -63,6 +63,8 @@ class VehicleallotmentForm(forms.ModelForm):
                 fin_status = t['tc_financestatus_id'] if t['tc_financestatus_id'] else 1
                 trip_map[key].append((op_status, fin_status))
 
+            # Batch-fetch latest trip timestamp per vehicle in 1 query instead of N+1 .exists() in loop
+            regs_needing_newer_check = set()
             for a in allotments:
                 if not a.va_vehiclenumber:
                     continue
@@ -75,13 +77,34 @@ class VehicleallotmentForm(forms.ModelForm):
                     )
                     if has_active_trip:
                         busy_vehicle_ids.add(a.va_vehiclenumber_id)
-                else:
-                    # Vehicle is in 'Vehicle Assigned' status with no trip created yet.
-                    # Ignore if the vehicle has already taken newer trips since this allotment.
-                    has_newer_trips = TripdetailInfo.objects.filter(
-                        tr_vehiclenumber__iexact=clean_reg,
-                        tr_created_at__gt=a.va_created_at
-                    ).exists() if a.va_created_at else False
+                elif a.va_created_at and clean_reg:
+                    regs_needing_newer_check.add(clean_reg)
+
+            latest_trip_by_reg = {}
+            if regs_needing_newer_check:
+                raw_regs = [
+                    a.va_vehiclenumber.vm_registrationnumber
+                    for a in allotments
+                    if a.va_vehiclenumber and (a.va_vehiclenumber.vm_registrationnumber or '').strip().upper() in regs_needing_newer_check
+                ]
+                for row in TripdetailInfo.objects.filter(
+                    tr_vehiclenumber__in=raw_regs
+                ).values('tr_vehiclenumber').annotate(max_created=Max('tr_created_at')):
+                    reg_key = (row['tr_vehiclenumber'] or '').strip().upper()
+                    max_dt = row['max_created']
+                    if reg_key and max_dt:
+                        prev = latest_trip_by_reg.get(reg_key)
+                        if prev is None or max_dt > prev:
+                            latest_trip_by_reg[reg_key] = max_dt
+
+            for a in allotments:
+                if not a.va_vehiclenumber:
+                    continue
+                clean_reg = (a.va_vehiclenumber.vm_registrationnumber or '').strip().upper()
+                key = (a.va_enquirynumber_id, clean_reg)
+                if key not in trip_map:
+                    latest_dt = latest_trip_by_reg.get(clean_reg)
+                    has_newer_trips = bool(latest_dt and a.va_created_at and latest_dt > a.va_created_at)
                     if not has_newer_trips:
                         busy_vehicle_ids.add(a.va_vehiclenumber_id)
 
@@ -100,10 +123,28 @@ class VehicleallotmentForm(forms.ModelForm):
             self.fields['va_status'].empty_label = "--Select--"
         if 'va_updated_by' in self.fields:
             self.fields['va_updated_by'].required = False
+            if not self.is_bound:
+                uid = self.instance.va_updated_by_id if self.instance and self.instance.pk else None
+                self.fields['va_updated_by'].queryset = (
+                    self.fields['va_updated_by'].queryset.model.objects.filter(pk=uid)
+                    if uid else self.fields['va_updated_by'].queryset.none()
+                )
         if 'va_created_by' in self.fields:
             self.fields['va_created_by'].required = False
+            if not self.is_bound:
+                cid = self.instance.va_created_by_id if self.instance and self.instance.pk else None
+                self.fields['va_created_by'].queryset = (
+                    self.fields['va_created_by'].queryset.model.objects.filter(pk=cid)
+                    if cid else self.fields['va_created_by'].queryset.none()
+                )
         if 'va_enquirynumber' in self.fields:
             self.fields['va_enquirynumber'].required = False
+            enq_id = (
+                (self.instance.va_enquirynumber_id if self.instance and self.instance.pk else None)
+                or (self.initial.get('va_enquirynumber') if isinstance(self.initial, dict) else None)
+            )
+            if enq_id and not self.is_bound:
+                self.fields['va_enquirynumber'].queryset = EnquirynoteInfo.objects.filter(pk=enq_id)
         if 'va_driver_lic_expiry' in self.fields:
             self.fields['va_driver_lic_expiry'].widget.attrs['readonly'] = 'readonly'
             self.fields['va_driver_lic_expiry'].widget.attrs['style'] = 'pointer-events: none;'

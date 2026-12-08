@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.http import JsonResponse, HttpResponse
 from datetime import datetime
 from django.utils import timezone
@@ -723,9 +724,6 @@ def get_tms_trips_by_date(request):
     except Exception:
         pass
         
-    # Strictly filter by Loading Vehicle Started Date / Departed Date (tr_departeddate) with no fallback
-    date_filter = Q(tr_departeddate__date=trip_date)
-
     cancel_billing_q = (
         (Q(tc_financestatus__id=10) | Q(tr_operational_status__id=10) | Q(tc_cancellation_check=True)) &
         ~Q(tc_financestatus__id=11) &
@@ -738,7 +736,28 @@ def get_tms_trips_by_date(request):
         (Q(tc_financestatus__id=3) & Q(tc_cancellation_check=False))
     )
 
-    trips = TripdetailInfo.objects.filter(
+    # Normal trips strictly filter by Loading Vehicle Started Date (tr_departeddate);
+    # cancellation-with-billing trips (e.g. without cnote / cancelled before departure)
+    # may lack tr_departeddate, so fall back to their available operational or created date.
+    date_filter = Q(tr_departeddate__date=trip_date) | (
+        cancel_billing_q & Q(cancel_effective_date__date=trip_date)
+    )
+
+    trips = TripdetailInfo.objects.annotate(
+        cancel_effective_date=Coalesce(
+            'tr_departeddate',
+            'tr_departeddate_pickup',
+            'tr_loading_time',
+            'tr_reporteddate',
+            'tr_reporteddate_pickup',
+            'tr_reporteddate_delivery',
+            'tr_departeddate_delivery',
+            'tr_unloading_time',
+            'tr_dock_in_time',
+            'tr_dock_out_time',
+            'tr_created_at',
+        )
+    ).filter(
         date_filter
     ).filter(
         (~Q(tr_category__category__icontains='empty') | cancel_billing_q)
@@ -791,8 +810,53 @@ def get_tms_trips_by_date(request):
         
     return JsonResponse({'status': 'success', 'data': trip_data})
 
+def _build_trip_route_map(job_nos):
+    """Preload first-matching trip route strings ('from-to') keyed by job/consignment number."""
+    unique_jobs = [j for j in set(job_nos) if j]
+    if not unique_jobs:
+        return {}
+
+    best_match = {}
+
+    def _record_matches(rows):
+        for trip_id, key, from_loc, to_loc in rows:
+            if not key:
+                continue
+            prev = best_match.get(key)
+            if prev is None or trip_id < prev[0]:
+                route = f"{from_loc or ''}-{to_loc or ''}" if (from_loc or to_loc) else ""
+                best_match[key] = (trip_id, route)
+
+    chunk_size = 1000
+    for i in range(0, len(unique_jobs), chunk_size):
+        chunk = unique_jobs[i:i + chunk_size]
+        _record_matches(
+            TripdetailInfo.objects.filter(tr_tripnumber__in=chunk)
+            .order_by('id')
+            .values_list(
+                'id',
+                'tr_tripnumber',
+                'tr_departedlocation__place_name',
+                'tr_reportedlocation__place_name',
+            )
+        )
+        _record_matches(
+            TripdetailInfo.objects.filter(tr_consignmentnumber__co_consignmentnumber__in=chunk)
+            .order_by('id')
+            .values_list(
+                'id',
+                'tr_consignmentnumber__co_consignmentnumber',
+                'tr_departedlocation__place_name',
+                'tr_reportedlocation__place_name',
+            )
+        )
+
+    return {k: v[1] for k, v in best_match.items() if v[1]}
+
+
 def tms_petty_cash_export_tally(request):
     from openpyxl import Workbook
+    from openpyxl.cell import WriteOnlyCell
     from openpyxl.styles import Font, PatternFill, Alignment
     from django.http import HttpResponse
     
@@ -840,44 +904,73 @@ def tms_petty_cash_export_tally(request):
         if search_user:
             filters &= Q(tpc_created_by_id=search_user)
         
-    tpc_list = TMSPettyCashInfo.objects.filter(filters).order_by('-id').select_related(
-        'tpc_expense_type', 'tpc_credit_ledger', 'tpc_branch', 'tpc_customer', 
-        'tpc_vehicle_source', 'tpc_vehicle_number', 'tpc_vehicle_number__vm_ownership', 'tpc_driver_name', 'tpc_created_by'
+    tpc_list = list(
+        TMSPettyCashInfo.objects.filter(filters).order_by('-id').select_related(
+            'tpc_expense_type', 'tpc_credit_ledger', 'tpc_branch', 'tpc_customer',
+            'tpc_vehicle_source', 'tpc_vehicle_number', 'tpc_vehicle_number__vm_ownership'
+        )
     )
-    
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Tally Export"
-    
+    trip_route_map = _build_trip_route_map(tpc.tpc_job_no for tpc in tpc_list if tpc.tpc_job_no)
+
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet(title="Tally Export")
+
     headers = [
-        "DATE", "VOU. NO.", "DEBIT", "CREDIT", "PRIMARY COST CATEGORY", 
+        "DATE", "VOU. NO.", "DEBIT", "CREDIT", "PRIMARY COST CATEGORY",
         "CUSTOMER", "JOB NO", "VEH.NO.", "AMOUNT",
         "TRN DATE", "REMARKS"
     ]
-    ws.append(headers)
-    
     # Style Header: Yellow Background (#FFFF00), Bold, Center alignment
     header_font = Font(bold=True)
     header_fill = PatternFill("solid", fgColor="FFFF00")
-    for cell in ws[1]:
+    header_alignment = Alignment(horizontal="center")
+    header_cells = []
+    for header in headers:
+        cell = WriteOnlyCell(ws, value=header)
         cell.font = header_font
         cell.fill = header_fill
-        cell.alignment = Alignment(horizontal="center")
-        
+        cell.alignment = header_alignment
+        header_cells.append(cell)
+    ws.append(header_cells)
+
+    TALLY_DEBIT_MAP = {
+        'supervisor cost': 'Handling',
+        'supervisor': 'Handling',
+        'handling cost': 'Handling',
+        'handling': 'Handling',
+    }
+
+    trans_petty_cash_ledgers = list(
+        CreditLedgerInfo.objects.filter(ledger_name__icontains='Trans Petty Cash')
+        .exclude(ledger_name__icontains='Admin')
+        .values_list('ledger_name', flat=True)
+    )
+
+    def _resolve_trans_petty_cash_credit(tpc_obj, vou_str):
+        branch_hint = (tpc_obj.tpc_branch.loc_name.upper() if tpc_obj.tpc_branch and tpc_obj.tpc_branch.loc_name else "")
+        if not branch_hint and vou_str:
+            vou_upper = vou_str.upper()
+            if vou_upper.startswith("M_T"):
+                branch_hint = "MAA"
+            elif vou_upper.startswith("B_T"):
+                branch_hint = "BLR"
+        branch_code = branch_hint.split()[-1] if branch_hint else ""
+        if branch_code:
+            for name in trans_petty_cash_ledgers:
+                if branch_code in name.upper():
+                    return name
+        return trans_petty_cash_ledgers[0] if trans_petty_cash_ledgers else ""
+
     # Process and append data rows
     for tpc in tpc_list:
         date_str = tpc.tpc_transaction_date.strftime("%d-%m-%Y") if tpc.tpc_transaction_date else ""
         vou_no = tpc.tpc_number or ""
         debit_raw = tpc.tpc_expense_type.tms_exp_type_name if tpc.tpc_expense_type else ""
         # Tally ledger mapping: Supervisor Cost & Handling Cost → "Handling"
-        TALLY_DEBIT_MAP = {
-            'supervisor cost': 'Handling',
-            'supervisor': 'Handling',
-            'handling cost': 'Handling',
-            'handling': 'Handling',
-        }
         debit = TALLY_DEBIT_MAP.get(debit_raw.lower().strip(), debit_raw)
         credit = tpc.tpc_credit_ledger.ledger_name if tpc.tpc_credit_ledger else ""
+        if credit.strip().lower() == 'staff salary advance':
+            credit = _resolve_trans_petty_cash_credit(tpc, vou_no) or credit
         
         # Primary Cost Category: Own, Attached, Market, M-Dept, B-Dept
         primary_cost_cat = ""
@@ -954,17 +1047,9 @@ def tms_petty_cash_export_tally(request):
         trn_date = tpc.tpc_trip_date.strftime("%d-%b") if tpc.tpc_trip_date else ""
         
         # Remarks: Route string from trip if available, else tpc_remarks
-        remarks = tpc.tpc_remarks or ""
-        if raw_job_no:
-            trip = TripdetailInfo.objects.filter(
-                Q(tr_consignmentnumber__co_consignmentnumber=raw_job_no) | 
-                Q(tr_tripnumber=raw_job_no)
-            ).first()
-            if trip:
-                from_loc = trip.tr_departedlocation.place_name if trip.tr_departedlocation else ""
-                to_loc = trip.tr_reportedlocation.place_name if trip.tr_reportedlocation else ""
-                if from_loc or to_loc:
-                    remarks = f"{from_loc}-{to_loc}"
+        remarks = trip_route_map.get(raw_job_no) if raw_job_no else None
+        if not remarks:
+            remarks = tpc.tpc_remarks or ""
                     
         ws.append([
             date_str, vou_no, debit, credit, primary_cost_cat,

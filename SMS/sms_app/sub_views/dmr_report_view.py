@@ -11,6 +11,7 @@ from django.db.models.functions import Coalesce
 from io import BytesIO
 from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
 from openpyxl import Workbook
+from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.cell_range import CellRange
 from ..models import TripdetailInfo, EnquirynoteInfo, ConsignmentdetailInfo, MyUser, Places, Emailmaster
 from .send_department_email import send_department_email
@@ -21,6 +22,7 @@ from ..sub_models.customerdepartment_mod import CustomerdepartmentInfo
 from ..sub_models.vehicle_allotment_mod import Vehicle_allotmentInfo
 from ..sub_models.dmr_template_studio_mod import DmrTemplateMaster, DmrTemplateColumn
 from .dmr_field_catalog import extract_dmr_cell_value, is_dmr_column_mergeable
+from sms_app.sub_views.transport_reports_view import build_allotment_map, resolve_trip_allotment
 
 # Q expression defining cancelled trips (with or without billing)
 IS_CANCELLATION_Q = (
@@ -417,16 +419,16 @@ DMR_TEMPLATES = {
 }
 
 DEFAULT_HEADERS = [
-    "S.NO", "CUSTOMER NAME", "PICKUP LOCATION", "DELIVERY LOCATION", "DEPARTMENT", "SHIPPER NAME",
+    "S.NO", "Pickup Date", "CUSTOMER NAME", "CNOTE NO", "DEPARTMENT", "PICKUP LOCATION", "DELIVERY LOCATION", "SHIPPER NAME",
     "Reference No", "TRUCK NO", "TRUCK TYPE", "No.of PKGS", "ACTUAL WEIGHT",
-    "SEAL No", "DRIVER MOBILE", "Pickup Date",
+    "SEAL No", "DRIVER MOBILE",
     "VEHICLE Reported Date &Time at Loading Point",
     "VEHICLE Started Date &Time at Loading Point",
     "VEHICLE Reported Date &Time at UnLoading Point",
     "VEHICLE Started Date &Time at UnLoading Point",
     "NO OF HALTING Days", "Trip Charges", "Parking Charges",
     "Loading Charges", "Unloading Charges", "WEIGHTMENT CHARGES",
-    "Halting Charges", "Handling/Additional Charges", "TOTAL CHARGES", "REMARKS"
+    "Handling/Additional Charges", "Halting Charges", "TOTAL CHARGES", "REMARKS"
 ]
 
 CUSTOMER_DMR_TEMPLATES = {
@@ -801,9 +803,10 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
     goods_map = {}
     for g in ConsignmentgoodsInfo.objects.filter(cg_consignmentnumber_id__in=trip_cons_nums):
         goods_map.setdefault(g.cg_consignmentnumber_id, []).append(g)
-    va_map = {v.va_enquirynumber_id: v for v in
-              Vehicle_allotmentInfo.objects.filter(va_enquirynumber_id__in=trip_enq_nums).select_related('va_vendor',
-                                                                                                         'va_driver')}
+    all_allotments = Vehicle_allotmentInfo.objects.filter(
+        va_enquirynumber_id__in=trip_enq_nums
+    ).select_related('va_vendor', 'va_driver', 'va_vehiclenumber')
+    va_map = build_allotment_map(all_allotments)
     cons_detail_map = {c.id: c for c in ConsignmentdetailInfo.objects.filter(id__in=trip_cons_nums)}
 
     # Determine should_merge based on template toggle or customer fallback
@@ -830,7 +833,7 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
             for idx, trip in enumerate(trips, start=start_idx):
                 cons_detail = cons_detail_map.get(trip.tr_consignmentnumber_id)
                 goods_list = goods_map.get(trip.tr_consignmentnumber_id) or [None]
-                va = va_map.get(trip.tr_enquirynumber_id)
+                va = resolve_trip_allotment(trip, va_map)
                 cancellation_val = safe_num(trip.tc_cancellation)
                 is_cancel_without_billing = (
                     getattr(trip, 'tc_financestatus_id', None) == 11 or
@@ -865,7 +868,7 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                         else:
                             # Cargo / invoice column: collect distinct values across all goods in this trip
                             vals = []
-                            for cg in goods_list:
+                            for cg_idx, cg in enumerate(goods_list):
                                 v = extract_dmr_cell_value(
                                     field_key=col.field_key,
                                     trip=trip,
@@ -877,7 +880,8 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                                     date_fmt=col.date_format,
                                     included_charges=col.included_charges,
                                     static_val=col.static_value,
-                                    goods_count=g_len
+                                    goods_count=g_len,
+                                    goods_idx=cg_idx
                                 )
                                 if v not in (None, '', '-'):
                                     s = str(v).strip()
@@ -891,7 +895,7 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                     studio_trip_groups.append((cur_idx, cur_idx + g_len - 1))
                     cur_idx += g_len
 
-                    for cons_goods in goods_list:
+                    for goods_idx, cons_goods in enumerate(goods_list):
                         row = []
                         for col in studio_cols:
                             val = extract_dmr_cell_value(
@@ -905,7 +909,8 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                                 date_fmt=col.date_format,
                                 included_charges=col.included_charges,
                                 static_val=col.static_value,
-                                goods_count=g_len
+                                goods_count=g_len,
+                                goods_idx=goods_idx
                             )
                             row.append(val)
                         studio_rows.append(row)
@@ -919,7 +924,7 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
     for idx, trip in enumerate(trips, start=start_idx):
         cons_detail = cons_detail_map.get(trip.tr_consignmentnumber_id)
         goods_list = goods_map.get(trip.tr_consignmentnumber_id) or [None]
-        va = va_map.get(trip.tr_enquirynumber_id)
+        va = resolve_trip_allotment(trip, va_map)
 
         g_len = len(goods_list)
         if consolidate_merged and should_merge and g_len > 1:
@@ -941,7 +946,7 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
         )
         effective_tripcost = 0.0 if (cancellation_val > 0 or is_cancel_without_billing) else get_tms_report_transport_charge(trip, allotment=va)
 
-        for cons_goods in eval_goods:
+        for goods_idx, cons_goods in enumerate(eval_goods):
             row = []
             for h in headers:
                 hh = " ".join(h.strip().lower().split())
@@ -1057,7 +1062,7 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                     row.append(_safe_fmt(v, fmt));
                     continue
 
-                if "consignment note" in hh or "cnote" in hh:
+                if "consignment note" in hh or "cnote" in hh or "c note" in hh or "c-note" in hh:
                     row.append(get_trip_cnote_or_fallback(trip, cons_detail));
                     continue
                 if hh == "trip sheet no":
@@ -1295,7 +1300,8 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                     continue
                 if hh in ("hbl wise split cost", "hbl split cost", "split cost", "hbl wise split"):
                     g_cnt = g_len if g_len > 0 else 1
-                    row.append(round(effective_tripcost / g_cnt, 2));
+                    val = round(effective_tripcost / g_cnt, 2)
+                    row.append(int(val) if val.is_integer() else val)
                     continue
                 if hh in ("loading/unloading charges", "loading & unloading charges", "loading / unloading charges"):
                     row.append(safe_num(trip.tc_loadingcost) + safe_num(trip.tc_unloadingcost));
@@ -1380,6 +1386,7 @@ def trip_report(request):
     selected_year = request.POST.get('year') or request.GET.get('year')
     from_loc = request.POST.get('from_location') or request.GET.get('from_location')
     to_loc = request.POST.get('to_location') or request.GET.get('to_location')
+    branch = (request.POST.get('branch') or request.GET.get('branch') or '').strip().upper()
 
     # -------------------------
     # GET CUSTOMER + DEPT NAMES
@@ -1431,6 +1438,11 @@ def trip_report(request):
         trips = trips.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
     if to_loc:
         trips = trips.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if branch in ('MAA', 'BLR'):
+        trips = trips.filter(
+            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
+            Q(tr_tripnumber__icontains=branch)
+        )
 
     # -------------------------
     # PAGINATION
@@ -1498,6 +1510,7 @@ def trip_report(request):
         'years': range(current_year - 5, current_year + 1),
         'from_location': int(from_loc) if from_loc else '',
         'to_location': int(to_loc) if to_loc else '',
+        'selected_branch': branch,
     }
     return render(request, "asset_mgt_app/dmr_report.html", context)
 
@@ -1540,6 +1553,64 @@ def build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc,
             cell.border = border
             cell.alignment = center_align
 
+    # Check studio columns for exact field_key lookup if applicable
+    studio_col_map = {}
+    if template_key and str(template_key).startswith("STUDIO_"):
+        try:
+            tmpl_id = int(str(template_key).replace("STUDIO_", ""))
+            studio_cols = list(DmrTemplateColumn.objects.filter(template_id=tmpl_id).order_by('column_order'))
+            for idx, sc in enumerate(studio_cols):
+                studio_col_map[idx] = sc.field_key
+        except Exception:
+            pass
+
+    # Find HBL Wise Split Cost column(s) and Transport Cost column for Idea 2 dynamic formula
+    split_col_indices = []
+    transport_col_idx = None
+
+    for col_idx, h in enumerate(headers):
+        h_str = str(h).strip()
+        h_upper = h_str.upper()
+        f_key = (studio_col_map.get(col_idx) or "").strip().lower()
+
+        if f_key in ("hbl_wise_split_cost", "split_cost") or "SPLIT COST" in h_upper or "HBL WISE" in h_upper:
+            split_col_indices.append(col_idx + 1)
+
+        if transport_col_idx is None:
+            if f_key == "tripcost" or f_key in ("transport_cost", "trip_cost"):
+                transport_col_idx = col_idx + 1
+            elif h_upper in (
+                "TRANSPORT COST", "TRIP COST", "TRIP CHARGES", "FREIGHT CHARGES",
+                "FREIGHT COST", "TRIP / FREIGHT CHARGES", "TRIP CHARGES / FREIGHT COST",
+                "BASE FREIGHT", "VEHICLE FREIGHT"
+            ) or ("TRANSPORT" in h_upper and "COST" in h_upper):
+                transport_col_idx = col_idx + 1
+
+    # Apply Idea 2: Dynamic Excel formula for HBL Wise Split Cost (=<TransportCostCell>/<Count>)
+    if split_col_indices:
+        trans_letter = get_column_letter(transport_col_idx) if transport_col_idx else None
+        for start_i, end_i in trip_groups:
+            first_row = data_start_row + start_i
+            last_row = data_start_row + end_i
+            g_cnt = max(end_i - start_i + 1, 1)
+
+            for r_idx in range(first_row, last_row + 1):
+                for sc_idx in split_col_indices:
+                    cell = ws.cell(row=r_idx, column=sc_idx)
+                    if trans_letter:
+                        if g_cnt > 1:
+                            cell.value = f"={trans_letter}{first_row}/{g_cnt}"
+                        else:
+                            cell.value = f"={trans_letter}{first_row}"
+                    else:
+                        try:
+                            raw_val = rows[start_i][sc_idx - 1] if start_i < len(rows) and sc_idx - 1 < len(rows[start_i]) else 0
+                            tot_val = float(raw_val) * g_cnt
+                            cell.value = f"={tot_val:g}/{g_cnt}" if g_cnt > 1 else tot_val
+                        except (ValueError, TypeError):
+                            pass
+                    cell.number_format = '0.00'
+
     # Check cell merging rule (Studio template toggle or EIPL fallback)
     should_merge = False
     if template_key and str(template_key).startswith("STUDIO_"):
@@ -1555,17 +1626,6 @@ def build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc,
 
     if should_merge and len(rows) > 1:
         upper_headers = [str(h).strip().upper() for h in headers]
-
-        # Check studio columns for exact field_key lookup if applicable
-        studio_col_map = {}
-        if template_key and str(template_key).startswith("STUDIO_"):
-            try:
-                tmpl_id = int(str(template_key).replace("STUDIO_", ""))
-                studio_cols = list(DmrTemplateColumn.objects.filter(template_id=tmpl_id).order_by('column_order'))
-                for idx, sc in enumerate(studio_cols):
-                    studio_col_map[idx] = sc.field_key
-            except Exception:
-                pass
 
         # Merge strictly WITHIN each multi-row trip
         for start_i, end_i in trip_groups:
@@ -1589,7 +1649,12 @@ def build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc,
         max_len = 0
         for cell in col:
             try:
-                if cell.value: max_len = max(max_len, len(str(cell.value)))
+                if cell.value:
+                    val_str = str(cell.value)
+                    if val_str.startswith('='):
+                        max_len = max(max_len, 10)
+                    else:
+                        max_len = max(max_len, len(val_str))
             except:
                 pass
         ws.column_dimensions[col[0].column_letter].width = max(max_len + 3, 12)
@@ -1597,29 +1662,47 @@ def build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc,
     return wb, template_key
 
 
-@login_required(login_url='login_page')
-def export_dmr_excel(request):
-    customer_id = request.GET.get('customer_id') or request.GET.get('dmr_customer')
-    dept_id = request.GET.get('customer_department') or request.GET.get('dept_id')
+def _filter_trips_by_global_search(trips_qs, search_value, headers, template_key, cust_name):
+    """Filter trips across all rendered columns in the DMR table, with ORM fallback for very large sets."""
+    sv = (search_value or '').strip().lower()
+    if not sv:
+        return list(trips_qs)
+
+    total = trips_qs.order_by().values('id').distinct().count()
+    if total <= 2500:
+        all_trips = list(trips_qs)
+        if not all_trips:
+            return []
+        rows, trip_groups = get_dmr_rows(
+            all_trips, headers, template_key, cust_name,
+            start_idx=1, return_groups=True, consolidate_merged=True
+        )
+        matched = []
+        for trip, (r_start, r_end) in zip(all_trips, trip_groups):
+            trip_matched = False
+            for r_idx in range(r_start, r_end + 1):
+                if any(sv in str(cell).lower() for cell in rows[r_idx] if cell is not None):
+                    trip_matched = True
+                    break
+            if trip_matched:
+                matched.append(trip)
+        return matched
+
+    return list(trips_qs.filter(build_dmr_search_filter(search_value)).distinct())
+
+
+def _get_filtered_dmr_trips(params, customer_id, dept_id, dept_name, from_loc, to_loc, customer_obj, template_id):
+    """Build, filter, sort, and slice the DMR TripdetailInfo queryset to match the UI DataTable."""
     today_dt = date.today()
     default_from_date = date(today_dt.year, today_dt.month, 1).strftime('%Y-%m-%d')
-    if 'from_date' in request.GET:
-        from_date = (request.GET.get('from_date') or '').strip()
+    if 'from_date' in params:
+        from_date = (params.get('from_date') or '').strip()
     else:
         from_date = default_from_date
-    to_date = (request.GET.get('to_date') or '').strip()
-    month = request.GET.get('month')
-    year = request.GET.get('year')
-    from_loc = request.GET.get('from_location')
-    to_loc = request.GET.get('to_location')
-
-    customer_obj = None
-    if customer_id:
-        try:
-            customer_obj = CustomerInfo.objects.get(id=customer_id)
-        except CustomerInfo.DoesNotExist:
-            messages.error(request, "Customer not found.")
-            return redirect('trip_report')
+    to_date = (params.get('to_date') or '').strip()
+    month = params.get('month')
+    year = params.get('year')
+    branch = (params.get('branch') or '').strip().upper()
 
     qs = TripdetailInfo.objects.filter(
         BASE_DMR_Q,
@@ -1640,41 +1723,44 @@ def export_dmr_excel(request):
     if dept_id:
         try:
             qs = qs.filter(tr_enquirynumber__en_customerdepartment_id=int(dept_id))
-        except:
+        except Exception:
             qs = qs.filter(tr_enquirynumber__en_customerdepartment__icontains=str(dept_id))
 
     # Filter based on reported date in loading point (tr_departeddate_pickup, fallback to tr_departeddate)
     qs = apply_dmr_date_filter(qs, from_date_str=from_date, to_date_str=to_date, month=month, year=year)
 
-    if from_loc: qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
-    if to_loc: qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if from_loc:
+        qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
+    if to_loc:
+        qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if branch in ('MAA', 'BLR'):
+        qs = qs.filter(
+            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
+            Q(tr_tripnumber__icontains=branch)
+        )
 
-    search_value = request.GET.get('search', '').strip()
-    if search_value:
-        qs = qs.filter(build_dmr_search_filter(search_value)).distinct()
+    search_value = (params.get('search') or params.get('search[value]') or '').strip()
 
-    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first() if dept_id else None
-    dept_name = str(department) if department else None
-
-    template_id = request.GET.get('dmr_template') or request.GET.get('template_id')
     cust_name = customer_obj.cu_name if customer_obj else ""
     cust_id = customer_obj.id if customer_obj else None
-    headers, template_key = get_dmr_headers(cust_name, dept_name, from_loc, to_loc, customer_id=cust_id, dept_id=dept_id, template_id=template_id)
+    headers, template_key = get_dmr_headers(
+        cust_name, dept_name, from_loc, to_loc,
+        customer_id=cust_id, dept_id=dept_id, template_id=template_id
+    )
 
-    # Slicing and Ordering based on DataTable view / page length
     try:
-        start = int(request.GET.get('start', 0))
+        start = int(params.get('start', 0))
     except (ValueError, TypeError):
         start = 0
 
     try:
-        length = int(request.GET.get('length', -1))
+        length = int(params.get('length', -1))
     except (ValueError, TypeError):
         length = -1
 
     try:
-        order_col_idx = int(request.GET.get('order[0][column]') or 0)
-        order_dir = request.GET.get('order[0][dir]', 'asc').lower()
+        order_col_idx = int(params.get('order[0][column]') or 0)
+        order_dir = (params.get('order[0][dir]') or 'asc').lower()
     except Exception:
         order_col_idx, order_dir = 0, 'asc'
 
@@ -1708,12 +1794,47 @@ def export_dmr_excel(request):
         else:
             qs = qs.order_by(DMR_EFFECTIVE_DATE_EXPR.asc(nulls_last=True))
 
-    if length != -1:
-        trips = list(qs[start : start + length])
-        start_idx = start + 1
+    if search_value:
+        matched_trips = _filter_trips_by_global_search(qs, search_value, headers, template_key, cust_name)
+        if length != -1:
+            trips = matched_trips[start : start + length]
+            start_idx = start + 1
+        else:
+            trips = matched_trips[start:] if start > 0 else matched_trips
+            start_idx = start + 1 if start > 0 else 1
     else:
-        trips = list(qs[start:]) if start > 0 else list(qs)
-        start_idx = start + 1 if start > 0 else 1
+        if length != -1:
+            trips = list(qs[start : start + length])
+            start_idx = start + 1
+        else:
+            trips = list(qs[start:]) if start > 0 else list(qs)
+            start_idx = start + 1 if start > 0 else 1
+
+    return trips, start_idx, from_date, month, year
+
+
+@login_required(login_url='login_page')
+def export_dmr_excel(request):
+    customer_id = request.GET.get('customer_id') or request.GET.get('dmr_customer')
+    dept_id = request.GET.get('customer_department') or request.GET.get('dept_id')
+    from_loc = request.GET.get('from_location')
+    to_loc = request.GET.get('to_location')
+
+    customer_obj = None
+    if customer_id:
+        try:
+            customer_obj = CustomerInfo.objects.get(id=customer_id)
+        except CustomerInfo.DoesNotExist:
+            messages.error(request, "Customer not found.")
+            return redirect('trip_report')
+
+    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first() if dept_id else None
+    dept_name = str(department) if department else None
+    template_id = request.GET.get('dmr_template') or request.GET.get('template_id')
+
+    trips, start_idx, _, _, _ = _get_filtered_dmr_trips(
+        request.GET, customer_id, dept_id, dept_name, from_loc, to_loc, customer_obj, template_id
+    )
 
     wb, template_key = build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc, trips, start_idx=start_idx, template_id=template_id)
 
@@ -1736,17 +1857,8 @@ def trip_send_email(request):
         messages.error(request, "Invalid request.")
         return redirect(request.META.get('HTTP_REFERER', '/'))
 
-    customer_id = request.POST.get('customer_id')
+    customer_id = request.POST.get('customer_id') or request.POST.get('dmr_customer')
     dept_id = request.POST.get('customer_department') or request.POST.get('dept_id')
-    today_dt = date.today()
-    default_from_date = date(today_dt.year, today_dt.month, 1).strftime('%Y-%m-%d')
-    if 'from_date' in request.POST:
-        from_date = (request.POST.get('from_date') or '').strip()
-    else:
-        from_date = default_from_date
-    to_date = (request.POST.get('to_date') or '').strip()
-    month = request.POST.get('month')
-    year = request.POST.get('year')
     from_loc = request.POST.get('from_location')
     to_loc = request.POST.get('to_location')
     recipient = request.POST.get('recipient', "")
@@ -1754,62 +1866,40 @@ def trip_send_email(request):
     subject = request.POST.get('subject', "")
     message_body = request.POST.get('message', "")
 
-    if not customer_id:
-        messages.error(request, "Please select a customer.")
-        return redirect('trip_report')
+    recipient_list = [x.strip() for x in recipient.split(",") if x.strip()]
+    if not recipient_list:
+        messages.error(request, "Please enter at least one recipient email.")
+        return redirect(request.META.get('HTTP_REFERER', '/'))
 
-    try:
-        customer_obj = CustomerInfo.objects.get(id=customer_id)
-    except CustomerInfo.DoesNotExist:
-        messages.error(request, "Customer not found.")
-        return redirect('trip_report')
-
-    # Query Trips
-    qs = TripdetailInfo.objects.filter(
-        BASE_DMR_Q,
-        tr_enquirynumber__en_customername_id=customer_id,
-    ).select_related(
-        'tr_enquirynumber',
-        'tr_enquirynumber__en_customername',
-        'tr_enquirynumber__en_customerdepartment',
-        'tr_enquirynumber__en_fromlocaion',
-        'tr_enquirynumber__en_tolocation',
-        'tr_consignmentnumber',
-        'tr_departedlocation',
-        'tr_reportedlocation',
-        'tc_financestatus'
-    ).order_by(DMR_EFFECTIVE_DATE_EXPR.asc(nulls_last=True))
-
-    if dept_id:
+    customer_obj = None
+    if customer_id:
         try:
-            qs = qs.filter(tr_enquirynumber__en_customerdepartment_id=int(dept_id))
-        except:
-            qs = qs.filter(tr_enquirynumber__en_customerdepartment__icontains=str(dept_id))
+            customer_obj = CustomerInfo.objects.get(id=customer_id)
+        except CustomerInfo.DoesNotExist:
+            messages.error(request, "Customer not found.")
+            return redirect('trip_report')
 
-    # Filter based on reported date in loading point (tr_departeddate_pickup, fallback to tr_departeddate)
-    qs = apply_dmr_date_filter(qs, from_date_str=from_date, to_date_str=to_date, month=month, year=year)
-
-    if from_loc: qs = qs.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
-    if to_loc: qs = qs.filter(tr_enquirynumber__en_tolocation_id=to_loc)
-
-    trips = list(qs)
-
-    # Identify Template
-    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first()
+    department = CustomerdepartmentInfo.objects.filter(id=dept_id).first() if dept_id else None
     dept_name = str(department) if department else None
-
     template_id = request.POST.get('dmr_template') or request.POST.get('template_id')
-    wb, template_key = build_dmr_excel_workbook(customer_obj, dept_id, dept_name, from_loc, to_loc, trips, template_id=template_id)
+
+    trips, start_idx, from_date, month, year = _get_filtered_dmr_trips(
+        request.POST, customer_id, dept_id, dept_name, from_loc, to_loc, customer_obj, template_id
+    )
+
+    wb, template_key = build_dmr_excel_workbook(
+        customer_obj, dept_id, dept_name, from_loc, to_loc, trips, start_idx=start_idx, template_id=template_id
+    )
 
     excel_file = BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
 
-    recipient_list = [x.strip() for x in recipient.split(",") if x.strip()]
+    cust_label = customer_obj.cu_name if customer_obj else "All_Customers"
     cc_list = [x.strip() for x in cc.split(",") if x.strip()]
     subject = subject.strip() if subject else ""
     if not subject or "STUDIO" in subject.upper():
-        subject = f"{customer_obj.cu_name} - DMR Report"
+        subject = f"{cust_label} - DMR Report"
     message = message_body.replace("\n", "<br>")
 
     try:
@@ -1820,34 +1910,35 @@ def trip_send_email(request):
             recipient_list=recipient_list,
             attachment=excel_file,
             attachment_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            file_name=f"{customer_obj.cu_name}_DMR_Report.xlsx",
+            file_name=f"{cust_label}_DMR_Report.xlsx",
             cc_list=cc_list
         )
-        # Log DMR send in DmrInfo table
-        try:
-            log_month = int(month) if (month and str(month).isdigit() and int(month) > 0) else None
-            log_year = int(year) if (year and str(year).isdigit() and int(year) > 0) else None
-            if not log_month and from_date:
-                try:
-                    parsed_dt = datetime.strptime(from_date, "%Y-%m-%d").date()
-                    log_month = parsed_dt.month
-                    log_year = parsed_dt.year
-                except Exception:
-                    pass
-            from ..sub_models.DmrInfo_report import DmrInfo
-            DmrInfo.objects.create(
-                dmr_customer=customer_obj,
-                dmr_department=department if isinstance(department, CustomerdepartmentInfo) else None,
-                dmr_month=log_month,
-                dmr_year=log_year,
-                dmr_recipient=", ".join(recipient_list),
-                dmr_cc=", ".join(cc_list),
-                dmr_subject=subject,
-                dmr_trip_count=len(trips),
-                dmr_sent_by=request.user if (request.user and request.user.is_authenticated) else None
-            )
-        except Exception as log_err:
-            print(f"Error logging DMR send: {log_err}")
+        # Log DMR send in DmrInfo table (requires customer_obj)
+        if customer_obj:
+            try:
+                log_month = int(month) if (month and str(month).isdigit() and int(month) > 0) else None
+                log_year = int(year) if (year and str(year).isdigit() and int(year) > 0) else None
+                if not log_month and from_date:
+                    try:
+                        parsed_dt = datetime.strptime(from_date, "%Y-%m-%d").date()
+                        log_month = parsed_dt.month
+                        log_year = parsed_dt.year
+                    except Exception:
+                        pass
+                from ..sub_models.DmrInfo_report import DmrInfo
+                DmrInfo.objects.create(
+                    dmr_customer=customer_obj,
+                    dmr_department=department if isinstance(department, CustomerdepartmentInfo) else None,
+                    dmr_month=log_month,
+                    dmr_year=log_year,
+                    dmr_recipient=", ".join(recipient_list),
+                    dmr_cc=", ".join(cc_list),
+                    dmr_subject=subject,
+                    dmr_trip_count=len(trips),
+                    dmr_sent_by=request.user if (request.user and request.user.is_authenticated) else None
+                )
+            except Exception as log_err:
+                print(f"Error logging DMR send: {log_err}")
 
         messages.success(request, "DMR Report sent successfully.")
     except Exception as e:
@@ -1936,6 +2027,7 @@ def trip_report_ajax(request):
     selected_year = request.GET.get('year')
     from_loc = request.GET.get('from_location')
     to_loc = request.GET.get('to_location')
+    branch = (request.GET.get('branch') or '').strip().upper()
     search_value = request.GET.get('search[value]', '').strip()
 
     # Base queryset
@@ -1965,6 +2057,11 @@ def trip_report_ajax(request):
         trips = trips.filter(tr_enquirynumber__en_fromlocaion_id=from_loc)
     if to_loc:
         trips = trips.filter(tr_enquirynumber__en_tolocation_id=to_loc)
+    if branch in ('MAA', 'BLR'):
+        trips = trips.filter(
+            Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
+            Q(tr_tripnumber__icontains=branch)
+        )
 
     # Determine headers/template_key for this filter set (use customer/dept names if available)
     cust_name = ''
@@ -2022,17 +2119,20 @@ def trip_report_ajax(request):
 
     records_total = trips.order_by().values('id').distinct().count()
 
-    # Search filtering
+    # Search filtering across all rendered columns
     if search_value:
-        trips = trips.filter(build_dmr_search_filter(search_value)).distinct()
-
-    records_filtered = trips.order_by().values('id').distinct().count()
-
-    # Pagination
-    if length != -1:
-        paginated = list(trips[start:start + length])
+        matched_trips = _filter_trips_by_global_search(trips, search_value, headers, template_key, cust_name)
+        records_filtered = len(matched_trips)
+        if length != -1:
+            paginated = matched_trips[start:start + length]
+        else:
+            paginated = matched_trips[start:]
     else:
-        paginated = list(trips[start:])
+        records_filtered = records_total
+        if length != -1:
+            paginated = list(trips[start:start + length])
+        else:
+            paginated = list(trips[start:])
 
     # Build rows for current page (consolidate_merged=True respects template merge_identical_cells toggle)
     data_rows = get_dmr_rows(paginated, headers, template_key, cust_name, start_idx=start + 1, consolidate_merged=True)
