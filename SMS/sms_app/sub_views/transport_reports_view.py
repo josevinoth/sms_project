@@ -9471,8 +9471,10 @@ def vendor_bills_pending_mkt_att_report_ajax_view(request):
             trip_filters &= (
                 Q(tr_consignmentnumber__co_consignmentnumber__icontains=f"_{branch_code}_") |
                 Q(tr_consignmentnumber__co_consignmentnumber__startswith=f"{branch_code}_") |
-                Q(tr_tripnumber__icontains=f"_{branch_code}_") |
-                Q(tr_tripnumber__startswith=f"{branch_code}_")
+                (
+                    (Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) &
+                    (Q(tr_tripnumber__icontains=f"_{branch_code}_") | Q(tr_tripnumber__startswith=f"{branch_code}_"))
+                )
             )
 
     # Date filter on Trip Date (Departed Date)
@@ -9736,8 +9738,10 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
                 trip_filters &= (
                     Q(tr_consignmentnumber__co_consignmentnumber__icontains=f"_{branch_code}_") |
                     Q(tr_consignmentnumber__co_consignmentnumber__startswith=f"{branch_code}_") |
-                    Q(tr_tripnumber__icontains=f"_{branch_code}_") |
-                    Q(tr_tripnumber__startswith=f"{branch_code}_")
+                    (
+                        (Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) &
+                        (Q(tr_tripnumber__icontains=f"_{branch_code}_") | Q(tr_tripnumber__startswith=f"{branch_code}_"))
+                    )
                 )
 
         if from_date_param:

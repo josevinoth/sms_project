@@ -36,8 +36,9 @@ def goods_add(request, goods_id=0):
     wh_job_id = ses_gatein_id_nam
     gatein_no_of_pkg_val = ses_gatein_no_of_pkg_nam
     gatein_weight_val = ses_gatein_weight_nam
-    gatein_wh_job_id=Gatein_info.objects.get(gatein_job_no=wh_job_id).id
-    shipper_invoice=Gatein_info.objects.get(gatein_job_no=wh_job_id).gatein_invoice
+    _gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
+    gatein_wh_job_id = _gi.id if _gi else None
+    shipper_invoice = _gi.gatein_invoice if _gi else ''
 
     # Gate In Status Check
     try:
@@ -170,7 +171,7 @@ def goods_add(request, goods_id=0):
             print(initial_data)
             goods_form = GoodsaddForm(initial=initial_data)
             form_warehouse_email = warehouse_EmailForm(request.POST)
-            email_count=Gatein_info.objects.get(gatein_job_no=wh_job_id).gatein_email_count
+            email_count = _gi.gatein_email_count if _gi else 0
             try:
                 damage_status = (
                     Warehouse_goods_info.objects
@@ -218,7 +219,7 @@ def goods_add(request, goods_id=0):
             goodsinfo = Warehouse_goods_info.objects.get(pk=goods_id)
             goods_form = GoodsaddForm(instance=goodsinfo)
             form_warehouse_email = warehouse_EmailForm()
-            email_count=Gatein_info.objects.get(gatein_job_no=wh_job_id).gatein_email_count
+            email_count = _gi.gatein_email_count if _gi else 0
             try:
                 damage_status = (
                     Warehouse_goods_info.objects

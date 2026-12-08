@@ -177,6 +177,12 @@ def gatein_add(request, gatein_id=0):
                 wh_job_num_next = generate_next_number(Gatein_info, 'gatein_job_no', prefix, 6)
 
                 Gatein_info.objects.filter(id=instance.id).update(gatein_job_no=wh_job_num_next)
+                Loadingbay_Info.objects.filter(lb_job_no=wh_job_num_next).update(
+                    lb_stock_invoice_value=instance.gatein_invoice_value or 0.0,
+                    lb_stock_invoice_currency=instance.gatein_invoice_currency,
+                    lb_stock_currency_con=instance.gatein_currency_con or 1.0,
+                    lb_stock_amount_in=instance.gatein_amount_in or 0.0,
+                )
                 messages.success(request, 'Record Updated Successfully')
                 # job_id = Gatein_info.objects.get(gatein_job_no=wh_job_num_next).id
                 url = 'gatein_update/' + str(instance.id)
@@ -200,6 +206,12 @@ def gatein_add(request, gatein_id=0):
                     wh_job_num_next = generate_next_number(Gatein_info, 'gatein_job_no', prefix, 6)
                     instance.gatein_job_no = wh_job_num_next
                 instance.save()
+                Loadingbay_Info.objects.filter(lb_job_no=instance.gatein_job_no).update(
+                    lb_stock_invoice_value=instance.gatein_invoice_value or 0.0,
+                    lb_stock_invoice_currency=instance.gatein_invoice_currency,
+                    lb_stock_currency_con=instance.gatein_currency_con or 1.0,
+                    lb_stock_amount_in=instance.gatein_amount_in or 0.0,
+                )
 
                 # Sync customer & customer model to all existing warehouse goods and dispatches for this job
                 if instance.gatein_job_no and instance.gatein_customer:

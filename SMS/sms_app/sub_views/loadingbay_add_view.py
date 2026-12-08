@@ -13,7 +13,8 @@ def loadingbay_add(request, loadingbay_id=0):
     first_name = request.session.get('first_name')
     ses_gatein_id_nam = request.session.get('ses_gatein_id_nam')
     wh_job_id = request.session.get('ses_gatein_id_nam')
-    shipper_invoice = Gatein_info.objects.get(gatein_job_no=wh_job_id).gatein_invoice
+    _gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
+    shipper_invoice = _gi.gatein_invoice if _gi else ''
     currency_EUR=Currency_type.objects.get(currency_type="EUR").converision_value
     currency_INR=Currency_type.objects.get(currency_type="INR").converision_value
     currency_USD=Currency_type.objects.get(currency_type="USD").converision_value
@@ -69,7 +70,7 @@ def loadingbay_add(request, loadingbay_id=0):
 
     # //Calculate Crane and Forklift cost
     wh_job_id = request.session.get('ses_gatein_id_nam')
-    customer_name = Gatein_info.objects.get(gatein_job_no=wh_job_id).gatein_customer
+    customer_name = _gi.gatein_customer if _gi else ''
     customer_info = CustomerInfo.objects.filter(cu_name=customer_name).first()
     customer_id = customer_info.id if customer_info else None
     crane_1st_2hr_obj = WhratemasterInfo.objects.filter(whrm_customer_name=customer_id, whrm_charge_type=5).first()

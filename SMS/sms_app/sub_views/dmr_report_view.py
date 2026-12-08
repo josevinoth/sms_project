@@ -21,7 +21,7 @@ from ..sub_models.customer_mod import CustomerInfo
 from ..sub_models.customerdepartment_mod import CustomerdepartmentInfo
 from ..sub_models.vehicle_allotment_mod import Vehicle_allotmentInfo
 from ..sub_models.dmr_template_studio_mod import DmrTemplateMaster, DmrTemplateColumn
-from .dmr_field_catalog import extract_dmr_cell_value, is_dmr_column_mergeable
+from .dmr_field_catalog import extract_dmr_cell_value, is_dmr_column_mergeable, _checked_charge, calculate_custom_charge_total
 from sms_app.sub_views.transport_reports_view import build_allotment_map, resolve_trip_allotment
 
 # Q expression defining cancelled trips (with or without billing)
@@ -1198,22 +1198,25 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                     row.append(safe_str(trip.tr_vehicletype_placed or trip.tr_vehicletype));
                     continue
                 if hh == "toll pass":
-                    row.append(safe_num(trip.tc_tollcost));
+                    row.append(_checked_charge(trip, "tc_tollcost_check", trip.tc_tollcost));
                     continue
                 if hh in ("supervisor charges", "supervisor cost"):
-                    row.append(safe_num(trip.tc_supervisorcost));
+                    row.append(_checked_charge(trip, "tc_supervisorcost_check", trip.tc_supervisorcost));
                     continue
                 if hh == "unloading charges":
-                    row.append(safe_num(trip.tc_unloadingcost));
+                    row.append(_checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost));
                     continue
                 if hh == "loading charges":
-                    row.append(safe_num(trip.tc_loadingcost));
+                    row.append(_checked_charge(trip, "tc_loadingcost_check", trip.tc_loadingcost));
+                    continue
+                if hh in ("total halting charge", "total halting charges"):
+                    row.append(_checked_charge(trip, "tc_total_halting_cost_check", trip.tc_total_halting_cost));
                     continue
                 if hh == "halting charge":
-                    row.append(safe_num(trip.tc_haltingcost));
+                    row.append(_checked_charge(trip, "tc_haltingcost_check", trip.tc_haltingcost));
                     continue
                 if hh == "handling charges":
-                    row.append(safe_num(trip.tc_handlingcost));
+                    row.append(_checked_charge(trip, "tc_handlingcost_check", trip.tc_handlingcost));
                     continue
                 if hh == "bvm in":
                     row.append(timezone.localtime(trip.tr_reporteddate).strftime("%d-%m-%Y") if "date" in hh else timezone.localtime(trip.tr_reporteddate).strftime(
@@ -1287,48 +1290,49 @@ def get_dmr_rows(trips, headers, template_key, customer_name, start_idx=1, retur
                     row.append(safe_num(trip.tc_no_of_days_halting));
                     continue
                 if "additional charges" in hh or hh == "handling/additional charges":
-                    row.append(safe_num(trip.tc_handlingcost));
+                    row.append(_checked_charge(trip, "tc_handlingcost_check", trip.tc_handlingcost));
                     continue
                 if "cancellation charges" in hh or "cancelling charges" in hh:
-                    row.append(safe_num(trip.tc_cancellation));
+                    row.append(_checked_charge(trip, "tc_cancellation_check", trip.tc_cancellation));
+                    continue
+                if "total halting charges" in hh or "total halting charge" in hh:
+                    row.append(_checked_charge(trip, "tc_total_halting_cost_check", trip.tc_total_halting_cost));
                     continue
                 if "halting charges" in hh:
-                    row.append(safe_num(trip.tc_haltingcost));
+                    row.append(_checked_charge(trip, "tc_haltingcost_check", trip.tc_haltingcost));
                     continue
                 if hh in ("charges", "transport cost", "transport charges", "tripcost", "trip cost"):
-                    row.append(effective_tripcost);
+                    row.append(_checked_charge(trip, "tc_tripcost_check", effective_tripcost, default_check=True));
                     continue
                 if hh in ("hbl wise split cost", "hbl split cost", "split cost", "hbl wise split"):
                     g_cnt = g_len if g_len > 0 else 1
-                    val = round(effective_tripcost / g_cnt, 2)
+                    checked_tripcost = _checked_charge(trip, "tc_tripcost_check", effective_tripcost, default_check=True)
+                    val = round(checked_tripcost / g_cnt, 2)
                     row.append(int(val) if val.is_integer() else val)
                     continue
                 if hh in ("loading/unloading charges", "loading & unloading charges", "loading / unloading charges"):
-                    row.append(safe_num(trip.tc_loadingcost) + safe_num(trip.tc_unloadingcost));
+                    row.append(_checked_charge(trip, "tc_loadingcost_check", trip.tc_loadingcost) + _checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost));
                     continue
                 if hh in ("vendor code", "transporter code"):
                     row.append(safe_str(va.va_vendor.vm_vendorcode if va and va.va_vendor else ""));
                     continue
                 if "weightment charges" in hh or hh == "weighment pass":
-                    row.append(safe_num(trip.tc_weighmentcost));
+                    row.append(_checked_charge(trip, "tc_weighmentcost_check", trip.tc_weighmentcost));
                     continue
                 if hh == "parking charges":
-                    row.append(safe_num(trip.tc_parkingcost));
+                    row.append(_checked_charge(trip, "tc_parkingcost_check", trip.tc_parkingcost));
                     continue
                 if hh == "unloading charges":
-                    row.append(safe_num(trip.tc_unloadingcost));
+                    row.append(_checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost));
                     continue
                 if "parking / unloading charges" in hh or "unloading charges and parking charges" in hh:
-                    row.append(safe_num(trip.tc_parkingcost) + safe_num(trip.tc_unloadingcost));
+                    row.append(_checked_charge(trip, "tc_parkingcost_check", trip.tc_parkingcost) + _checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost));
                     continue
                 if "unloading charges & lashing charges" in hh:
-                    row.append(safe_num(trip.tc_unloadingcost));
+                    row.append(_checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost));
                     continue
                 if "total charges" in hh or hh == "total cost":
-                    row.append(effective_tripcost + safe_num(trip.tc_cancellation) + safe_num(trip.tc_parkingcost) + safe_num(
-                        trip.tc_unloadingcost) + safe_num(trip.tc_loadingcost) + safe_num(trip.tc_weighmentcost) + safe_num(
-                        trip.tc_handlingcost) + safe_num(trip.tc_supervisorcost) + safe_num(trip.tc_haltingcost) + safe_num(
-                        trip.tc_tollcost));
+                    row.append(calculate_custom_charge_total(trip, effective_tripcost, None));
                     continue
 
                 # --- REMARKS & STATUS ---

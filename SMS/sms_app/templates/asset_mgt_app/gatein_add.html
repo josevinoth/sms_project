@@ -151,6 +151,10 @@
                         <label class="form-label-modern field-label d-block">Commodity</label>
                         {% render_field gatein_form.gatein_comodity id="gatein_comodity" class="form-control form-control-modern" %}
                     </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">DG Cargo</label>
+                        {% render_field gatein_form.gatein_cargo class="form-control form-control-modern" id="id_gatein_cargo" %}
+                    </div>
                     </div>
                 </div>
 
@@ -161,10 +165,6 @@
                         <div><i class="fas fa-box text-primary mr-2"></i> Section 2</div>
                     </div>
 
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">DG Cargo</label>
-                        {% render_field gatein_form.gatein_cargo class="form-control form-control-modern" id="id_gatein_cargo" %}
-                    </div>
                     <div class="form-group form-group-modern">
                         <label class="form-label-modern field-label d-block">Dock-In Date & Time</label>
                         {% render_field gatein_form.gatein_arrival_date id='gatein_arrival_date' type="datetime-local" class="form-control form-control-modern" %}
@@ -209,6 +209,22 @@
                         <label class="form-label-modern field-label d-block">Destination</label>
                         {% render_field gatein_form.gatein_destination id="gatein_destination" class="form-control form-control-modern" %}
                     </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Shipper Invoice Value</label>
+                        {% render_field gatein_form.gatein_invoice_value id="gatein_invoice_value" onchange="updateGateinCurrencyConversion()" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Shipper Invoice Currency</label>
+                        {% render_field gatein_form.gatein_invoice_currency id="gatein_invoice_currency" onchange="updateGateinCurrencyConversion()" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Conversion Rate</label>
+                        {% render_field gatein_form.gatein_currency_con id="gatein_currency_con" class="form-control form-control-modern disable_a_href" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Amount In (INR)</label>
+                        {% render_field gatein_form.gatein_amount_in id="gatein_amount_in" class="form-control form-control-modern disable_a_href" %}
+                    </div>
                     </div>
                 </div>
 
@@ -245,6 +261,14 @@
                         <label class="form-label-modern field-label d-block">Pre-GateIn Truck Number</label>
                         {% render_field gatein_form.gatein_truck_number_n id="gatein_truck_number_n" class="form-control form-control-modern disable_a_href" %}
                     </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Driver Name</label>
+                        {% render_field gatein_form.gatein_driver id="gatein_driver" class="form-control form-control-modern disable_a_href" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Driver Contact</label>
+                        {% render_field gatein_form.gatein_contact_number id="gatein_contact_number" class="form-control form-control-modern disable_a_href" %}
+                    </div>
                     </div>
                 </div>
 
@@ -255,14 +279,6 @@
                         <div><i class="fas fa-truck-moving text-primary mr-2"></i> Section 4</div>
                     </div>
 
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Driver Name</label>
-                        {% render_field gatein_form.gatein_driver id="gatein_driver" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Driver Contact</label>
-                        {% render_field gatein_form.gatein_contact_number id="gatein_contact_number" class="form-control form-control-modern disable_a_href" %}
-                    </div>
                     <div class="form-group form-group-modern">
                         <label class="form-label-modern field-label d-block">Driver License</label>
                         {% render_field gatein_form.gatein_dl_number id="gatein_dl_number" class="form-control form-control-modern disable_a_href" %}
@@ -332,7 +348,30 @@
 
 
 <script>
+	function updateGateinCurrencyConversion() {
+		var currency = $('#gatein_invoice_currency').val();
+		var invVal = parseFloat($('#gatein_invoice_value').val()) || 0;
+		if (!currency) {
+			$('#gatein_currency_con').val('1.0');
+			$('#gatein_amount_in').val(invVal.toFixed(2));
+			return;
+		}
+		$.ajax({
+			url: "{% url 'load_currency_value' %}",
+			data: { 'currency_type': currency },
+			success: function(data) {
+				var rate = parseFloat(data) || 1.0;
+				$('#gatein_currency_con').val(rate);
+				$('#gatein_amount_in').val((invVal * rate).toFixed(2));
+			}
+		});
+	}
+
 	$(function() {
+		if (!$('#gatein_invoice_currency').val()) {
+			$('#gatein_invoice_currency').val('1');
+			updateGateinCurrencyConversion();
+		}
       // Shipper autocomplete
       $("#gatein_shipper").autocomplete({
         source: "{% url 'get_shippers' %}",
