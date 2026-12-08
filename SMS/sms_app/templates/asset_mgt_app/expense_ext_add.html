@@ -183,7 +183,7 @@
             
             if (changedField === 'department' && department !== "") {
                 if ($('#exp_ext_vehicle_source').length) $('#exp_ext_vehicle_source').val("");
-                if ($('#exp_ext_unit').length) $('#exp_ext_unit').val("0");
+                if ($('#exp_ext_unit').length) $('#exp_ext_unit').val("");
             }
             
             if (changedField === 'source' && vehicleSource !== "") {
@@ -212,6 +212,13 @@
                     $('#exp_ext_vehicle_source').prop('disabled', false).removeClass('disable_a_href');
                 }
             }
+            if ($('#exp_ext_unit').length) {
+                if (department !== "" || !$('#exp_ext_branch').val()) {
+                    $('#exp_ext_unit').addClass('disable_a_href');
+                } else {
+                    $('#exp_ext_unit').removeClass('disable_a_href');
+                }
+            }
         }
 
         $('#exp_ext_vehicle_source').change(function() { toggleTransFields('source'); });
@@ -235,7 +242,7 @@
              var unit_name = JSON.parse(data)["unit_name_list"];
              var unit_id = JSON.parse(data)["unit_id"];
              var len = (unit_name).length;
-             $('#exp_ext_unit').empty().append("<option value='0'>--Select--</option>");
+             $('#exp_ext_unit').empty().append("<option value=''>--Select--</option>");
              for (var i = 0; i < len; i++) {
                  $("#exp_ext_unit").append("<option value='" + unit_id[i] + "'>" + unit_name[i] + "</option>");
              }
