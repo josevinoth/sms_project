@@ -1,9 +1,11 @@
 import os
+from datetime import date, timedelta
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
 from django.contrib import messages
 from django.db.models import Q, Sum, Count
 from django.http import JsonResponse
+from django.utils import timezone
 
 from ..forms import ConsignmentdetailaddForm, EnquirynoteaddForm, EnquirynotevehicleForm
 from ..models import Vehicle_allotmentInfo, User_extInfo, TripdetailInfo, ConsignmentdetailInfo, EnquirynoteInfo, \
@@ -254,6 +256,7 @@ def enquirynote_list(request):
     date_from = request.GET.get('date_from', '')
     date_to = request.GET.get('date_to', '')
     select_all = request.GET.get('select_all', '')
+    pending_allotment = request.GET.get('pending_allotment', '') == 'true'
 
     # Use select_related for foreign keys to reduce queries
     # Strict Approval Gate: exclude unapproved Child Factory requests until Logistics approves
@@ -328,20 +331,40 @@ def enquirynote_list(request):
         else:
             enquirynote_queryset = enquirynote_queryset.filter(en_assignedto=user_id)
 
+    from django.db.models.functions import Coalesce
     enquirynote_queryset = enquirynote_queryset.order_by('-id')
+
+    # Un-allotted, non-cancelled enquiries from Dec 1, 2026 onwards, sorted by earliest pickup date first
+    pending_allotment_qs = enquirynote_queryset.filter(
+        vehicle_allotmentinfo__isnull=True,
+        tripdetailinfo__isnull=True,
+    ).exclude(
+        en_status_id__in=[5, 8]
+    ).annotate(
+        effective_pickup=Coalesce('en_pickupdatetime', 'en_requested_arrival_time', 'en_created_at')
+    ).filter(
+        Q(en_created_at__date__gte=date(2026, 12, 1)) | Q(effective_pickup__date__gte=date(2026, 12, 1))
+    ).order_by('effective_pickup', 'id')
+    pending_allotment_count = pending_allotment_qs.count()
 
     has_search_filter = bool(
         enquiry_number or consignment_number or vehicle_number or
         date_from or date_to or select_all == "true"
     )
 
-    if has_search_filter:
+    if pending_allotment:
+        enquirynote_rows = list(pending_allotment_qs)
+        paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
+    elif has_search_filter:
         # When searching/filtering (by date, enquiry no, vehicle, etc.), show ALL matching records without limit
         enquirynote_rows = list(enquirynote_queryset)
         paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
     else:
-        # Show only top 50 data records without pagination
-        enquirynote_rows = list(enquirynote_queryset[:50])
+        # Always keep all un-allotted advance bookings visible alongside top 50 recent records
+        pending_rows = list(pending_allotment_qs)
+        pending_ids = {e.id for e in pending_rows}
+        recent_rows = [e for e in enquirynote_queryset[:50] if e.id not in pending_ids]
+        enquirynote_rows = pending_rows + recent_rows
         paginator = Paginator(enquirynote_rows, max(len(enquirynote_rows), 1))
 
     page_number = request.GET.get('page')
@@ -616,6 +639,20 @@ def enquirynote_list(request):
         # Show "+ Add New" for Consignment if there are completed Dock-Out or Cancelled-Billable trips without CNote
         can_add_consignment = (dock_out_count > consignment_count)
 
+        today_dt = timezone.localdate()
+        pickup_dt = enquiry.en_pickupdatetime or enquiry.en_requested_arrival_time
+        pickup_urgency = None
+        if pickup_dt and not limit_reached and enquiry.en_status_id not in (5, 8):
+            p_date = timezone.localtime(pickup_dt).date() if timezone.is_aware(pickup_dt) else pickup_dt.date()
+            if p_date < today_dt:
+                pickup_urgency = 'overdue'
+            elif p_date == today_dt:
+                pickup_urgency = 'today'
+            elif p_date == today_dt + timedelta(days=1):
+                pickup_urgency = 'tomorrow'
+            else:
+                pickup_urgency = 'upcoming'
+
         enquiry_data.append({
             'enquiry': enquiry,
             'consignments': consignments,
@@ -627,6 +664,8 @@ def enquirynote_list(request):
             'limit_reached': limit_reached,
             'consignment_limit_reached': consignment_limit_reached,
             'has_docked_out_trip': can_add_consignment,
+            'pickup_dt': pickup_dt,
+            'pickup_urgency': pickup_urgency,
         })
 
     # -----------------------------
@@ -736,6 +775,8 @@ def enquirynote_list(request):
         'created_by': created_by_filter,
         'cs_users': cs_users,
         'vehicle_summary': vehicle_summary,
+        'pending_allotment': pending_allotment,
+        'pending_allotment_count': pending_allotment_count,
     }
     return render(request, "asset_mgt_app/enquirynote_list.html", context)
 

@@ -21,10 +21,14 @@
         body { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f8fafc; min-height: 100vh; }
         nav {
             display: flex; justify-content: space-between; align-items: center;
-            padding: 1rem 1.5rem; background: var(--glass); backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; z-index: 100;
+            padding: 1.5rem 2rem; background: var(--glass); backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; z-index: 1000;
         }
-        .brand { font-family: 'Orbitron', sans-serif; font-size: 1.2rem; font-weight: 700; background: linear-gradient(to right, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        .logo { font-family: 'Orbitron', sans-serif; font-size: 1.5rem; font-weight: 700; background: linear-gradient(to right, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        .nav-links { display: flex; gap: 2rem; list-style: none; }
+        .nav-links a { color: #94a3b8; text-decoration: none; font-weight: 500; transition: all 0.3s ease; }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+        @media (max-width: 768px) { .nav-links { display: none; } nav { padding: 1rem 1.25rem; } }
         .container { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; }
         .header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
         .back-btn { width: 40px; height: 40px; border-radius: 10px; background: var(--glass); border: 1px solid var(--glass-border); color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; }
@@ -55,11 +59,40 @@
 
 <body>
     <nav>
-        <a href="{% url 'customer_dashboard' %}" class="brand">BVM BOOKING PORTAL</a>
-        <a href="{% url 'customer_enquiry_list' %}" style="color: #94a3b8; text-decoration: none; font-size: 0.9rem;">
-            <i class="fas fa-arrow-left"></i> Back to Shipments
-        </a>
+        <div style="display: flex; align-items: center; gap: 1rem;">
+            <a href="{% url 'customer_dashboard' %}" class="logo">BVM BOOKING PORTAL</a>
+        </div>
+        <ul class="nav-links">
+            <li><a href="{% url 'customer_dashboard' %}">Dashboard</a></li>
+            <li><a href="{% url 'customer_enquiry_list' %}" class="active">My Bookings</a></li>
+            <li><a href="{% url 'customer_dmr_report' %}">DMR Report</a></li>
+            <li><a href="{% url 'customer_documents' %}">Documents</a></li>
+            <li><a href="{% url 'customer_support' %}">Support</a></li>
+            <li><a href="{% url 'customer_profile' %}">Profile</a></li>
+        </ul>
+        <div class="user-profile" style="display: flex; align-items: center; gap: 0.9rem;">
+            <span id="currentTime" style="color: #64748b; font-size: 0.9rem;"></span>
+            <a href="javascript:location.reload();" title="Refresh"
+               style="color: #64748b; text-decoration: none; font-size: 1.05rem;">
+                <i class="fas fa-sync-alt"></i>
+            </a>
+            <div class="user-avatar"
+                 style="width: 36px; height: 36px; background: linear-gradient(var(--primary), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #ffffff; font-size: 0.85rem;">
+                {{ request.user.username|make_list|first|upper }}
+            </div>
+            <a href="{% url 'logout_page' %}?is_customer=1&business_id={{ customer.cu_business_sol.id|default:'2' }}" title="Logout"
+               style="color: #475569; text-decoration: none; font-size: 1.1rem;"><i class="fas fa-sign-out-alt"></i></a>
+        </div>
     </nav>
+    <script>
+        (function() {
+            const el = document.getElementById('currentTime');
+            if (el) {
+                const now = new Date();
+                el.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            }
+        })();
+    </script>
 
     <div class="container">
         <div class="header">

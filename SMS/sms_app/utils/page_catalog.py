@@ -334,6 +334,14 @@ BRANCH_MOVEMENTS_CATALOG = [
         'icon': 'fas fa-city',
         'desc': 'Shows all Pondicherry (PNY) movements, bookings & trips'
     },
+    {
+        'key': 'tms_branch_web',
+        'name': 'Web Portal (WEB) Movements',
+        'code': 'WEB',
+        'prefixes': [],
+        'icon': 'fas fa-globe',
+        'desc': 'Shows all Customer Web Portal (WEB) enquiries & movements'
+    },
 ]
 
 BRANCH_CODE_MAP = {bm['key']: bm['code'] for bm in BRANCH_MOVEMENTS_CATALOG}

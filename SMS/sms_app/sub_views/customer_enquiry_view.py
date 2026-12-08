@@ -97,7 +97,9 @@ def get_portal_role_context(request):
         'bill_to_customer': bill_to_customer,
         'is_factory': portal_role == 'FACTORY',
         'is_logistics': portal_role == 'LOGISTICS',
+        'is_manager': portal_role == 'MANAGER',
         'is_parent': portal_role == 'PARENT',
+        'is_readonly': portal_role in ('PARENT', 'MANAGER'),
         'hide_commercials': portal_role == 'FACTORY',
     }
 
@@ -110,7 +112,7 @@ def get_portal_enquiry_queryset(customer, portal_ctx):
         return EnquirynoteInfo.objects.filter(
             Q(en_customername=customer) | Q(en_sub_customer__cu_parent_customer=customer)
         )
-    if role in ('FACTORY', 'LOGISTICS'):
+    if role in ('FACTORY', 'LOGISTICS', 'MANAGER'):
         qs = EnquirynoteInfo.objects.filter(
             Q(en_sub_customer=customer) | Q(en_customername=customer)
         )
@@ -292,7 +294,7 @@ def get_portal_trip_queryset(customer, portal_ctx):
             Q(tr_enquirynumber__en_customername=customer) |
             Q(tr_enquirynumber__en_sub_customer__cu_parent_customer=customer)
         )
-    if role in ('FACTORY', 'LOGISTICS'):
+    if role in ('FACTORY', 'LOGISTICS', 'MANAGER'):
         qs = TripdetailInfo.objects.filter(
             Q(tr_enquirynumber__en_sub_customer=customer) |
             Q(tr_enquirynumber__en_customername=customer)
@@ -408,6 +410,22 @@ def ajax_get_vehicle_types(request):
     """AJAX view to return all vehicle types (unfiltered)."""
     types = VehicletypeInfo.objects.all().order_by('vt_vehicletype').values('id', 'vt_vehicletype')
     return JsonResponse(list(types), safe=False)
+
+
+def _is_gps_trackable_vehicle(vehicle_no, trip=None, va=None):
+    """Return True only for BVM Own vehicles (ownership=1) that have a GPS tracking ID configured."""
+    if not vehicle_no or vehicle_no == '-':
+        return False
+    source_id = (trip.tr_vehiclesource_id if trip else None) or (va.va_vehiclesource_id if va else None)
+    if source_id in (2, 3):  # 2=ATTACHED, 3=MARKET
+        return False
+    from ..models import VehiclemasterInfo
+    vm = VehiclemasterInfo.objects.filter(
+        vm_registrationnumber__iexact=vehicle_no.strip()
+    ).values('vm_ownership_id', 'vm_gprstrackingid').first()
+    if not vm:
+        return False
+    return vm['vm_ownership_id'] == 1 and bool((vm['vm_gprstrackingid'] or '').strip())
 
 
 def compute_shipment_flow(enq=None, trip=None, va=None, is_delivered=False, pod_trip_id=None, track_link=''):
@@ -962,7 +980,7 @@ def customer_dashboard(request):
 
     for trip in recent_shipments:
         is_deliv = (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or (trip.tr_tripnumber and trip.tr_tripnumber in closed_trip_numbers))
-        track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={trip.tr_vehiclenumber}&trip_id={trip.id}' if trip.tr_vehiclenumber and not is_deliv else ''
+        track_link = ''
         trip.flow = compute_shipment_flow(trip.tr_enquirynumber, trip, is_delivered=is_deliv, track_link=track_link)
 
     pending_approvals_count = enquiry_qs.filter(en_is_approved=False).exclude(en_status_id=8).count()
@@ -990,6 +1008,9 @@ def customer_enquiry_add(request):
     """
     customer, department, is_lp, agent_name = get_customer_context(request)
     portal_ctx = get_portal_role_context(request)
+    if portal_ctx.get('is_readonly'):
+        messages.info(request, 'Director / Manager accounts have view-only access.')
+        return redirect('customer_enquiry_list')
     is_factory = portal_ctx['is_factory']
     is_logistics = portal_ctx['is_logistics']
     
@@ -1341,6 +1362,9 @@ def customer_enquiry_edit(request, enquiry_id):
         return redirect('customer_dashboard')
 
     portal_ctx = get_portal_role_context(request)
+    if portal_ctx.get('is_readonly'):
+        messages.info(request, 'Director / Manager accounts have view-only access.')
+        return redirect('customer_enquiry_list')
     is_factory = portal_ctx['is_factory']
     is_logistics = portal_ctx['is_logistics']
 
@@ -1826,10 +1850,6 @@ def customer_enquiry_list(request):
                 is_delivered = True
 
             track_link = ''
-            if not is_delivered and vehicle_no and vehicle_no != '-':
-                track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={vehicle_no}'
-                if trip:
-                    track_link += f'&trip_id={trip.id}'
 
             pod_trip_id = None
             if trip and is_delivered:
@@ -1929,7 +1949,7 @@ def customer_enquiry_list(request):
         can_cancel = (
             enq.en_status_id not in (5, 8)
             and not has_gate_or_beyond
-            and not portal_ctx.get('is_parent')
+            and not portal_ctx.get('is_readonly')
         )
 
         enquiry_list.append({
@@ -2039,7 +2059,7 @@ def customer_shipment_tracking(request, trip_id):
     closure = Trip_closure_files_Info.objects.filter(tcf_tripnumber=trip.tr_tripnumber).first()
     is_delivered = (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or bool(closure))
     pod_trip_id = trip.id if ((closure and closure.tcf_pod) or trip.tc_pod_attachment) else None
-    track_link = f'/SMS/SMS/customer_track_vehicle/?vehicle={trip.tr_vehiclenumber}&trip_id={trip.id}' if trip.tr_vehiclenumber and not is_delivered else ''
+    track_link = ''
     flow = compute_shipment_flow(enq, trip, va, is_delivered=is_delivered, pod_trip_id=pod_trip_id, track_link=track_link)
 
     return render(request, 'asset_mgt_app/customer_shipment_tracking.html', {
@@ -2415,8 +2435,8 @@ def customer_enquiry_cancel(request, enquiry_id):
     if not customer:
         return redirect('customer_dashboard')
 
-    if portal_ctx['is_parent']:
-        messages.error(request, 'Parent account has read-only access.')
+    if portal_ctx.get('is_readonly'):
+        messages.error(request, 'This account has view-only access.')
         return redirect('customer_enquiry_list')
 
     enquiry = get_portal_enquiry_queryset(customer, portal_ctx).filter(id=enquiry_id).first()
@@ -2618,7 +2638,7 @@ def customer_dmr_report(request):
     page_obj = paginator.get_page(page_number)
 
     # Headers & dynamic rows
-    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or ('brandix' in (customer.cu_name or '').lower())
+    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or portal_ctx['is_manager'] or ('brandix' in (customer.cu_name or '').lower())
     if use_brandix_dmr:
         headers, data_rows = build_brandix_dmr_data(page_obj, hide_commercials=portal_ctx['hide_commercials'])
     else:
@@ -2713,7 +2733,7 @@ def customer_dmr_export_excel(request):
 
     trips = trips.order_by('-effective_dmr_date', '-id').distinct()
 
-    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or ('brandix' in (customer.cu_name or '').lower())
+    use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or portal_ctx['is_manager'] or ('brandix' in (customer.cu_name or '').lower())
     if use_brandix_dmr:
         import openpyxl
         from openpyxl.styles import Font, PatternFill

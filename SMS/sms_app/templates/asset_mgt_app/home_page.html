@@ -1,4 +1,4 @@
-{% extends "asset_mgt_app/base_1.html" %}
+{% extends "asset_mgt_app/base_modern.html" %}
 {% block header_right_extras %}
 <div class="header-alerts d-none d-md-flex">
     <a href="{% url 'wh_e_way_bill_list' %}" class="btn btn-info btn-sm"><i class="fas fa-bullhorn"></i> <span class="badge badge-danger">{{ wh_job_count }}</span></a>
@@ -18,10 +18,27 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <link rel="stylesheet" href="{% static 'home_page.css' %}?v=20261113-0848" />
 <style>
+    :root {
+        --app-header-height: 60px;
+    }
     html, body {
         background-color: #09102b !important;
         color: #e2e8f0;
         overflow-x: hidden;
+    }
+    .header_style_modern {
+        margin-bottom: 0 !important;
+    }
+    .sidenav {
+        top: 60px !important;
+        height: calc(100vh - 60px) !important;
+        background: linear-gradient(180deg, #08102b 0%, #0b1537 100%) !important;
+        background-color: #08102b !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .sidenav .collapsible,
+    .sidenav .content {
+        background-color: transparent !important;
     }
     body > .container-fluid,
     .container-fluid {

@@ -117,26 +117,26 @@
     .wms-brand-title {
         display: flex;
         align-items: center;
-        gap: 6px;
-        font-size: 0.78rem;
+        gap: 5px;
+        font-size: 0.75rem;
         font-weight: 800;
         color: #ffffff;
-        letter-spacing: 0.3px;
+        letter-spacing: 0.2px;
         text-transform: uppercase;
         white-space: nowrap;
         flex-shrink: 0;
     }
 
     .wms-brand-icon {
-        width: 22px;
-        height: 22px;
+        width: 20px;
+        height: 20px;
         background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
         border-radius: 5px;
         display: flex;
         align-items: center;
         justify-content: center;
         color: #fff;
-        font-size: 0.7rem;
+        font-size: 0.68rem;
         box-shadow: 0 0 8px rgba(2, 132, 199, 0.5);
     }
 
@@ -149,7 +149,7 @@
         background: rgba(16, 185, 129, 0.15);
         border: 1px solid rgba(16, 185, 129, 0.4);
         color: #86efac;
-        padding: 1.5px 6px;
+        padding: 1.5px 5px;
         border-radius: 20px;
         letter-spacing: 0.2px;
         white-space: nowrap;
@@ -174,23 +174,25 @@
     .wms-filter-strip {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 3px;
         flex-wrap: nowrap;
         justify-content: flex-end;
         flex: 1;
         min-width: 0;
+        overflow: hidden;
     }
 
     .wms-select-pill {
         background: #0b1537;
         border: 1px solid rgba(56, 189, 248, 0.35);
         border-radius: 5px;
-        padding: 0.1rem 0.35rem;
+        padding: 0.1rem 0.3rem;
         display: flex;
         align-items: center;
-        gap: 0.25rem;
-        height: 26px;
+        gap: 0.2rem;
+        height: 25px;
         box-sizing: border-box;
+        min-width: 0;
     }
 
     .wms-select-pill label {
@@ -206,14 +208,14 @@
         background: transparent !important;
         color: #ffffff !important;
         border: none !important;
-        font-size: 0.72rem;
+        font-size: 0.69rem;
         font-weight: 600;
         outline: none;
         cursor: pointer;
         padding: 0 2px;
         height: 20px;
         line-height: 1;
-        max-width: 110px;
+        max-width: 88px;
     }
 
     .wms-select-pill select option {
@@ -232,11 +234,11 @@
         color: #fff;
         border: 1px solid #38bdf8;
         border-radius: 5px;
-        padding: 0 0.55rem;
+        padding: 0 0.5rem;
         font-size: 0.68rem;
         font-weight: 700;
         cursor: pointer;
-        height: 26px;
+        height: 25px;
         display: inline-flex;
         align-items: center;
         gap: 4px;
@@ -256,7 +258,7 @@
         color: #94a3b8;
         border: 1px solid rgba(56, 189, 248, 0.35);
         border-radius: 5px;
-        padding: 0 0.55rem;
+        padding: 0 0.5rem;
         font-size: 0.68rem;
         font-weight: 700;
         cursor: pointer;
@@ -303,12 +305,12 @@
         background: linear-gradient(145deg, rgba(10, 22, 66, 0.92) 0%, rgba(5, 12, 38, 0.96) 100%);
         border: 1px solid rgba(56, 189, 248, 0.22);
         border-radius: 6px;
-        padding: 0.35rem 0.55rem;
+        padding: 0.30rem 0.50rem;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        min-height: 64px;
-        max-height: 72px;
+        min-height: 62px;
+        max-height: 70px;
         box-shadow: 0 3px 12px rgba(0, 0, 0, 0.38);
         position: relative;
         overflow: hidden;
@@ -341,7 +343,7 @@
     }
 
     .card-label {
-        font-size: 0.62rem;
+        font-size: 0.66rem;
         font-weight: 700;
         text-transform: uppercase;
         color: #94a3b8;
@@ -360,7 +362,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.7rem;
+        font-size: 0.72rem;
         background: rgba(255, 255, 255, 0.08);
         color: var(--card-accent, #38bdf8);
         flex-shrink: 0;
@@ -376,7 +378,7 @@
     }
 
     .card-main-val {
-        font-size: 1.25rem;
+        font-size: 1.28rem;
         font-weight: 800;
         color: #ffffff;
         line-height: 1.1;
@@ -392,23 +394,23 @@
         align-items: center;
         justify-content: space-between;
         width: 100%;
-        font-size: 0.55rem;
+        font-size: 0.60rem;
         gap: 4px;
     }
 
     .card-subtext {
-        color: rgba(255, 255, 255, 0.65);
+        color: rgba(255, 255, 255, 0.72);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         font-weight: 500;
-        font-size: 0.55rem;
+        font-size: 0.60rem;
         flex: 1;
         min-width: 0;
     }
 
     .card-badge {
-        font-size: 0.52rem;
+        font-size: 0.56rem;
         font-weight: 700;
         padding: 1px 5px;
         border-radius: 3px;
@@ -428,7 +430,7 @@
         grid-template-columns: 58% calc(42% - 4px);
         gap: 4px;
         width: 100%;
-        flex: 0.95;
+        flex: 0.94;
         min-height: 0;
         box-sizing: border-box;
         overflow: hidden;
@@ -479,7 +481,7 @@
     }
 
     .panel-title {
-        font-size: 0.76rem;
+        font-size: 0.78rem;
         font-weight: 700;
         color: #ffffff;
         text-transform: uppercase;
@@ -502,7 +504,7 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        font-size: 0.62rem;
+        font-size: 0.66rem;
         color: #94a3b8;
         white-space: nowrap;
         flex-shrink: 0;
@@ -521,9 +523,9 @@
         display: flex;
         align-items: center;
         justify-content: space-around;
-        padding-top: 0.2rem;
+        padding-top: 0.15rem;
         border-top: 1px solid rgba(255, 255, 255, 0.06);
-        font-size: 0.6rem;
+        font-size: 0.65rem;
         color: #94a3b8;
         flex-shrink: 0;
         flex-wrap: wrap;
@@ -532,35 +534,39 @@
 
     .chart-summary-item strong {
         color: #ffffff;
-        font-size: 0.68rem;
+        font-size: 0.72rem;
     }
 
-    /* Storage Unit Allocation Bars - 2 Column Grid with ZERO Vertical Scrolling */
+    /* Storage Unit Allocation Bars - 2 Column Grid fitting all units cleanly */
     .unit-allocation-list {
         flex: 1;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 3px 6px;
-        align-content: stretch;
+        gap: 2px 6px;
+        align-content: start;
         min-height: 0;
-        overflow: hidden !important;
-        padding: 1px 0;
+        overflow-y: auto !important;
+        padding: 0 2px 0 0;
         box-sizing: border-box;
     }
 
     .unit-allocation-list::-webkit-scrollbar {
-        display: none;
+        width: 3px;
+    }
+    .unit-allocation-list::-webkit-scrollbar-thumb {
+        background: rgba(56, 189, 248, 0.35);
+        border-radius: 3px;
     }
 
     .unit-row {
         background: rgba(3, 7, 24, 0.65);
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 4px;
-        padding: 2.5px 5px;
+        padding: 1.5px 5px;
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: 2px;
+        gap: 1px;
         transition: background 0.15s ease, border-color 0.15s ease;
         min-width: 0;
         box-sizing: border-box;
@@ -592,15 +598,15 @@
     }
 
     .unit-stat {
-        color: #94a3b8;
-        font-size: 0.55rem;
+        color: #cbd5e1;
+        font-size: 0.57rem;
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
     }
 
     .unit-progress-bg {
         width: 100%;
-        height: 4.5px;
+        height: 3.5px;
         background: rgba(255, 255, 255, 0.08);
         border-radius: 3px;
         overflow: hidden;
@@ -629,7 +635,7 @@
         background: transparent;
         border: none;
         color: #94a3b8;
-        font-size: 0.58rem;
+        font-size: 0.68rem;
         font-weight: 700;
         padding: 1.5px 7px;
         border-radius: 3px;
@@ -677,7 +683,7 @@
         grid-template-columns: 24% 31% 23% calc(22% - 4px);
         gap: 4px;
         width: 100%;
-        flex: 1.15;
+        flex: 1.20;
         min-height: 0;
         box-sizing: border-box;
         overflow: hidden;
@@ -756,18 +762,18 @@
     }
 
     .step-num {
-        font-size: 0.52rem;
+        font-size: 0.56rem;
         font-weight: 800;
         color: #94a3b8;
     }
 
     .step-icon {
-        font-size: 0.65rem;
+        font-size: 0.70rem;
         opacity: 0.85;
     }
 
     .step-count {
-        font-size: 0.88rem;
+        font-size: 0.94rem;
         font-weight: 800;
         color: #ffffff;
         margin: 0;
@@ -778,7 +784,7 @@
     }
 
     .step-title {
-        font-size: 0.54rem;
+        font-size: 0.59rem;
         font-weight: 700;
         color: #cbd5e1;
         white-space: nowrap;
@@ -787,7 +793,7 @@
     }
 
     .step-sub {
-        font-size: 0.48rem;
+        font-size: 0.52rem;
         color: #94a3b8;
         white-space: nowrap;
         overflow: hidden;
@@ -801,6 +807,7 @@
         min-height: 0;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(6, minmax(0, 1fr));
         gap: 2px 4px;
         align-content: stretch;
         overflow: hidden;
@@ -812,11 +819,12 @@
         background: rgba(3, 7, 24, 0.65);
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 4px;
-        padding: 1.5px 4px;
+        padding: 1px 4px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         min-width: 0;
+        min-height: 0;
         box-sizing: border-box;
         transition: background 0.15s ease, border-color 0.15s ease;
     }
@@ -836,7 +844,7 @@
     }
 
     .dockops-cell-title {
-        font-size: 0.55rem;
+        font-size: 0.59rem;
         font-weight: 700;
         color: #ffffff;
         white-space: nowrap;
@@ -849,7 +857,7 @@
     }
 
     .dockops-cell-sub {
-        font-size: 0.46rem;
+        font-size: 0.50rem;
         color: #94a3b8;
         white-space: nowrap;
         overflow: hidden;
@@ -867,7 +875,7 @@
     }
 
     .dockops-cell-val {
-        font-size: 0.62rem;
+        font-size: 0.66rem;
         font-weight: 800;
         color: #38bdf8;
         line-height: 1;
@@ -877,17 +885,17 @@
         width: 100%;
         height: 100%;
         border-collapse: collapse;
-        font-size: 0.6rem;
+        font-size: 0.64rem;
         color: #cbd5e1;
         table-layout: fixed;
     }
 
     .wms-mini-table th {
-        font-size: 0.52rem;
+        font-size: 0.56rem;
         text-transform: uppercase;
         color: #94a3b8;
         font-weight: 700;
-        padding: 3px 4px;
+        padding: 2px 3px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         white-space: nowrap;
         overflow: hidden;
@@ -896,9 +904,9 @@
     }
 
     .wms-mini-table td {
-        padding: 3px 4px;
+        padding: 1.5px 3px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-        line-height: 1.2;
+        line-height: 1.1;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -927,8 +935,8 @@
         display: flex;
         align-items: center;
         justify-content: space-around;
-        padding: 5px 8px;
-        margin-top: 4px;
+        padding: 3px 6px;
+        margin-top: 2px;
         border-top: 1px solid rgba(255, 255, 255, 0.08);
         background: rgba(3, 7, 24, 0.55);
         border-radius: 4px;
@@ -940,11 +948,11 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 2px;
+        gap: 1px;
     }
 
     .compliance-kpi-lbl {
-        font-size: 0.55rem;
+        font-size: 0.58rem;
         color: #94a3b8;
         text-transform: uppercase;
         font-weight: 700;
@@ -954,18 +962,18 @@
     }
 
     .compliance-kpi-val {
-        font-size: 0.78rem;
+        font-size: 0.80rem;
         font-weight: 800;
-        line-height: 1.15;
+        line-height: 1.1;
     }
 
     /* Billing & Revenue Realization Strip - Fills space wisely with visual progress */
     .revenue-realization-box {
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        padding: 4px 8px;
-        margin-top: 4px;
+        gap: 2px;
+        padding: 3px 6px;
+        margin-top: 2px;
         border-top: 1px solid rgba(255, 255, 255, 0.08);
         background: rgba(3, 7, 24, 0.55);
         border-radius: 4px;
@@ -976,13 +984,15 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 0.56rem;
+        font-size: 0.58rem;
         color: #94a3b8;
+        white-space: nowrap;
+        gap: 4px;
     }
 
     .realization-segmented-bar {
         width: 100%;
-        height: 5.5px;
+        height: 5px;
         background: rgba(255, 255, 255, 0.08);
         border-radius: 3px;
         overflow: hidden;
@@ -1006,8 +1016,9 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 0.54rem;
+        font-size: 0.58rem;
         color: #cbd5e1;
+        white-space: nowrap;
     }
 
     .realization-bar-footer strong {
@@ -1221,7 +1232,7 @@
         <!-- Brand & Live Pulse -->
         <div class="wms-brand-title">
             <div class="wms-brand-icon"><i class="fas fa-warehouse"></i></div>
-            <span>WMS Operations Center</span>
+            <span>WMS Operations</span>
             <div class="live-pulse-badge">
                 <span class="pulse-dot"></span>
                 <span id="header-branch-pill">{{ default_branch_id|default:"BVM MAA" }}</span>
@@ -1314,7 +1325,7 @@
             </div>
             <div class="card-val-row">
                 <span class="card-main-val" id="kpi-inbound-val">0</span>
-                <span style="font-size:0.65rem; color:#94a3b8; font-weight:600;">GRN Jobs</span>
+                <span style="font-size:0.68rem; color:#94a3b8; font-weight:600;">GRN Jobs</span>
             </div>
             <div class="card-bottom-row">
                 <span class="card-subtext" id="kpi-inbound-sub">0 Trucks Arrived</span>
@@ -1330,7 +1341,7 @@
             </div>
             <div class="card-val-row">
                 <span class="card-main-val" id="kpi-inventory-val">0</span>
-                <span style="font-size:0.65rem; color:#94a3b8; font-weight:600;">Lots</span>
+                <span style="font-size:0.68rem; color:#94a3b8; font-weight:600;">Lots</span>
             </div>
             <div class="card-bottom-row">
                 <span class="card-subtext" id="kpi-inventory-sub">0 Pcs · 0 CBM</span>
@@ -1346,7 +1357,7 @@
             </div>
             <div class="card-val-row">
                 <span class="card-main-val" id="kpi-occupancy-val" style="color:#fde68a;">0.0%</span>
-                <span style="font-size:0.65rem; color:#94a3b8; font-weight:600;">Capacity</span>
+                <span style="font-size:0.68rem; color:#94a3b8; font-weight:600;">Capacity</span>
             </div>
             <div class="card-bottom-row">
                 <span class="card-subtext" id="kpi-occupancy-sub">0 / 0 Sq.Ft</span>
@@ -1362,7 +1373,7 @@
             </div>
             <div class="card-val-row">
                 <span class="card-main-val" id="kpi-dispatch-val" style="color:#86efac;">0</span>
-                <span style="font-size:0.65rem; color:#94a3b8; font-weight:600;">Dispatched</span>
+                <span style="font-size:0.68rem; color:#94a3b8; font-weight:600;">Dispatched</span>
             </div>
             <div class="card-bottom-row">
                 <span class="card-subtext" id="kpi-dispatch-sub">0 Outward Orders</span>
@@ -1378,7 +1389,7 @@
             </div>
             <div class="card-val-row">
                 <span class="card-main-val" id="kpi-safety-val" style="color:#d8b4fe;">100%</span>
-                <span style="font-size:0.65rem; color:#94a3b8; font-weight:600;">Damage-Free</span>
+                <span style="font-size:0.68rem; color:#94a3b8; font-weight:600;">Damage-Free</span>
             </div>
             <div class="card-bottom-row">
                 <span class="card-subtext" id="kpi-safety-sub">0 Audits Passed</span>
@@ -1393,7 +1404,7 @@
                 <div class="card-icon-box"><i class="fas fa-coins"></i></div>
             </div>
             <div class="card-val-row">
-                <span class="card-main-val" id="kpi-revenue-val" style="color:#f3e8ff; font-size:1.25rem;">₹ 0.00</span>
+                <span class="card-main-val" id="kpi-revenue-val" style="color:#f3e8ff; font-size:1.28rem;">₹ 0.00</span>
             </div>
             <div class="card-bottom-row">
                 <span class="card-subtext" id="kpi-revenue-sub">₹ 0 Billed (0%)</span>
@@ -1412,7 +1423,7 @@
                 </div>
                 <div class="panel-extra">
                     <span><i class="fas fa-square" style="color:#38bdf8;"></i> Inbound</span>
-                    <span><i class="fas fa-square" style="color:#10b981;"></i> Outbound</span>
+                    <span><i class="fas fa-square" style="color:#f59e0b;"></i> Outbound</span>
                 </div>
             </div>
 
@@ -1473,7 +1484,7 @@
                 <div class="panel-title">
                     <i class="fas fa-stream"></i> Inventory Movement Pipeline
                 </div>
-                <span class="live-pulse-badge" style="font-size:0.5rem;"><i class="fas fa-check-circle"></i> Live Sync</span>
+                <span class="live-pulse-badge" style="font-size:0.62rem;"><i class="fas fa-check-circle"></i> Live Sync</span>
             </div>
 
             <div class="pipeline-grid" id="pipeline-steps-container">
@@ -1520,9 +1531,9 @@
             <div style="flex:1; min-height:0; overflow:hidden;">
                 <table class="wms-mini-table">
                     <colgroup>
-                        <col style="width: 58%;">
-                        <col style="width: 17%;">
-                        <col style="width: 25%;">
+                        <col style="width: 54%;">
+                        <col style="width: 14%;">
+                        <col style="width: 32%;">
                     </colgroup>
                     <thead>
                         <tr>
@@ -1556,7 +1567,7 @@
                 <div class="panel-title">
                     <i class="fas fa-file-invoice-dollar"></i> Billing & Revenue
                 </div>
-                <span class="panel-extra" id="rev-total-pill" style="color:#38bdf8; font-weight:800; font-size:0.65rem;">₹ 0.00</span>
+                <span class="panel-extra" id="rev-total-pill" style="color:#38bdf8; font-weight:800; font-size:0.70rem;">₹ 0.00</span>
             </div>
 
             <div style="flex:1; min-height:0; overflow:hidden;">
@@ -1718,12 +1729,12 @@ $(document).ready(function() {
 
         // Gradient fills
         const gradInbound = ctx.createLinearGradient(0, 0, 0, 180);
-        gradInbound.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+        gradInbound.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
         gradInbound.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
 
         const gradOutbound = ctx.createLinearGradient(0, 0, 0, 180);
-        gradOutbound.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
-        gradOutbound.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+        gradOutbound.addColorStop(0, 'rgba(245, 158, 11, 0.35)');
+        gradOutbound.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
 
         throughputChart = new Chart(ctx, {
             type: 'line',
@@ -1735,24 +1746,24 @@ $(document).ready(function() {
                         data: chartData.inward,
                         borderColor: '#38bdf8',
                         backgroundColor: gradInbound,
-                        borderWidth: 2,
+                        borderWidth: 2.5,
                         tension: 0.35,
                         fill: true,
-                        pointRadius: 2,
+                        pointRadius: 2.5,
                         pointHoverRadius: 5,
                         pointBackgroundColor: '#38bdf8',
                     },
                     {
                         label: 'Outbound Dispatched',
                         data: chartData.outward,
-                        borderColor: '#10b981',
+                        borderColor: '#f59e0b',
                         backgroundColor: gradOutbound,
-                        borderWidth: 2,
+                        borderWidth: 2.5,
                         tension: 0.35,
                         fill: true,
-                        pointRadius: 2,
+                        pointRadius: 2.5,
                         pointHoverRadius: 5,
-                        pointBackgroundColor: '#10b981',
+                        pointBackgroundColor: '#f59e0b',
                     }
                 ]
             },
@@ -1766,19 +1777,19 @@ $(document).ready(function() {
                         backgroundColor: 'rgba(3, 7, 24, 0.95)',
                         borderColor: '#38bdf8',
                         borderWidth: 1,
-                        titleFont: { size: 10, weight: 'bold' },
-                        bodyFont: { size: 9 },
-                        padding: 7,
+                        titleFont: { size: 12, weight: 'bold' },
+                        bodyFont: { size: 11 },
+                        padding: 8,
                     }
                 },
                 scales: {
                     x: {
                         grid: { color: 'rgba(255, 255, 255, 0.04)' },
-                        ticks: { color: '#94a3b8', font: { size: 8 } }
+                        ticks: { color: '#cbd5e1', font: { size: 9 } }
                     },
                     y: {
                         grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                        ticks: { color: '#94a3b8', font: { size: 8 } }
+                        ticks: { color: '#cbd5e1', font: { size: 9 } }
                     }
                 }
             }
@@ -1859,7 +1870,7 @@ $(document).ready(function() {
         bays.forEach(function(b) {
             const displayName = b.bay_name || ('Bay ' + b.raw_name);
             const isOver = b.percentage > 100;
-            const overBadge = isOver ? `<span class="card-badge badge-red" style="font-size:0.46rem; padding:0 3px;">Over-Cap</span>` : '';
+            const overBadge = isOver ? `<span class="card-badge badge-red" style="font-size:0.56rem; padding:0 3px;">Over-Cap</span>` : '';
             html += `
                 <div class="unit-row" data-bay-id="${b.bay_id}" style="cursor: pointer;" title="Click to filter by ${displayName}: ${b.occ_area} occupied of ${b.tot_area} (${b.percentage}%)">
                     <div class="unit-row-top">
@@ -1937,14 +1948,14 @@ $(document).ready(function() {
                 <div class="dockops-cell-card" title="${o.particular}: ${o.count} (${o.type}) - ${o.status}">
                     <div class="dockops-cell-left">
                         <div class="dockops-cell-title">
-                            <i class="fas ${o.icon} text-info" style="font-size:0.5rem; flex-shrink:0;"></i>
+                            <i class="fas ${o.icon} text-info" style="font-size:0.54rem; flex-shrink:0;"></i>
                             <span>${o.particular}</span>
                         </div>
                         <div class="dockops-cell-sub">${o.type}</div>
                     </div>
                     <div class="dockops-cell-right">
                         <span class="dockops-cell-val">${o.count}</span>
-                        <span class="card-badge ${pillClass}" style="padding:0.5px 3px; font-size:0.46rem;">${o.status}</span>
+                        <span class="card-badge ${pillClass}" style="padding:0.5px 3px; font-size:0.49rem;">${o.status}</span>
                     </div>
                 </div>
             `;
@@ -1970,7 +1981,7 @@ $(document).ready(function() {
                         <div style="font-weight:700; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                             <i class="fas ${c.icon} text-info" style="width:13px;"></i> ${c.parameter}
                         </div>
-                        <div style="font-size:0.48rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.sub}</div>
+                        <div style="font-size:0.52rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.sub}</div>
                     </td>
                     <td class="num-col" style="color:#ffffff;">${c.count}</td>
                     <td class="center-col"><span class="card-badge ${pillClass}">${c.status}</span></td>

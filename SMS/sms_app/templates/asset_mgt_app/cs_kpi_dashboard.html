@@ -1953,10 +1953,10 @@ $(document).ready(function() {
                 let aVal = row.achieved !== undefined ? row.achieved : '0';
                 subtext = `<span>Total C-Notes: <strong>${totalCnotes}</strong></span><span>Ready: <strong>${aVal}</strong></span>`;
             } else if (idx === 2) {
-                let totalCnotes = row.cnotes_count !== undefined ? row.cnotes_count : (row.target || '0');
+                let totalClosed = row.closed_trips_count !== undefined ? row.closed_trips_count : (row.cnotes_count !== undefined ? row.cnotes_count : (row.target || '0'));
                 let matchAchieved = (typeof row.achieved === 'string') ? row.achieved.match(/\((\d+)\)/) : null;
                 let aVal = matchAchieved ? matchAchieved[1] : (row.achieved !== undefined ? row.achieved : '0');
-                subtext = `<span>Total C-Notes: <strong>${totalCnotes}</strong></span><span>Scanned: <strong>${aVal}</strong></span>`;
+                subtext = `<span>Closed Trips: <strong>${totalClosed}</strong></span><span>Scanned: <strong>${aVal}</strong></span>`;
             }
 
             let slaBadgeHtml = '';
