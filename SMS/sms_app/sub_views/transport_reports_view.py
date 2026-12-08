@@ -2346,7 +2346,7 @@ def invoice_pending_report_ajax_view(request):
     search_value = request.GET.get('search[value]', '').strip()
 
     # Custom filter params (passed via AJAX data function)
-    customer_id = request.GET.get('dmr_customer', '').strip()
+    customer_id = (request.GET.get('customer') or request.GET.get('dmr_customer') or '').strip()
     dept_id = request.GET.get('customer_department', '').strip()
     from_date = request.GET.get('from_date', '').strip()
     to_date = request.GET.get('to_date', '').strip()
@@ -9974,7 +9974,7 @@ def invoice_pending_report_export_view(request):
     from collections import defaultdict
     import datetime
 
-    customer_id = request.GET.get('dmr_customer', '').strip()
+    customer_id = (request.GET.get('customer') or request.GET.get('dmr_customer') or '').strip()
     dept_id = request.GET.get('customer_department', '').strip()
     from_date = request.GET.get('from_date', '').strip()
     to_date = request.GET.get('to_date', '').strip()
@@ -10019,6 +10019,12 @@ def invoice_pending_report_export_view(request):
         'tr_reportedlocation',
         'tc_financestatus',
     )
+
+    if customer_id:
+        try:
+            trips = trips.filter(tr_enquirynumber__en_customername_id=int(customer_id))
+        except ValueError:
+            pass
 
     if branch_id:
         try:

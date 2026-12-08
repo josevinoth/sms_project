@@ -62,14 +62,6 @@
                             {% render_field form.exp_ext_vehicle_source id="exp_ext_vehicle_source" class="form-control form-control-modern" %}
                         </div>
                         <div class="form-group-modern mb-2">
-                            <label class="form-label-modern font-weight-bold">Department</label>
-                            <select name="exp_ext_department" id="exp_ext_department" class="form-control form-control-modern">
-                                <option value="">--Select--</option>
-                                <option value="M-Dept"{% if form.instance.exp_ext_department == 'M-Dept' %} selected{% endif %}>M-Dept</option>
-                                <option value="B-Dept"{% if form.instance.exp_ext_department == 'B-Dept' %} selected{% endif %}>B-Dept</option>
-                            </select>
-                        </div>
-                        <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Vehicle Number</label>
                             {% render_field form.exp_ext_vehicle_number id="exp_ext_vehicle_number" class="form-control form-control-modern" %}
                         </div>
@@ -79,6 +71,14 @@
                             {% render_field form.exp_ext_unit id="exp_ext_unit" class="form-control form-control-modern disable_a_href" %}
                         </div>
                         {% endif %}
+                        <div class="form-group-modern mb-2">
+                            <label class="form-label-modern font-weight-bold">Department</label>
+                            <select name="exp_ext_department" id="exp_ext_department" class="form-control form-control-modern">
+                                <option value="">--Select--</option>
+                                <option value="M-Dept"{% if form.instance.exp_ext_department == 'M-Dept' %} selected{% endif %}>M-Dept</option>
+                                <option value="B-Dept"{% if form.instance.exp_ext_department == 'B-Dept' %} selected{% endif %}>B-Dept</option>
+                            </select>
+                        </div>
                         <div class="form-group-modern mb-2">
                             <label class="form-label-modern font-weight-bold">Amount</label>
                             {% render_field form.exp_ext_amount id="exp_ext_amount" class="form-control form-control-modern" %}
@@ -176,36 +176,46 @@
         fetchCustomerDetails();
 
         function toggleTransFields(changedField) {
-            var vehicleSource = $('#exp_ext_vehicle_source').val();
-            var department = $('#exp_ext_department').val();
+            var vehicleSource = $('#exp_ext_vehicle_source').length ? ($('#exp_ext_vehicle_source').val() || "") : "";
+            var unitVal = $('#exp_ext_unit').length ? ($('#exp_ext_unit').val() || "") : "";
+            var hasUnit = unitVal !== "" && unitVal !== "0";
+            var department = $('#exp_ext_department').val() || "";
             
             if (changedField === 'department' && department !== "") {
-                $('#exp_ext_vehicle_source').val("");
+                if ($('#exp_ext_vehicle_source').length) $('#exp_ext_vehicle_source').val("");
+                if ($('#exp_ext_unit').length) $('#exp_ext_unit').val("0");
             }
             
             if (changedField === 'source' && vehicleSource !== "") {
                 $('#exp_ext_department').val("");
             }
-            
-            vehicleSource = $('#exp_ext_vehicle_source').val();
-            department = $('#exp_ext_department').val();
-            
-            if (vehicleSource !== "") {
-                $('#exp_ext_department').prop('disabled', true);
-                $('#exp_ext_department').addClass('disable_a_href');
-            } else {
-                $('#exp_ext_department').prop('disabled', false);
-                $('#exp_ext_department').removeClass('disable_a_href');
+
+            if (changedField === 'unit' && hasUnit) {
+                $('#exp_ext_department').val("");
             }
             
-            if (department !== "") {
-                $('#exp_ext_vehicle_source').prop('disabled', true).addClass('disable_a_href');
+            vehicleSource = $('#exp_ext_vehicle_source').length ? ($('#exp_ext_vehicle_source').val() || "") : "";
+            unitVal = $('#exp_ext_unit').length ? ($('#exp_ext_unit').val() || "") : "";
+            hasUnit = unitVal !== "" && unitVal !== "0";
+            department = $('#exp_ext_department').val() || "";
+            
+            if (vehicleSource !== "" || hasUnit) {
+                $('#exp_ext_department').prop('disabled', true).addClass('disable_a_href');
             } else {
-                $('#exp_ext_vehicle_source').prop('disabled', false).removeClass('disable_a_href');
+                $('#exp_ext_department').prop('disabled', false).removeClass('disable_a_href');
+            }
+            
+            if ($('#exp_ext_vehicle_source').length) {
+                if (department !== "") {
+                    $('#exp_ext_vehicle_source').prop('disabled', true).addClass('disable_a_href');
+                } else {
+                    $('#exp_ext_vehicle_source').prop('disabled', false).removeClass('disable_a_href');
+                }
             }
         }
 
         $('#exp_ext_vehicle_source').change(function() { toggleTransFields('source'); });
+        $('#exp_ext_unit').change(function() { toggleTransFields('unit'); });
         $('#exp_ext_department').change(function() { toggleTransFields('department'); });
         toggleTransFields();
     });
