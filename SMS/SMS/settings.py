@@ -53,7 +53,6 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'sms_app',
     'crispy_forms',
-    'crispy_bootstrap5',
     'widget_tweaks',
     'smart_selects',
     'django_extensions',
@@ -61,7 +60,7 @@ INSTALLED_APPS = [
     'chatbot_api',
 ]
 
-CRISPY_TEMPLATE_PACK = 'bootstrap5'
+CRISPY_TEMPLATE_PACK = 'bootstrap4'
 USE_DJANGO_JQUERY = True
 
 MIDDLEWARE = [
@@ -101,9 +100,9 @@ WSGI_APPLICATION = 'SMS.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'sms_001',
+        'NAME': 'asset_mgt_002',
         'USER': 'postgres',
-        'PASSWORD': 'bhav2006',
+        'PASSWORD': '244613',
         'HOST': 'localhost',
     }
 }

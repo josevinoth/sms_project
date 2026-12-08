@@ -557,7 +557,23 @@ def chatbot_response(request):
             is_staff=is_staff
         )
 
-        # Ollama response with session conversation memory
+        # Layer 2: Dynamic AI Text-to-ORM pipeline (Nomic + Gemma + query_validator)
+        if reply is None and is_staff:
+            try:
+                from sms_app.chatbot.chatbot_views import chatbot_response as ai_chatbot_response
+                ai_http_resp = ai_chatbot_response(request)
+                if ai_http_resp.status_code == 200:
+                    ai_payload = json.loads(ai_http_resp.content.decode("utf-8"))
+                    ai_answer = ai_payload.get("answer", "")
+                    if ai_answer and not ai_answer.startswith((
+                        "I'm sorry, I couldn't understand",
+                        "Something went wrong.",
+                    )):
+                        reply = ai_answer
+            except Exception as ai_error:
+                print("AI Query Pipeline Fallback Error:", ai_error)
+
+        # Layer 3: General Ollama response with session conversation memory
         if reply is None:
 
             history = request.session.get(
