@@ -55,12 +55,9 @@
                 <td> {{goodsinfo.wh_goods_status}}</td>
                 <td>
                     <div class="d-flex justify-content-center gap-1">
-                        <form action="{% url 'goods_qr_id' goodsinfo.id %}" method="post">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-warning ">
-                                <i class="fas fa-qrcode"></i>
-                            </button>
-                        </form>
+                        <a href="{% url 'goods_qr_id' goodsinfo.id %}" target="_blank" class="btn btn-warning" title="View / Print QR Code">
+                            <i class="fas fa-qrcode"></i>
+                        </a>
                     </div>
                 </td>
                 <td>

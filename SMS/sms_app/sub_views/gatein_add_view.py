@@ -15,7 +15,7 @@ from xhtml2pdf import pisa
 from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id, get_base64_image
 from ..forms import GateinaddForm
 from django.contrib.auth.decorators import login_required
-from ..models import VehicletypeInfo,Pregateintruckinfo,Location_info,Gatein_info,Loadingbay_Info,DamagereportInfo,Warehouse_goods_info,DamagereportImages,Gatein_pre_info
+from ..models import VehicletypeInfo,Pregateintruckinfo,Location_info,Gatein_info,Loadingbay_Info,Loadingbayimages_Info,DamagereportInfo,Warehouse_goods_info,DamagereportImages,Gatein_pre_info
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import JsonResponse, HttpResponse
 from ..models import User_extInfo
@@ -177,6 +177,12 @@ def gatein_add(request, gatein_id=0):
                 wh_job_num_next = generate_next_number(Gatein_info, 'gatein_job_no', prefix, 6)
 
                 Gatein_info.objects.filter(id=instance.id).update(gatein_job_no=wh_job_num_next)
+                Loadingbay_Info.objects.filter(lb_job_no=wh_job_num_next).update(
+                    lb_stock_invoice_value=instance.gatein_invoice_value or 0.0,
+                    lb_stock_invoice_currency=instance.gatein_invoice_currency,
+                    lb_stock_currency_con=instance.gatein_currency_con or 1.0,
+                    lb_stock_amount_in=instance.gatein_amount_in or 0.0,
+                )
                 messages.success(request, 'Record Updated Successfully')
                 # job_id = Gatein_info.objects.get(gatein_job_no=wh_job_num_next).id
                 url = 'gatein_update/' + str(instance.id)
@@ -200,6 +206,12 @@ def gatein_add(request, gatein_id=0):
                     wh_job_num_next = generate_next_number(Gatein_info, 'gatein_job_no', prefix, 6)
                     instance.gatein_job_no = wh_job_num_next
                 instance.save()
+                Loadingbay_Info.objects.filter(lb_job_no=instance.gatein_job_no).update(
+                    lb_stock_invoice_value=instance.gatein_invoice_value or 0.0,
+                    lb_stock_invoice_currency=instance.gatein_invoice_currency,
+                    lb_stock_currency_con=instance.gatein_currency_con or 1.0,
+                    lb_stock_amount_in=instance.gatein_amount_in or 0.0,
+                )
 
                 # Sync customer & customer model to all existing warehouse goods and dispatches for this job
                 if instance.gatein_job_no and instance.gatein_customer:
@@ -446,6 +458,10 @@ def gatein_upload_attachment(request, pk, att_type):
             instance.gatein_invoice_att = uploaded_file
 
         instance.save()
+        if att_type == 'invoice':
+            Loadingbayimages_Info.objects.filter(
+                Q(lbimg_job_no=str(instance.id)) | Q(lbimg_job_no=instance.gatein_job_no)
+            ).update(lbimg_inward_pod=instance.gatein_invoice_att)
         messages.success(request, 'Attachment uploaded successfully.')
     else:
         messages.error(request, 'Attachment upload failed. Please try again.')
@@ -521,8 +537,16 @@ def gatein_list_ajax(request):
             order_by = f"-{order_by}"
         queryset = queryset.order_by(order_by)
 
+    page_items = list(queryset[start:start+length])
+    item_keys = [str(item.id) for item in page_items] + [item.gatein_job_no for item in page_items if item.gatein_job_no]
+    lb_pod_map = {
+        str(lb.lbimg_job_no): lb.lbimg_inward_pod
+        for lb in Loadingbayimages_Info.objects.filter(lbimg_job_no__in=item_keys)
+        if lb.lbimg_inward_pod
+    }
+
     data = []
-    for item in queryset[start:start+length]:
+    for item in page_items:
         update_url = reverse('gatein_update', args=[item.id])
         delete_url = reverse('gatein_delete', args=[item.id])
         csrf_token = request.COOKIES.get('csrftoken', '')
@@ -538,8 +562,9 @@ def gatein_list_ajax(request):
         
         # Attachments
         inward_pod = ''
-        if item.gatein_invoice_att:
-            url = item.gatein_invoice_att.url
+        pod_file = item.gatein_invoice_att or lb_pod_map.get(item.gatein_job_no) or lb_pod_map.get(str(item.id))
+        if pod_file:
+            url = pod_file.url
             upload_url = reverse('gatein_upload_attachment', args=[item.id, 'invoice'])
             inward_pod = f'''<div style="width: 100px; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; flex-direction: column; background: transparent;">
                 <a href="{url}" target="_blank" style="background: #38bdf8; color: #ffffff; border: none; padding: 7px 0; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; text-decoration: none; text-align: center; display: block; width: 100%; line-height: 1.2;">VIEW</a>

@@ -24,6 +24,7 @@ from .send_department_email import send_department_email
 from ..sub_models.damagereport_mod import DamagereportInfo
 from ..sub_models.loadingbay_mod import Loadingbay_Info
 from ..sub_models.transporter_mod import Transporter_name
+from ..sub_models.user_ext_mod import User_extInfo
 from django.utils import timezone
 
 from django.views.decorators.cache import never_cache
@@ -39,12 +40,15 @@ def pregateintruck_add(request, pregateintruck_id=0):
         pregateintruck = get_object_or_404(Pregateintruckinfo, pk=pregateintruck_id)
         gatein_num_id = pregateintruck.pregatein_number_id
         request.session['gatein_num_id'] = gatein_num_id
+        pre_obj = Gatein_pre_info.objects.filter(id=gatein_num_id).first()
     else:
         gatein_num_id = request.session.get('gatein_num_id')
         if not gatein_num_id:
             messages.error(request, 'Session expired or missing Gate In Number. Please search again.')
             return redirect('/SMS/pre_gatein_search/')
-        if Pregateintruckinfo.objects.filter(pregatein_number_id=gatein_num_id).exists():
+        pre_obj = Gatein_pre_info.objects.filter(id=gatein_num_id).first()
+        is_multi_truck = pre_obj and pre_obj.gatein_pre_customer_type_id in (2, 3)
+        if not is_multi_truck and Pregateintruckinfo.objects.filter(pregatein_number_id=gatein_num_id).exists():
             messages.warning(request, 'Only one truck can be added per Pre-Gate-In.')
             return redirect(f'/SMS/gatein_pre_update/{gatein_num_id}/')
             
@@ -61,7 +65,10 @@ def pregateintruck_add(request, pregateintruck_id=0):
 
     if request.method == "GET":
         if pregateintruck_id == 0:
-            form = PregateintruckForm(initial={'pregatein_number': gatein_num_id})
+            initial_data = {'pregatein_number': gatein_num_id}
+            if pre_obj and pre_obj.gatein_pre_customer_id:
+                initial_data['pregatein_customer'] = pre_obj.gatein_pre_customer_id
+            form = PregateintruckForm(initial=initial_data)
             truck = None
             high_value_check = None
             email_enable = False
@@ -70,13 +77,21 @@ def pregateintruck_add(request, pregateintruck_id=0):
         else:
             pregateintruck = get_object_or_404(Pregateintruckinfo, pk=pregateintruck_id)
             truck = pregateintruck
-            form = PregateintruckForm(instance=pregateintruck)
+            edit_initial = {}
+            if not pregateintruck.pregatein_customer_id and pre_obj and pre_obj.gatein_pre_customer_id:
+                edit_initial['pregatein_customer'] = pre_obj.gatein_pre_customer_id
+            form = PregateintruckForm(instance=pregateintruck, initial=edit_initial)
             request.session['ses_pregateintruck_id'] = pregateintruck_id
             high_value_check = getattr(pregateintruck, 'pregatein_high_value_id', None)
 
             invoice_count = int(truck.pregatein_invoice_ref or 0)
             job_count = Gatein_info.objects.filter(gatein_truck_number_n=truck).count()
             email_enable = (invoice_count == job_count)
+
+        user_ext = User_extInfo.objects.select_related('department', 'emp_organisation').filter(user=request.user).first()
+        dept_name = (user_ext.department.dept_name or '').strip().lower() if user_ext and user_ext.department else ''
+        org_name = str(user_ext.emp_organisation or '').strip().lower() if user_ext and user_ext.emp_organisation else ''
+        hide_storage_cost = (dept_name == 'operations' and 'storage' in org_name)
 
         context = {
             'form': form,
@@ -92,6 +107,8 @@ def pregateintruck_add(request, pregateintruck_id=0):
             'email_enable': email_enable,
             'invoice_count': invoice_count,
             'job_count': job_count,
+            'pre_customer_locked': bool((pre_obj and pre_obj.gatein_pre_customer_id) or (pregateintruck_id != 0 and pregateintruck.pregatein_customer_id)),
+            'hide_storage_cost': hide_storage_cost,
         }
         return render(request, "asset_mgt_app/pregateintruck_add.html", context)
 
@@ -108,6 +125,8 @@ def pregateintruck_add(request, pregateintruck_id=0):
             form = PregateintruckForm(request.POST)
             if form.is_valid():
                 pregateintruck = form.save(commit=False)
+                if pre_obj and pre_obj.gatein_pre_customer_id:
+                    pregateintruck.pregatein_customer_id = pre_obj.gatein_pre_customer_id
 
                 # Process driver signature
                 driver_data = request.POST.get('driver_signature_data')

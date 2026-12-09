@@ -140,6 +140,10 @@
                             {% render_field damagereport_form.dam_wh_job_num id="dam_wh_job_num" value=request.session.ses_gatein_id_nam class="form-control form-control-modern" readonly=True %}
                         </div>
                         <div class="form-group-modern">
+                            <label class="form-label-modern">Shipper Invoice</label>
+                            <input type="text" class="form-control form-control-modern disable_a_href" value="{{ gatein_list.0.gatein_invoice|default:'—' }}" readonly tabindex="-1">
+                        </div>
+                        <div class="form-group-modern">
                             <label class="form-label-modern">GRN Number</label>
                             {% render_field damagereport_form.dam_GRN_num id="grn_num" class="form-control form-control-modern" readonly="True"%}
                         </div>

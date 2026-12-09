@@ -1,5 +1,5 @@
 from django.db import models
-from ..models import Stock_type,MyUser,StatusList,Pregateintruckinfo,CustomerInfo,TrbusinesstypeInfo,CustomerdepartmentInfo,Gatein_pre_info,GstexcemptionInfo,YesNoInfo
+from ..models import Stock_type,MyUser,StatusList,Pregateintruckinfo,CustomerInfo,TrbusinesstypeInfo,CustomerdepartmentInfo,Gatein_pre_info,GstexcemptionInfo,YesNoInfo,Currency_type
 
 def user_directory_path(instance, filename):
     return 'gateinImages/{0}/{1}'.format(instance.gatein_job_no, filename)
@@ -50,6 +50,10 @@ class Gatein_info(models.Model):
     gatein_GST = models.CharField(blank=True, null=True)
     gatein_GST_percent = models.FloatField(blank=True, null=True)
     gatein_so_number = models.CharField(max_length=50, blank=True, null=True)
+    gatein_invoice_value = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_invoice_currency = models.ForeignKey(Currency_type, on_delete=models.SET_NULL, blank=True, null=True)
+    gatein_currency_con = models.FloatField(blank=True, null=True, default=1.0)
+    gatein_amount_in = models.FloatField(blank=True, null=True, default=0.0)
     class Meta:
         ordering = ["gatein_job_no"]
 

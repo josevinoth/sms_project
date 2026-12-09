@@ -59,6 +59,20 @@
                             <label class="form-label-modern field-label d-block">Branch</label>
                             {% render_field gatein_pre_form.gatein_pre_branch class="form-control form-control-modern" id="gatein_pre_branch" %}
                         </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group form-group-modern mb-3">
+                                    <label class="form-label-modern field-label d-block">Customer Name</label>
+                                    {% render_field gatein_pre_form.gatein_pre_customer class="form-control form-control-modern" id="gatein_pre_customer" %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group form-group-modern mb-3">
+                                    <label class="form-label-modern field-label d-block">Customer Model</label>
+                                    {% render_field gatein_pre_form.gatein_pre_customer_type class="form-control form-control-modern disable_a_href" id="gatein_pre_customer_type" tabindex="-1" style="background-color: #e9ecef; pointer-events: none;" %}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -169,7 +183,39 @@
 			statusDropdown.style.opacity = '0.85';
 			statusDropdown.title = 'Status is locked until all ' + truckCount + ' truck job(s) are created. Currently ' + jobCount + ' job(s) exist.';
 		}
+
+		// --- Customer Name -> Auto-populate Customer Model ---
+		if ($.fn.select2) {
+			$('#gatein_pre_customer').select2({
+				width: '100%',
+				placeholder: '--Select--',
+				allowClear: true
+			});
+		}
+
+		function updateGateinPreCustomerModel(customerId) {
+			if (!customerId) {
+				$('#gatein_pre_customer_type').val('');
+				return;
+			}
+			$.ajax({
+				url: "{% url 'load_pregatein_storage_rate' %}",
+				data: { 'customer_id': customerId },
+				success: function(data) {
+					$('#gatein_pre_customer_type').val(data.customer_type_id || '');
+				}
+			});
+		}
+
+		$('#gatein_pre_customer').on('change', function() {
+			updateGateinPreCustomerModel($(this).val());
+		});
+
+		if ($('#gatein_pre_customer').val() && !$('#gatein_pre_customer_type').val()) {
+			updateGateinPreCustomerModel($('#gatein_pre_customer').val());
+		}
 	});
+</script>
 
 
 

@@ -20,6 +20,11 @@ class GateinaddForm(forms.ModelForm):
         self.fields['gatein_customer'].empty_label = "--Select--"
         self.fields['gatein_department'].empty_label = "--Select--"
         self.fields['gatein_customer_type'].empty_label = "--Select--"
+        self.fields['gatein_invoice_currency'].empty_label = "--Select--"
+        self.fields['gatein_invoice_currency'].required = False
+        self.fields['gatein_invoice_value'].required = False
+        self.fields['gatein_currency_con'].required = False
+        self.fields['gatein_amount_in'].required = False
         self.fields['gatein_pre_id'].empty_label = "--Select--"
         three_days_ago = now() - timedelta(days=3)
         # Note: The status update logic has been moved out of the form initialization 

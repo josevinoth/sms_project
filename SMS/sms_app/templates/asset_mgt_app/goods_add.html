@@ -175,7 +175,7 @@
     {% csrf_token %}
     <div class="row mb-4">
         <!-- Section 1 -->
-        <div class="col-lg-3 col-md-6 mb-4">
+        <div class="col-lg-4 col-md-6 mb-4">
             <div class="form-section">
                 <div class="form-section-title"><i class="fas fa-info-circle mr-2 text-primary"></i>SECTION 1</div>
 
@@ -184,41 +184,32 @@
                     {% render_field goods_form.wh_job_no value=request.session.ses_gatein_id_nam class="form-control form-control-modern disable_a_href" %}
                 </div>
                 <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">STOCK NUMBER</label>
-                    {% render_field goods_form.wh_qr_rand_num id="wh_qr_rand_num" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block text-muted">SHIPPER INVOICE NUMBER</label>
                     {% render_field goods_form.wh_goods_invoice id="wh_goods_invoice" class="form-control form-control-modern disable_a_href" %}
                 </div>
                 <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">PO NUMBER</label>
+                    <label class="form-label-modern field-label d-block text-muted">STOCK NUMBER</label>
+                    {% render_field goods_form.wh_qr_rand_num id="wh_qr_rand_num" class="form-control form-control-modern disable_a_href" %}
+                </div>
+                <div class="form-group form-group-modern">
+                    <label class="form-label-modern field-label d-block text-muted">CHECKED-IN TIME</label>
+                    {% render_field goods_form.wh_checkin_time id="wh_checkin_time" type="datetime-local" class="form-control form-control-modern" %}
+                </div>
+                <div class="d-none">
                     {% render_field goods_form.wh_po_num value=request.session.ses_po_num class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">CUSTOMER NAME</label>
                     {% render_field goods_form.wh_customer_name id="wh_customer_name" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">CUSTOMER TYPE</label>
                     {% render_field goods_form.wh_customer_type id="wh_customer_type" class="form-control form-control-modern disable_a_href" %}
+                    {% render_field goods_form.wh_consigner id="wh_consigner" value=request.session.ses_consigner class="form-control form-control-modern disable_a_href" %}
+                    {% render_field goods_form.wh_consignee id="wh_consignee" value=request.session.ses_consignee class="form-control form-control-modern disable_a_href" %}
                 </div>
             </div>
         </div>
 
         <!-- Section 2 -->
-        <div class="col-lg-3 col-md-6 mb-4">
+        <div class="col-lg-4 col-md-6 mb-4">
             <div class="form-section">
                 <div class="form-section-title"><i class="fas fa-truck-loading mr-2 text-primary"></i>SECTION 2</div>
 
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">CONSIGNER</label>
-                    {% render_field goods_form.wh_consigner id="wh_consigner" value=request.session.ses_consigner class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">CONSIGNEE</label>
-                    {% render_field goods_form.wh_consignee id="wh_consignee" value=request.session.ses_consignee class="form-control form-control-modern disable_a_href" %}
-                </div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block text-muted">REQUIRED AREA (SQ.FT)</label>
                     {% render_field goods_form.wh_goods_area id="req_area" class="form-control form-control-modern disable_a_href" %}
@@ -239,7 +230,7 @@
         </div>
 
         <!-- Section 3 -->
-        <div class="col-lg-3 col-md-6 mb-4">
+        <div class="col-lg-4 col-md-6 mb-4">
             <div class="form-section">
                 <div class="form-section-title"><i class="fas fa-spray-can mr-2 text-primary"></i>SECTION 3</div>
 
@@ -256,10 +247,6 @@
                     {% render_field goods_form.wh_fumigation_date type="datetime-local" id="wh_fumigation_date" class="form-control form-control-modern disable_a_href" %}
                 </div>
                 <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">FUMIGATION COST</label>
-                    {% render_field goods_form.wh_fumigation_cost id="wh_fumigation_cost" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block text-muted">DAMAGES/DEVIATION?</label>
                     {% render_field goods_form.wh_damage_check id="wh_damage_check" class="form-control form-control-modern" onchange="challan_damage_btn_active()" %}
                 </div>
@@ -267,45 +254,30 @@
                     <label class="form-label-modern field-label d-block text-muted">COMMENTS</label>
                     {% render_field goods_form.wh_comments id="wh_comments" class="form-control form-control-modern" %}
                 </div>
-            </div>
-        </div>
-
-        <!-- Section 4 -->
-        <div class="col-lg-3 col-md-6 mb-4">
-            <div class="form-section">
-                <div class="form-section-title"><i class="fas fa-warehouse mr-2 text-primary"></i>SECTION 4</div>
-
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">WAREHOUSE BRANCH</label>
-                    {% render_field goods_form.wh_branch id="wh_branch" class="form-control form-control-modern" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">WAREHOUSE UNIT</label>
-                    {% render_field goods_form.wh_unit id="wh_unit" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">WAREHOUSE BAY</label>
-                    {% render_field goods_form.wh_bay id="wh_bay" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">STACKING LAYER</label>
-                    {% render_field goods_form.wh_stack_layer id="wh_stack_layer" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">AVAILABLE AREA (SQ.FT)</label>
-                    {% render_field goods_form.wh_available_area id="wh_available_area" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">AVAILABLE VOLUME (CU.FT)</label>
-                    {% render_field goods_form.wh_available_volume id="wh_available_volume" class="form-control form-control-modern disable_a_href" %}
-                </div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block text-muted">GOODS STATUS</label>
                     {% render_field goods_form.wh_check_in_out id="wh_check_in_out" class="form-control form-control-modern disable_a_href" %}
                 </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block text-muted">CHECKED-IN TIME</label>
-                    {% render_field goods_form.wh_checkin_time id="wh_checkin_time" type="datetime-local" class="form-control form-control-modern" %}
+                <div class="d-none">
+                    {% render_field goods_form.wh_branch id="wh_branch" class="form-control form-control-modern" %}
+                    {% render_field goods_form.wh_unit id="wh_unit" class="form-control form-control-modern disable_a_href" %}
+                    {% render_field goods_form.wh_bay id="wh_bay" class="form-control form-control-modern disable_a_href" %}
+                    {% render_field goods_form.wh_stack_layer id="wh_stack_layer" class="form-control form-control-modern disable_a_href" %}
+                    {% render_field goods_form.wh_available_area id="wh_available_area" class="form-control form-control-modern disable_a_href" %}
+                    {% render_field goods_form.wh_available_volume id="wh_available_volume" class="form-control form-control-modern disable_a_href" %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Separated Charges Section -->
+    <div class="row mb-4 justify-content-end">
+        <div class="col-lg-4 col-md-6">
+            <div class="form-section">
+                <div class="form-section-title"><i class="fas fa-rupee-sign mr-2 text-primary"></i>CHARGES SECTION</div>
+                <div class="form-group form-group-modern mb-0">
+                    <label class="form-label-modern field-label d-block text-muted">FUMIGATION COST</label>
+                    {% render_field goods_form.wh_fumigation_cost id="wh_fumigation_cost" class="form-control form-control-modern disable_a_href" %}
                 </div>
             </div>
         </div>
