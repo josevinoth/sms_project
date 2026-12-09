@@ -614,6 +614,18 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
         wh_loading_charges_val = float(total_loading_cost or 0)
         wh_unloading_charges_val = float(invoice.bill_unloading_charge or total_loading_cost or 0)
         handling_charges_val = float(invoice.bill_handling_charges or 0)
+        stickering_rate_obj = WhratemasterInfo.objects.filter(
+            whrm_customer_name=customer_id,
+            whrm_charge_type__charge_Type__iexact='Stickering Charges'
+        ).first()
+        if stickering_rate_obj and stickering_rate_obj.whrm_rate:
+            stickering_rate = float(stickering_rate_obj.whrm_rate)
+            stickering_pieces = 0.0
+            for g in Warehouse_goods_info.objects.filter(id__in=[gid for k in job_goods_map for gid in job_goods_map[k]['ids']]).select_related('wh_dispatch_id'):
+                if getattr(g, 'wh_dispatch_id', None) and g.wh_dispatch_id.dispatch_sticker_fixed_check:
+                    stickering_pieces += float(g.wh_goods_pieces or 0)
+            handling_charges_val += round(stickering_pieces * stickering_rate, 2)
+            invoice.bill_handling_charges = handling_charges_val
         packing_charges_val = float(invoice.bill_packing_charges or 0)
         tot_crane_charges_val = float(crane_cost_sum or 0)
         tot_forklift_charges_val = float(forklift_cost_sum or 0)

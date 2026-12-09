@@ -272,23 +272,27 @@ def goods_add(request, goods_id=0):
                 required_area_val = request.POST.get('wh_goods_area')
                 required_volume_val = request.POST.get('wh_goods_volume_weight')
                 stack_layer_val = request.POST.get('wh_stack_layer')
-                if (float(available_area_val) < float(required_area_val)):
-                    if (float(stack_layer_val) == 1):
-                        messages.error(request, 'Area Not Sufficient for Storage. Try to Stack in next layer!')
+                if available_area_val and available_volume_val and stack_layer_val:
+                    if (float(available_area_val) < float(required_area_val or 0)):
+                        if (float(stack_layer_val) == 1):
+                            messages.error(request, 'Area Not Sufficient for Storage. Try to Stack in next layer!')
+                        else:
+                            messages.success(request, 'Goods Stacked above Ground Level!')
+                            if (float(available_volume_val) < float(required_volume_val or 0)):
+                                messages.error(request, 'Volume Not Sufficient for Storage!')
+                            else:
+                                goods_form.save()
+                                messages.success(request, 'Record saved successfully')
                     else:
-                        messages.success(request, 'Goods Stacked above Ground Level!')
-                        if (float(available_volume_val) < float(required_volume_val)):
+                        if (float(available_volume_val) < float(required_volume_val or 0)):
                             messages.error(request, 'Volume Not Sufficient for Storage!')
                         else:
+                            messages.success(request, 'Goods Stored!')
                             goods_form.save()
                             messages.success(request, 'Record saved successfully')
                 else:
-                    if (float(available_volume_val) < float(required_volume_val)):
-                        messages.error(request, 'Volume Not Sufficient for Storage!')
-                    else:
-                        messages.success(request, 'Goods Stored!')
-                        goods_form.save()
-                        messages.success(request, 'Record saved successfully')
+                    goods_form.save()
+                    messages.success(request, 'Record saved successfully')
                 # Generate Random WH_stock number
                 try:
                     last_id = (Warehouse_goods_info.objects.values_list('id', flat=True)).last()
