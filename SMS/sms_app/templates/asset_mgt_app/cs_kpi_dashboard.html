@@ -32,11 +32,11 @@
     .cs-dashboard-root {
         width: 100% !important;
         max-width: 100% !important;
-        height: calc(100vh - 65px);
+        height: calc(100vh - 82px);
         display: flex;
         flex-direction: column;
-        padding: 0.25rem 0.5rem 0.25rem 0.5rem;
-        gap: 0.25rem;
+        padding: 0.18rem 0.5rem;
+        gap: 0.18rem;
         box-sizing: border-box;
         background: #04081e;
         overflow: hidden;
@@ -641,19 +641,21 @@
 
     .kpi-target-cards-grid {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
         gap: 8px;
-        flex-shrink: 0;
+        flex: 1;
+        min-height: 0;
     }
 
     .kpi-target-card {
         background: linear-gradient(180deg, rgba(14, 28, 75, 0.95) 0%, rgba(8, 16, 48, 0.98) 100%);
         border: 1px solid rgba(54, 209, 255, 0.32);
         border-radius: 8px;
-        padding: 8px 11px;
+        padding: 7px 10px;
         display: flex;
         flex-direction: column;
-        justify-content: flex-start;
+        justify-content: space-between;
+        min-height: 0;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
         transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
@@ -712,13 +714,16 @@
         display: flex;
         justify-content: center;
         align-items: center;
-        padding: 3px 0 4px 0;
+        flex: 1;
+        min-height: 0;
+        padding: 6px 0;
     }
 
     .kpi-gauge-svg {
         display: block;
         overflow: visible;
         max-width: 100%;
+        max-height: 100%;
         height: auto;
     }
 
@@ -738,12 +743,30 @@
         line-height: 1.25;
     }
 
-    /* Bottom Row: Additional Operational Tracking & Revenue & Billing Side-by-Side */
-    .kpi-bottom-row {
-        display: flex;
+    /* Top Row: 4 SLA Meter Gauge Cards */
+    .kpi-sla-cards-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
         gap: 8px;
         flex: 1;
         min-height: 0;
+    }
+
+    .kpi-sla-card {
+        padding: 8px 9px;
+    }
+
+    .kpi-sla-card .kpi-target-card-title {
+        font-size: 0.70rem;
+        letter-spacing: 0.35px;
+    }
+
+    .kpi-sla-card .kpi-target-card-sub {
+        font-size: 0.69rem;
+    }
+
+    .kpi-sla-card .kpi-target-card-sub strong {
+        font-size: 0.74rem;
     }
 
     @media screen and (max-width: 991px) {
@@ -919,20 +942,37 @@
 
     .cal-day {
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        font-size: 0.7rem;
-        font-weight: 600;
+        gap: 2px;
+        font-size: 0.64rem;
+        font-weight: 700;
         color: #cbd5e1;
-        border-radius: 3px;
+        border-radius: 4px;
         cursor: pointer;
         transition: all 0.15s;
         user-select: none;
         position: relative;
         border: 1px solid transparent;
+        line-height: 1.05;
+        padding: 2px 1px;
     }
 
-    /* Green Day: All trips moved to Ready for Invoice */
+    .cal-day > span:first-child {
+        opacity: 0.85;
+        font-size: 0.62rem;
+    }
+
+    .cal-day-pct {
+        font-size: 0.75rem;
+        font-weight: 900;
+        opacity: 1;
+        letter-spacing: -0.2px;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Green Day: 100% Consolidated SLA Score */
     .cal-day.day-green {
         background: rgba(16, 185, 129, 0.22) !important;
         border: 1px solid #10b981 !important;
@@ -944,7 +984,19 @@
         box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
     }
 
-    /* Red Day: Trips exist but NOT completely ready for invoice */
+    /* Orange Day: 36% - 99% Consolidated SLA Score */
+    .cal-day.day-orange {
+        background: rgba(245, 158, 11, 0.20) !important;
+        border: 1px solid #f59e0b !important;
+        color: #fde68a !important;
+        font-weight: 700;
+    }
+    .cal-day.day-orange:hover {
+        background: rgba(245, 158, 11, 0.42) !important;
+        box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+    }
+
+    /* Red Day: 0% - 35% Consolidated SLA Score */
     .cal-day.day-red {
         background: rgba(239, 68, 68, 0.22) !important;
         border: 1px solid #ef4444 !important;
@@ -1035,6 +1087,23 @@
         line-height: 1.4;
     }
 
+    #matrix-hover-tooltip {
+        position: fixed;
+        display: none;
+        z-index: 99999;
+        background: rgba(10, 15, 38, 0.98);
+        border: 1px solid #38bdf8;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8), 0 0 15px rgba(56, 189, 248, 0.28);
+        border-radius: 6px;
+        padding: 9px 12px;
+        font-size: 0.70rem;
+        color: #f1f5f9;
+        pointer-events: none;
+        max-width: 310px;
+        line-height: 1.45;
+        backdrop-filter: blur(8px);
+    }
+
     /* Floating Revenue Tooltip */
     #revenue-hover-tooltip {
         position: fixed;
@@ -1096,24 +1165,33 @@
 
 <div class="cs-dashboard-root">
     <!-- Floating Hover Tooltip -->
-    <div id="cal-hover-tooltip">
-        <div id="tip-date" style="font-weight:800; color:#36d1ff; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:3px; margin-bottom:4px;"></div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
-            <span style="color:#9fb1d9;"><i class="fas fa-truck text-primary"></i> Trips Allotted:</span>
-            <strong id="tip-allotted" style="color:#ffffff;">0</strong>
+    <div id="cal-hover-tooltip" style="min-width: 215px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:3px; margin-bottom:5px;">
+            <span id="tip-date" style="font-weight:800; color:#36d1ff;"></span>
+            <strong id="tip-total-pct" style="font-size:0.75rem;"></strong>
         </div>
         <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
-            <span style="color:#9fb1d9;"><i class="fas fa-receipt text-warning"></i> Ready For Invoice:</span>
-            <strong id="tip-ready" style="color:#ffffff;">0</strong>
+            <span style="color:#9fb1d9;">C-Note vs Allotted:</span>
+            <strong id="tip-s-cnote" style="color:#e2e8f0;">-</strong>
         </div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
-            <span style="color:#9fb1d9;"><i class="fas fa-file-invoice-dollar text-success"></i> Invoiced Completed:</span>
-            <strong id="tip-invoiced" style="color:#86efac;">0</strong>
+        <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+            <span style="color:#9fb1d9;">POD (&le; 6h):</span>
+            <strong id="tip-s-pod" style="color:#e2e8f0;">-</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+            <span style="color:#9fb1d9;">Ready to Inv (&le; 3d):</span>
+            <strong id="tip-s-rfi" style="color:#e2e8f0;">-</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span style="color:#9fb1d9;">DMR (&le; 10 AM):</span>
+            <strong id="tip-s-dmr" style="color:#e2e8f0;">-</strong>
         </div>
         <div id="tip-status-badge" style="margin-top:4px; font-weight:700; font-size:0.63rem; text-align:center; padding:2px; border-radius:3px;"></div>
     </div>
 
     <!-- Floating Revenue Splitup Tooltip -->
+    <div id="matrix-hover-tooltip"></div>
+
     <div id="revenue-hover-tooltip">
         <div id="rev-tooltip-content"></div>
     </div>
@@ -1454,56 +1532,14 @@
             </div>
 
             <div class="kpi-panel-body">
-                <!-- Top 3 Target Cards (Like 2nd attachment: C-Notes, Invoices, POD Scans) -->
-                <div class="kpi-target-cards-grid" id="kpi-target-cards-container">
+                <!-- Top Row: 4 SLA Meter Gauge Cards -->
+                <div class="kpi-sla-cards-grid" id="kpi-summary-matrix-cards">
                     <!-- Populated dynamically via renderKpiTable() -->
                 </div>
 
-                <!-- Bottom Row: Additional Operational Tracking & Revenue & Billing Side-by-Side -->
-                <div class="kpi-bottom-row">
-                    <!-- Left: Additional Operational Tracking -->
-                    <div class="kpi-display-section" style="flex: 0.82;">
-                        <div class="kpi-display-header">
-                            <span><i class="fas fa-clipboard-check text-info"></i> Additional Operational Tracking</span>
-                            <span style="font-size:0.63rem; opacity:0.75; text-transform:uppercase; letter-spacing:0.4px;">(Records)</span>
-                        </div>
-                        <div class="kpi-table-wrap">
-                            <table class="cs-table kpi-display-table">
-                                <thead>
-                                    <tr>
-                                        <th>Parameter</th>
-                                        <th class="col-num" style="width: 70px; white-space: nowrap;">Count</th>
-                                        <th class="col-center" style="width: 80px; white-space: nowrap;">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="kpi-display-table-body">
-                                    <!-- Populated dynamically -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- Right: Revenue & Billing Tracking -->
-                    <div class="kpi-display-section" style="flex: 1.18;">
-                        <div class="kpi-display-header">
-                            <span><i class="fas fa-file-invoice-dollar text-warning"></i> Revenue & Billing</span>
-                            <span style="font-size:0.63rem; opacity:0.75; text-transform:uppercase; letter-spacing:0.4px;">(Financial Overview)</span>
-                        </div>
-                        <div class="kpi-table-wrap">
-                            <table class="cs-table kpi-display-table">
-                                <thead>
-                                    <tr>
-                                        <th style="white-space: nowrap;">Revenue Metric</th>
-                                        <th class="col-num" style="width: 125px; white-space: nowrap;">Amount (₹)</th>
-                                        <th class="col-center" style="width: 75px; white-space: nowrap;">Percentage</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="kpi-revenue-table-body">
-                                    <!-- Populated dynamically via renderKpiTable() -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                <!-- Bottom 3 Target Cards (C-Notes, Invoices, POD Scans) -->
+                <div class="kpi-target-cards-grid" id="kpi-target-cards-container">
+                    <!-- Populated dynamically via renderKpiTable() -->
                 </div>
             </div>
         </div>
@@ -1598,41 +1634,39 @@ $(document).ready(function() {
 
         const today = new Date();
 
-        // Current month days with green/red status coloring
+        // Current month days with consolidated SLA % & green/orange/red status coloring
         for (let i = 1; i <= lastDay; i++) {
             const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
             const isToday = (today.getFullYear() === year && today.getMonth() === month && today.getDate() === i);
             const isSelected = (selectedDate.getFullYear() === year && selectedDate.getMonth() === month && selectedDate.getDate() === i);
 
             let dayStatus = 'none';
-            let allotted = 0;
-            let ready = 0;
-            let invoiced = 0;
+            let dayPct = null;
 
             if (monthlyCalendarMap && monthlyCalendarMap[dateKey]) {
                 dayStatus = monthlyCalendarMap[dateKey].status;
-                allotted = monthlyCalendarMap[dateKey].allotted;
-                ready = monthlyCalendarMap[dateKey].ready;
-                invoiced = monthlyCalendarMap[dateKey].invoiced || 0;
+                dayPct = monthlyCalendarMap[dateKey].pct;
             }
 
             let classes = 'cal-day';
             if (dayStatus === 'green') classes += ' day-green';
+            else if (dayStatus === 'orange') classes += ' day-orange';
             else if (dayStatus === 'red') classes += ' day-red';
 
             if (isToday) classes += ' today';
             if (isSelected) classes += ' selected';
+
+            const pctLabel = (dayPct !== null && dayPct !== undefined)
+                ? `<span class="cal-day-pct">${dayPct}%</span>`
+                : '';
 
             daysHtml += `
                 <div class="${classes}" 
                      data-month="curr" 
                      data-day="${i}" 
                      data-date="${dateKey}"
-                     data-status="${dayStatus}"
-                     data-allotted="${allotted}"
-                     data-ready="${ready}"
-                     data-invoiced="${invoiced}">
-                    ${i}
+                     data-status="${dayStatus}">
+                    <span>${i}</span>${pctLabel}
                 </div>
             `;
         }
@@ -1651,41 +1685,55 @@ $(document).ready(function() {
     // Floating Tooltip on Hover
     $(document).on('mouseenter', '.cal-day[data-month="curr"]', function(e) {
         const dateKey = $(this).data('date');
-        const allotted = $(this).data('allotted') || 0;
-        const ready = $(this).data('ready') || 0;
-        const invoiced = $(this).data('invoiced') || 0;
-        const status = $(this).data('status');
-
         if (!dateKey) return;
+
+        const dayObj = (monthlyCalendarMap && monthlyCalendarMap[dateKey]) ? monthlyCalendarMap[dateKey] : {};
+        const status = dayObj.status || 'none';
+        const pct = dayObj.pct;
+        const sc = dayObj.scores || {};
 
         const parts = dateKey.split('-');
         const dateDisplay = `${parts[2]}-${parts[1]}-${parts[0]}`;
 
         $('#tip-date').text(dateDisplay);
-        $('#tip-allotted').text(allotted);
-        $('#tip-ready').text(ready);
-        $('#tip-invoiced').text(invoiced);
 
-        let badgeHtml = '';
-        if (status === 'green') {
-            badgeHtml = '<span style="background:#10b981; color:#04081e; padding:2px 6px; border-radius:3px;">✓ 100% Invoiced (All Moved)</span>';
-        } else if (status === 'red') {
-            badgeHtml = '<span style="background:#ef4444; color:#fff; padding:2px 6px; border-radius:3px;">⚠ Pending Ready For Invoice</span>';
+        if (status === 'none' || pct === null || pct === undefined) {
+            $('#tip-total-pct').text('-').css('color', '#9ca3af');
+            $('#tip-s-cnote').text('-');
+            $('#tip-s-pod').text('-');
+            $('#tip-s-rfi').text('-');
+            $('#tip-s-dmr').text('-');
+            $('#tip-status-badge').html('<span style="background:#374151; color:#9ca3af; padding:2px 6px; border-radius:3px;">No Trips Scheduled</span>');
         } else {
-            badgeHtml = '<span style="background:#374151; color:#9ca3af; padding:2px 6px; border-radius:3px;">No Trips Scheduled</span>';
+            const pctColor = status === 'green' ? '#34d399' : (status === 'orange' ? '#fbbf24' : '#f87171');
+            $('#tip-total-pct').text(`${pct}%`).css('color', pctColor);
+            const fmtScore = (obj) => obj ? `${obj.pct || 0}% (${obj.pts || 0}/25)` : '0% (0/25)';
+            $('#tip-s-cnote').text(fmtScore(sc.cnote));
+            $('#tip-s-pod').text(fmtScore(sc.pod));
+            $('#tip-s-rfi').text(fmtScore(sc.rfi));
+            $('#tip-s-dmr').text(fmtScore(sc.dmr));
+
+            let badgeHtml = '';
+            if (status === 'green') {
+                badgeHtml = '<span style="background:#10b981; color:#04081e; padding:2px 6px; border-radius:3px;">✓ 100% Consolidated SLA Met</span>';
+            } else if (status === 'orange') {
+                badgeHtml = `<span style="background:#f59e0b; color:#04081e; padding:2px 6px; border-radius:3px;">⏳ ${pct}% Consolidated Score</span>`;
+            } else {
+                badgeHtml = `<span style="background:#ef4444; color:#fff; padding:2px 6px; border-radius:3px;">⚠ ${pct}% Consolidated Score</span>`;
+            }
+            $('#tip-status-badge').html(badgeHtml);
         }
 
-        $('#tip-status-badge').html(badgeHtml);
         $('#cal-hover-tooltip').css({
-            top: (e.clientY - 95) + 'px',
-            left: (e.clientX - 90) + 'px'
+            top: (e.clientY - 125) + 'px',
+            left: (e.clientX - 115) + 'px'
         }).fadeIn(100);
     });
 
     $(document).on('mousemove', '.cal-day[data-month="curr"]', function(e) {
         $('#cal-hover-tooltip').css({
-            top: (e.clientY - 95) + 'px',
-            left: (e.clientX - 90) + 'px'
+            top: (e.clientY - 125) + 'px',
+            left: (e.clientX - 115) + 'px'
         });
     });
 
@@ -1780,6 +1828,69 @@ $(document).ready(function() {
         `;
         $('#rev-tooltip-content').html(html);
     }
+
+    let latestMatrixSummary = {};
+
+    function positionMatrixTooltip(e) {
+        const $tip = $('#matrix-hover-tooltip');
+        const tipWidth = $tip.outerWidth() || 290;
+        const tipHeight = $tip.outerHeight() || 110;
+        let top = e.clientY + 14;
+        let left = e.clientX + 14;
+        if (left + tipWidth > window.innerWidth - 12) left = e.clientX - tipWidth - 14;
+        if (left < 10) left = 10;
+        if (top + tipHeight > window.innerHeight - 12) top = e.clientY - tipHeight - 14;
+        if (top < 10) top = 10;
+        $tip.css({ top: top + 'px', left: left + 'px' });
+    }
+
+    $(document).on('mouseenter', '.matrix-hover-col', function(e) {
+        const col = $(this).data('col');
+        const sm = latestMatrixSummary || {};
+        let title = '', desc = '', target = 0, actual = 0, pct = '0%';
+        if (col === 'cnote') {
+            const d = sm.cnote_vs_allotted || {};
+            title = 'C-Note vs Vehicle Allotted';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `${d.summary || (actual + ' vs ' + target)} — ${actual} C-Notes generated out of ${target} active allotted vehicles (${d.not_loaded || '0 veh not loaded'}, ${d.cancelled || '0 veh cancelled'}).`;
+        } else if (col === 'pod') {
+            const d = sm.trip_closed_vs_pod || {};
+            title = 'Trip Closed vs POD (Within 6 Hours)';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `${actual} of ${target} closed trips had POD scanned & uploaded within 6 hours of closure (${Math.max(target - actual, 0)} outside SLA / pending).`;
+        } else if (col === 'rfi') {
+            const d = sm.trip_closed_vs_rfi || {};
+            title = 'Trip Closed vs Ready to Invoice (Within 3 Days)';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `${actual} of ${target} closed trips moved to Ready for Invoice / Invoiced within 3 days (${Math.max(target - actual, 0)} pending / overdue).`;
+        } else if (col === 'dmr') {
+            const d = sm.dmr_to_customer || {};
+            title = 'DMR to Customer (Before Next Day 10:00 AM)';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `${actual} of ${target} closed trips had customer DMR sent before 10:00 AM the next morning (${Math.max(target - actual, 0)} missed / pending).`;
+        }
+        if (!title) return;
+
+        $('#matrix-hover-tooltip').html(`
+            <div style="font-weight:800; color:#38bdf8; margin-bottom:4px; border-bottom:1px solid rgba(56,189,248,0.25); padding-bottom:3px;">${title}</div>
+            <div style="color:#e2e8f0; margin-bottom:5px;">${desc}</div>
+            <div style="display:flex; justify-content:space-between; font-weight:700; font-size:0.68rem; color:#94a3b8;">
+                <span>Target: <strong style="color:#fff;">${target}</strong></span>
+                <span>Actual: <strong style="color:#10b981;">${actual}</strong></span>
+                <span>Completion: <strong style="color:#38bdf8;">${pct}</strong></span>
+            </div>
+        `);
+        positionMatrixTooltip(e);
+        $('#matrix-hover-tooltip').stop(true, true).fadeIn(120);
+    });
+
+    $(document).on('mousemove', '.matrix-hover-col', function(e) {
+        positionMatrixTooltip(e);
+    });
+
+    $(document).on('mouseleave', '.matrix-hover-col', function() {
+        $('#matrix-hover-tooltip').stop(true, true).fadeOut(100);
+    });
 
     function positionRevenueTooltip(e) {
         const $tip = $('#revenue-hover-tooltip');
@@ -1886,14 +1997,11 @@ $(document).ready(function() {
         updateDashboardData();
     });
 
-    function renderKpiTable(kpiRows, revenueMetrics) {
+    function renderKpiTable(kpiRows, revenueMetrics, kpiSummaryTable) {
         if (!kpiRows || kpiRows.length === 0) return;
 
-        // Target KPIs are the first 3 items:
-        // 0: No. of C-Notes for the day
-        // 1: Invoice Submitted
-        // 2: POD SCAN
-        const targetKpis = kpiRows.slice(0, 3);
+        // Target KPI: keep C-Notes Created only (Invoice Submitted & POD Scans hidden, replaced by Consolidated SLA %)
+        const targetKpis = kpiRows.slice(0, 1);
         // Non-target display parameters are the remaining items:
         // 3: SOW, SOP, Ratesheet
         // 4: Customer -Appreciations
@@ -2030,7 +2138,7 @@ $(document).ready(function() {
                     <div class="kpi-target-card-divider"></div>
                     <div class="kpi-target-card-sub">${subtext}</div>
                     <div class="kpi-target-card-gauge">
-                        <svg class="kpi-gauge-svg" viewBox="0 0 120 62" width="122" height="61">
+                        <svg class="kpi-gauge-svg" viewBox="0 0 120 62" width="156" height="80">
                             <!-- Background Track Arc -->
                             <path d="M 12 56 A 48 48 0 0 1 108 56" 
                                   fill="none" 
@@ -2056,85 +2164,146 @@ $(document).ready(function() {
                 </div>
             `;
         });
+
+        // Consolidated SLA Percentage Gauge (replacing Invoice Submitted & POD Scans)
+        const smTop = kpiSummaryTable || {};
+        function scoreSlab(pctStr) {
+            const p = parseInt(String(pctStr || '0').replace('%', '')) || 0;
+            if (p >= 100) return 25;
+            if (p >= 81) return 20;
+            if (p >= 61) return 15;
+            if (p >= 41) return 10;
+            if (p >= 21) return 5;
+            return 0;
+        }
+        const s1 = scoreSlab(smTop.cnote_vs_allotted && smTop.cnote_vs_allotted.pct);
+        const s2 = scoreSlab(smTop.trip_closed_vs_pod && smTop.trip_closed_vs_pod.pct);
+        const s3 = scoreSlab(smTop.trip_closed_vs_rfi && smTop.trip_closed_vs_rfi.pct);
+        const s4 = scoreSlab(smTop.dmr_to_customer && smTop.dmr_to_customer.pct);
+        const consPct = s1 + s2 + s3 + s4;
+        const consDash = (150.8 * (1 - Math.min(consPct, 100) / 100)).toFixed(2);
+        let consColor = '#ef4444';
+        let consIcon = '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>';
+        let consBg = 'rgba(239, 68, 68, 0.14)';
+        let consBorder = 'rgba(239, 68, 68, 0.4)';
+        if (consPct > 70) {
+            consColor = '#10b981';
+            consIcon = '<i class="fas fa-check-circle" style="color:#10b981;"></i>';
+            consBg = 'rgba(16, 185, 129, 0.14)';
+            consBorder = 'rgba(16, 185, 129, 0.4)';
+        } else if (consPct > 35) {
+            consColor = '#f59e0b';
+            consIcon = '<i class="fas fa-clock" style="color:#f59e0b;"></i>';
+            consBg = 'rgba(245, 158, 11, 0.14)';
+            consBorder = 'rgba(245, 158, 11, 0.4)';
+        }
+
+        cardsHtml += `
+            <div class="kpi-target-card">
+                <div class="kpi-target-card-header">
+                    <span class="kpi-target-card-title">CONSOLIDATED SLA %</span>
+                    <span class="kpi-target-card-check">${consIcon}</span>
+                </div>
+                <div class="kpi-target-card-divider"></div>
+                <div class="kpi-target-card-sub">
+                    <span>Target: <strong>100%</strong></span>
+                    <span>Achieved: <strong>${consPct}%</strong></span>
+                </div>
+                <div class="kpi-target-card-gauge">
+                    <svg class="kpi-gauge-svg" viewBox="0 0 120 62" width="156" height="80">
+                        <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="rgba(255, 255, 255, 0.12)" stroke-width="8" stroke-linecap="round" />
+                        <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="${consColor}" stroke-width="8" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="${consDash}" style="transition: stroke-dashoffset 0.8s ease; filter: drop-shadow(0 0 4px ${consColor}99);" />
+                        <text x="60" y="52" text-anchor="middle" dominant-baseline="auto">
+                            <tspan fill="${consColor}" font-size="${consPct >= 100 ? '20' : '22'}" font-weight="900" font-family="'Segoe UI', Roboto, sans-serif">${consPct}%</tspan>
+                        </text>
+                    </svg>
+                </div>
+                <div class="kpi-sla-badge" style="background:${consBg}; color:${consColor}; border:1px solid ${consBorder};">
+                    Consolidated 4-Metric Score<br><span style="font-size:0.62rem; opacity:0.9;">C-Note: ${s1}/25 &bull; POD: ${s2}/25 &bull; RFI: ${s3}/25 &bull; DMR: ${s4}/25</span>
+                </div>
+            </div>
+        `;
         $('#kpi-target-cards-container').html(cardsHtml);
 
-        // 2. Render Secondary Display Section (Non-target parameters)
-        let displayHtml = '';
-        displayKpis.forEach(function(row, idx) {
-            let icon = 'fa-file-contract text-info';
-            let statusPill = '';
-            let val = parseInt(row.achieved) || 0;
+        // 2. Render Top 4 SLA Meter Gauge Cards
+        const sm = kpiSummaryTable || {};
+        latestMatrixSummary = sm;
+        const cva = sm.cnote_vs_allotted || { summary: '0 vs 0', not_loaded: '0 veh not loaded', cancelled: '0 veh cancelled', target: 0, actual: 0, pct: '0%' };
+        const tcvp = sm.trip_closed_vs_pod || { sla: 'Within 6 hours', target: 0, actual: 0, pct: '0%' };
+        const tcvr = sm.trip_closed_vs_rfi || { sla: 'Within 3 days', target: 0, actual: 0, pct: '0%' };
+        const dmr = sm.dmr_to_customer || { sla: 'Next Day Morning before 10:00', target: 0, actual: 0, pct: '0%' };
 
-            if (row.name.toLowerCase().includes('sow') || row.name.toLowerCase().includes('sop')) {
-                icon = 'fa-file-alt text-info';
-                statusPill = `<span class="status-pill pill-blue"><i class="fas fa-check"></i> ${val} Logged</span>`;
-            } else if (row.name.toLowerCase().includes('appreciation')) {
-                icon = 'fa-smile text-success';
-                statusPill = val > 0 
-                    ? `<span class="status-pill pill-green"><i class="fas fa-star"></i> ${val} Received</span>`
-                    : `<span class="status-pill pill-orange"><i class="fas fa-minus"></i> 0 Logged</span>`;
-            } else if (row.name.toLowerCase().includes('complaint')) {
-                icon = 'fa-shield-alt text-warning';
-                statusPill = val === 0
-                    ? `<span class="status-pill pill-green"><i class="fas fa-check-circle"></i> Zero Claims</span>`
-                    : `<span class="status-pill pill-red"><i class="fas fa-exclamation-triangle"></i> ${val} Claims</span>`;
+        const slaCardsConfig = [
+            { col: 'cnote', title: 'C-NOTE vs ALLOTTED', data: cva, subTag: cva.summary || `${cva.actual} vs ${cva.target}` },
+            { col: 'pod', title: 'TRIP CLOSED vs POD', data: tcvp, subTag: 'Within 6 Hours' },
+            { col: 'rfi', title: 'CLOSED vs READY INV', data: tcvr, subTag: 'Within 3 Days' },
+            { col: 'dmr', title: 'DMR TO CUSTOMER', data: dmr, subTag: 'Before 10:00 AM' }
+        ];
+
+        let slaCardsHtml = '';
+        slaCardsConfig.forEach(function(item) {
+            const pctInt = parseInt(String(item.data.pct || '0').replace('%', '')) || 0;
+            const visualPct = Math.min(Math.max(pctInt, 0), 100);
+            const dashoffset = (150.8 * (1 - visualPct / 100)).toFixed(2);
+            let fillColor = '#ef4444';
+            let checkIcon = '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>';
+            let badgeBg = 'rgba(239, 68, 68, 0.14)';
+            let badgeBorder = 'rgba(239, 68, 68, 0.4)';
+            if (pctInt > 100) {
+                fillColor = '#3b82f6';
+                checkIcon = '<i class="fas fa-bolt" style="color:#3b82f6;"></i>';
+                badgeBg = 'rgba(59, 130, 246, 0.14)';
+                badgeBorder = 'rgba(59, 130, 246, 0.4)';
+            } else if (pctInt > 70) {
+                fillColor = '#10b981';
+                checkIcon = '<i class="fas fa-check-circle" style="color:#10b981;"></i>';
+                badgeBg = 'rgba(16, 185, 129, 0.14)';
+                badgeBorder = 'rgba(16, 185, 129, 0.4)';
+            } else if (pctInt > 35) {
+                fillColor = '#f59e0b';
+                checkIcon = '<i class="fas fa-clock" style="color:#f59e0b;"></i>';
+                badgeBg = 'rgba(245, 158, 11, 0.14)';
+                badgeBorder = 'rgba(245, 158, 11, 0.4)';
             }
-            displayHtml += `
-                <tr>
-                    <td>
-                        <div class="metric-name-wrap">
-                            <i class="fas ${icon} metric-icon"></i>
-                            <span>${row.name}</span>
-                        </div>
-                    </td>
-                    <td class="col-num">${row.achieved}</td>
-                    <td class="col-center">${statusPill}</td>
-                </tr>
+
+            slaCardsHtml += `
+                <div class="kpi-target-card kpi-sla-card matrix-hover-col" data-col="${item.col}" style="cursor:pointer;">
+                    <div class="kpi-target-card-header">
+                        <span class="kpi-target-card-title">${item.title}</span>
+                        <span class="kpi-target-card-check">${checkIcon}</span>
+                    </div>
+                    <div class="kpi-target-card-divider"></div>
+                    <div class="kpi-target-card-sub">
+                        <span>Target: <strong>${item.data.target || 0}</strong></span>
+                        <span>Actual: <strong>${item.data.actual || 0}</strong></span>
+                    </div>
+                    <div class="kpi-target-card-gauge">
+                        <svg class="kpi-gauge-svg" viewBox="0 0 120 62" width="136" height="70">
+                            <path d="M 12 56 A 48 48 0 0 1 108 56"
+                                  fill="none"
+                                  stroke="rgba(255, 255, 255, 0.12)"
+                                  stroke-width="8"
+                                  stroke-linecap="round" />
+                            <path d="M 12 56 A 48 48 0 0 1 108 56"
+                                  fill="none"
+                                  stroke="${fillColor}"
+                                  stroke-width="8"
+                                  stroke-linecap="round"
+                                  stroke-dasharray="150.8"
+                                  stroke-dashoffset="${dashoffset}"
+                                  style="transition: stroke-dashoffset 0.8s ease; filter: drop-shadow(0 0 4px ${fillColor}99);" />
+                            <text x="60" y="52" text-anchor="middle" dominant-baseline="auto">
+                                <tspan fill="${fillColor}" font-size="22" font-weight="900" font-family="'Segoe UI', Roboto, sans-serif">${pctInt}%</tspan>
+                            </text>
+                        </svg>
+                    </div>
+                    <div class="kpi-sla-badge" style="background:${badgeBg}; color:${fillColor}; border:1px solid ${badgeBorder};">
+                        ${item.subTag}
+                    </div>
+                </div>
             `;
         });
-        $('#kpi-display-table-body').html(displayHtml);
-
-        // 3. Render Revenue & Billing Section
-        const rev = revenueMetrics || {};
-        const totalRevFormatted = rev.total_revenue_formatted || '₹ 0.00';
-        const totalBilledFormatted = rev.total_billed_formatted || '₹ 0.00';
-        const valueUnbilledFormatted = rev.value_unbilled_formatted || '₹ 0.00';
-        const billedSharePct = rev.billed_share_pct || '0.0%';
-        const unbilledSharePct = rev.unbilled_share_pct || '0.0%';
-
-        let revenueHtml = `
-            <tr class="hover-revenue-trigger" style="cursor: pointer;">
-                <td style="white-space: nowrap;">
-                    <div class="metric-name-wrap">
-                        <i class="fas fa-coins text-warning metric-icon"></i>
-                        <span style="font-weight:700; color:#f8fafc;">Total Revenue</span>
-                    </div>
-                </td>
-                <td class="col-num" style="font-weight:800; color:#38bdf8; white-space: nowrap;">${totalRevFormatted}</td>
-                <td class="col-center" style="white-space: nowrap;"><span class="status-pill pill-blue"><i class="fas fa-chart-pie"></i> 100%</span></td>
-            </tr>
-            <tr>
-                <td style="white-space: nowrap;">
-                    <div class="metric-name-wrap">
-                        <i class="fas fa-file-invoice text-success metric-icon"></i>
-                        <span style="font-weight:600; color:#cbd5e1;">Total Value Billed</span>
-                    </div>
-                </td>
-                <td class="col-num" style="font-weight:800; color:#10b981; white-space: nowrap;">${totalBilledFormatted}</td>
-                <td class="col-center" style="white-space: nowrap;"><span class="status-pill pill-green"><i class="fas fa-check-circle"></i> ${billedSharePct}</span></td>
-            </tr>
-            <tr>
-                <td style="white-space: nowrap;">
-                    <div class="metric-name-wrap">
-                        <i class="fas fa-hourglass-half text-danger metric-icon"></i>
-                        <span style="font-weight:600; color:#cbd5e1;">Value Unbilled</span>
-                    </div>
-                </td>
-                <td class="col-num" style="font-weight:800; color:#f59e0b; white-space: nowrap;">${valueUnbilledFormatted}</td>
-                <td class="col-center" style="white-space: nowrap;"><span class="status-pill pill-orange"><i class="fas fa-clock"></i> ${unbilledSharePct}</span></td>
-            </tr>
-        `;
-        $('#kpi-revenue-table-body').html(revenueHtml);
+        $('#kpi-summary-matrix-cards').html(slaCardsHtml);
     }
 
     function updateDashboardData() {
@@ -2200,8 +2369,8 @@ $(document).ready(function() {
                         $('#top-card-pod-rate').text(res.conversion.pod_comp_pct);
                     }
 
-                    // Render KPI table and Revenue & Billing table
-                    renderKpiTable(res.kpi_rows, res.revenue_metrics);
+                    // Render KPI cards and Bottom SLA Matrix
+                    renderKpiTable(res.kpi_rows, res.revenue_metrics, res.kpi_summary_table);
 
                     // Update calendar map and re-render
                     if (res.calendar_data) {

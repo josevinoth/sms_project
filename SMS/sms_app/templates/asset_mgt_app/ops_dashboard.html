@@ -29,18 +29,18 @@
     .ops-dashboard-root {
         width: 100% !important;
         max-width: 100% !important;
-        height: calc(100vh - 65px);
+        height: calc(100vh - 84px);
         display: flex;
         flex-direction: column;
-        padding: 0.30rem 0.50rem 0.30rem 0.50rem;
-        gap: 0.30rem;
+        padding: 0.24rem 0.50rem 0.24rem 0.50rem;
+        gap: 0.24rem;
         box-sizing: border-box;
         background: #04081e;
         overflow: hidden;
         position: relative;
     }
 
-    /* Top Control Bar (36px) */
+    /* Top Control Bar (34px) */
     .ops-top-bar {
         display: flex;
         align-items: center;
@@ -51,9 +51,9 @@
         background: linear-gradient(135deg, rgba(14, 25, 71, 0.95) 0%, rgba(8, 14, 45, 0.98) 100%);
         border: 1px solid rgba(54, 209, 255, 0.25);
         border-radius: 6px;
-        padding: 0.2rem 0.55rem;
+        padding: 0.16rem 0.50rem;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-        height: 36px;
+        height: 34px;
         box-sizing: border-box;
     }
 
@@ -368,11 +368,11 @@
     /* 10. Crimson Rose */
     .kpi-pal-10 { background: linear-gradient(135deg, #9f1239 0%, #4c0519 100%); border-color: rgba(244, 63, 94, 0.55); }
 
-    /* Main Cockpit Split Grid (Left takes 36%, Right takes 64%) */
+    /* Main Cockpit Split Grid (Left takes 29%, Middle takes 47%, Right Calendar takes 24%) */
     .ops-cockpit-grid {
         flex: 1;
         display: grid;
-        grid-template-columns: 0.36fr 0.64fr;
+        grid-template-columns: 0.29fr 0.47fr 0.24fr;
         gap: 0.35rem;
         min-height: 0;
         min-width: 0;
@@ -413,12 +413,12 @@
     .ops-panel-header {
         background: linear-gradient(90deg, rgba(16, 28, 80, 0.95) 0%, rgba(9, 16, 48, 0.95) 100%);
         border-bottom: 1px solid rgba(54, 209, 255, 0.2);
-        padding: 0.20rem 0.55rem;
+        padding: 0.16rem 0.50rem;
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-shrink: 0;
-        height: 28px;
+        height: 24px;
         box-sizing: border-box;
     }
 
@@ -595,7 +595,495 @@
         padding: 0.25rem 0.45rem;
         box-sizing: border-box;
     }
+
+    /* Operations SLA & Performance Matrix (4-Column Bottom Table) */
+    .ops-sla-matrix-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 0.68rem;
+        color: #f1f5f9;
+        table-layout: fixed;
+    }
+
+    .ops-sla-matrix-table th,
+    .ops-sla-matrix-table td {
+        border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+        border-right: 1px solid rgba(56, 189, 248, 0.10);
+        padding: 3px 6px;
+        text-align: center;
+        vertical-align: middle;
+        transition: background 0.18s ease;
+    }
+
+    .ops-sla-matrix-table th:last-child,
+    .ops-sla-matrix-table td:last-child {
+        border-right: none;
+    }
+
+    .ops-sla-matrix-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .ops-sla-matrix-table thead th {
+        background: linear-gradient(180deg, rgba(30, 58, 138, 0.88) 0%, rgba(15, 28, 68, 0.96) 100%);
+        color: #93c5fd;
+        font-weight: 800;
+        font-size: 0.60rem;
+        letter-spacing: 0.35px;
+        text-transform: uppercase;
+        padding: 4px 5px;
+        line-height: 1.15;
+        border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .ops-sla-matrix-table thead th.matrix-corner {
+        background: rgba(11, 22, 56, 0.95);
+        color: #64748b;
+        width: 88px;
+        font-size: 0.58rem;
+    }
+
+    .ops-sla-matrix-table td.matrix-row-label {
+        font-weight: 800;
+        font-size: 0.59rem;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        background: rgba(14, 28, 75, 0.55);
+        text-align: center;
+    }
+
+    .ops-sla-matrix-table td.matrix-sub-info {
+        font-size: 0.60rem;
+        color: #cbd5e1;
+        line-height: 1.25;
+        background: rgba(10, 20, 52, 0.45);
+        padding: 3px 5px;
+    }
+
+    .ops-sla-matrix-table td.matrix-val-target {
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: #e2e8f0;
+    }
+
+    .ops-sla-matrix-table td.matrix-val-actual {
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: #38bdf8;
+    }
+
+    .ops-sla-matrix-table tr.matrix-pct-row td {
+        background: rgba(8, 17, 48, 0.45);
+    }
+
+    .ops-sla-matrix-table tr.matrix-weight-row td {
+        font-size: 0.64rem;
+        font-weight: 700;
+        color: #94a3b8;
+        background: rgba(12, 24, 62, 0.40);
+    }
+
+    .ops-sla-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.25px;
+    }
+
+    .ops-sla-badge.pct-green {
+        background: rgba(16, 185, 129, 0.18);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+
+    .ops-sla-badge.pct-orange {
+        background: rgba(245, 158, 11, 0.18);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .ops-sla-badge.pct-red {
+        background: rgba(239, 68, 68, 0.18);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    .ops-sla-badge.pct-blue {
+        background: rgba(59, 130, 246, 0.18);
+        color: #60a5fa;
+        border: 1px solid rgba(59, 130, 246, 0.45);
+    }
+
+    .ops-sla-matrix-table td.matrix-hover-col:hover,
+    .ops-sla-matrix-table th.matrix-hover-col:hover {
+        background: rgba(56, 189, 248, 0.14);
+    }
+
+    /* Operations SLA Meter Gauge Cards (Top 4 Gauges + Consolidated Meter) */
+    .ops-gauge-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.32rem;
+        padding: 0.28rem 0.35rem;
+    }
+
+    .ops-gauge-card {
+        background: linear-gradient(180deg, rgba(14, 28, 75, 0.95) 0%, rgba(8, 16, 48, 0.98) 100%);
+        border: 1px solid rgba(54, 209, 255, 0.30);
+        border-radius: 6px;
+        padding: 0.28rem 0.40rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+        cursor: pointer;
+    }
+
+    .ops-gauge-card:hover {
+        border-color: rgba(54, 209, 255, 0.72);
+        box-shadow: 0 5px 16px rgba(54, 209, 255, 0.25);
+        transform: translateY(-1px);
+    }
+
+    .ops-gauge-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 2px;
+    }
+
+    .ops-gauge-card-title {
+        font-size: 0.60rem;
+        font-weight: 800;
+        letter-spacing: 0.3px;
+        text-transform: uppercase;
+        color: #f8fafc;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ops-gauge-card-sub {
+        font-size: 0.58rem;
+        color: #94a3b8;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid rgba(255, 255, 255, 0.10);
+        padding-top: 2px;
+        margin-bottom: 2px;
+    }
+
+    .ops-gauge-card-sub strong {
+        color: #f8fafc;
+        font-size: 0.64rem;
+    }
+
+    .ops-gauge-svg-wrap {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 2px 0;
+    }
+
+    .ops-gauge-svg {
+        display: block;
+        overflow: visible;
+        max-width: 100%;
+        height: auto;
+    }
+
+    .ops-consolidated-wrap {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.20rem 0.45rem;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .ops-consolidated-badge {
+        width: 100%;
+        padding: 3px 6px;
+        border-radius: 5px;
+        font-size: 0.60rem;
+        font-weight: 700;
+        text-align: center;
+        line-height: 1.2;
+        flex-shrink: 0;
+    }
+
+    #ops-matrix-hover-tooltip {
+        position: fixed;
+        display: none;
+        z-index: 99999;
+        background: rgba(10, 15, 38, 0.98);
+        border: 1px solid #38bdf8;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8), 0 0 15px rgba(56, 189, 248, 0.28);
+        border-radius: 6px;
+        padding: 9px 12px;
+        font-size: 0.70rem;
+        color: #f1f5f9;
+        pointer-events: none;
+        max-width: 310px;
+        line-height: 1.45;
+        backdrop-filter: blur(8px);
+    }
+
+    /* RIGHT COLUMN: OPERATIONAL CALENDAR COMPONENT (Matching CS Dashboard) */
+    .ops-calendar-panel {
+        background: linear-gradient(180deg, #091238 0%, #060b24 100%);
+        border-radius: 6px;
+        border: 1px solid rgba(54, 209, 255, 0.2);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .cal-header-bar {
+        background: linear-gradient(90deg, rgba(16, 28, 80, 0.95) 0%, rgba(9, 16, 48, 0.95) 100%);
+        border-bottom: 1px solid rgba(54, 209, 255, 0.2);
+        padding: 0.18rem 0.45rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-shrink: 0;
+        height: 24px;
+        box-sizing: border-box;
+    }
+
+    .cal-nav-btn {
+        background: rgba(54, 209, 255, 0.15);
+        border: 1px solid rgba(54, 209, 255, 0.3);
+        color: #36d1ff;
+        border-radius: 4px;
+        width: 20px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 0.62rem;
+        transition: all 0.15s;
+    }
+
+    .cal-nav-btn:hover {
+        background: #36d1ff;
+        color: #04081e;
+    }
+
+    .cal-current-month {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #ffffff;
+        letter-spacing: 0.3px;
+    }
+
+    .cal-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 0.22rem 0.35rem;
+        gap: 0.18rem;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .cal-weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        text-align: center;
+        font-size: 0.58rem;
+        font-weight: 700;
+        color: #8fa0c9;
+        text-transform: uppercase;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding-bottom: 2px;
+    }
+
+    .cal-days-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        grid-auto-rows: 1fr;
+        gap: 2px;
+        flex: 1;
+        min-height: 0;
+    }
+
+    .cal-day {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: #cbd5e1;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: all 0.15s;
+        user-select: none;
+        position: relative;
+        border: 1px solid transparent;
+        line-height: 1.05;
+    }
+
+    .cal-day-pct {
+        font-size: 0.50rem;
+        font-weight: 800;
+        opacity: 0.92;
+        letter-spacing: -0.2px;
+    }
+
+    .cal-day.day-green {
+        background: rgba(16, 185, 129, 0.22) !important;
+        border: 1px solid #10b981 !important;
+        color: #a7f3d0 !important;
+        font-weight: 700;
+    }
+    .cal-day.day-green:hover {
+        background: rgba(16, 185, 129, 0.45) !important;
+        box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+    }
+
+    .cal-day.day-orange {
+        background: rgba(245, 158, 11, 0.20) !important;
+        border: 1px solid #f59e0b !important;
+        color: #fde68a !important;
+        font-weight: 700;
+    }
+    .cal-day.day-orange:hover {
+        background: rgba(245, 158, 11, 0.42) !important;
+        box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+    }
+
+    .cal-day.day-red {
+        background: rgba(239, 68, 68, 0.22) !important;
+        border: 1px solid #ef4444 !important;
+        color: #fca5a5 !important;
+        font-weight: 700;
+    }
+    .cal-day.day-red:hover {
+        background: rgba(239, 68, 68, 0.45) !important;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+    }
+
+    .cal-day.other-month {
+        color: #475569 !important;
+        opacity: 0.35;
+        border-color: transparent !important;
+        background: transparent !important;
+    }
+
+    .cal-day.today {
+        box-shadow: inset 0 0 0 1px #facc15;
+    }
+
+    .cal-day.selected {
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.9) !important;
+        border: 1.5px solid #38bdf8 !important;
+        color: #ffffff !important;
+        font-weight: 800 !important;
+    }
+
+    .cal-selected-info {
+        background: rgba(54, 209, 255, 0.08);
+        border: 1px solid rgba(54, 209, 255, 0.2);
+        border-radius: 4px;
+        padding: 0.16rem 0.35rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.60rem;
+        color: #d1dcfa;
+        flex-shrink: 0;
+    }
+
+    .cal-presets-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.22rem;
+        padding-top: 0.2rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        flex-shrink: 0;
+    }
+
+    .btn-preset {
+        background: rgba(14, 25, 71, 0.8);
+        border: 1px solid rgba(54, 209, 255, 0.25);
+        color: #93c5fd;
+        font-size: 0.56rem;
+        font-weight: 700;
+        padding: 3px 2px;
+        border-radius: 3px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+
+    .btn-preset:hover {
+        background: rgba(54, 209, 255, 0.25);
+        color: #ffffff;
+    }
+
+    #cal-hover-tooltip {
+        position: fixed;
+        display: none;
+        z-index: 99999;
+        background: rgba(6, 11, 38, 0.97);
+        border: 1px solid #36d1ff;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+        border-radius: 6px;
+        padding: 7px 10px;
+        font-size: 0.68rem;
+        color: #ffffff;
+        pointer-events: none;
+        min-width: 215px;
+        line-height: 1.4;
+    }
 </style>
+
+<div id="ops-matrix-hover-tooltip"></div>
+<div id="cal-hover-tooltip">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:3px; margin-bottom:5px;">
+        <span id="tip-date" style="font-weight:800; color:#36d1ff;"></span>
+        <strong id="tip-total-pct" style="font-size:0.75rem;"></strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+        <span style="color:#9fb1d9;">Booking vs Allotted:</span>
+        <strong id="tip-s-booking" style="color:#e2e8f0;">-</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+        <span style="color:#9fb1d9;">Time Gap (2h/6h):</span>
+        <strong id="tip-s-timegap" style="color:#e2e8f0;">-</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+        <span style="color:#9fb1d9;">Ontime Placement:</span>
+        <strong id="tip-s-ontime" style="color:#e2e8f0;">-</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+        <span style="color:#9fb1d9;">Vendor Bill (&le; 3d):</span>
+        <strong id="tip-s-vendorbill" style="color:#e2e8f0;">-</strong>
+    </div>
+    <div id="tip-status-badge" style="margin-top:4px; font-weight:700; font-size:0.63rem; text-align:center; padding:2px; border-radius:3px;"></div>
+</div>
 
 <div class="ops-dashboard-root">
     <!-- Top Filter Bar (36px) -->
@@ -794,9 +1282,24 @@
             </div>
         </div>
 
-        <!-- RIGHT COLUMN: 64% Width, 2-Row Stack -->
+        <!-- MIDDLE COLUMN: 47% Width, 3-Row Stack -->
         <div class="ops-col-stack">
-            <!-- Top Half: Fleet Sourcing Donut + Conversion Funnel (Side-by-Side) -->
+            <!-- Top Row: 4 Operations SLA Meter Gauges (Replacing Bottom Table) -->
+            <div class="ops-panel" style="flex: 0 0 auto;">
+                <div class="ops-panel-header" style="height: 24px;">
+                    <div class="ops-panel-title">
+                        <i class="fas fa-tachometer-alt"></i> Operations SLA &amp; Performance Meters
+                    </div>
+                    <span class="ops-badge" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.35);">
+                        Hover for Summary
+                    </span>
+                </div>
+                <div class="ops-gauge-grid" id="ops-sla-meters-grid">
+                    <!-- Populated dynamically via AJAX -->
+                </div>
+            </div>
+
+            <!-- Middle Row: Fleet Sourcing Donut + Consolidated SLA % Meter (Side-by-Side) -->
             <div style="display: grid; grid-template-columns: 1fr 1.05fr; gap: 0.35rem; flex: 1; min-height: 0;">
                 <!-- Panel A: Fleet Sourcing Mix -->
                 <div class="ops-panel">
@@ -813,7 +1316,25 @@
                     </div>
                 </div>
 
-                <!-- Panel B: Booking to Invoicing Conversion Pipeline -->
+                <!-- Panel B: Consolidated SLA % Meter Gauge -->
+                <div class="ops-panel">
+                    <div class="ops-panel-header">
+                        <div class="ops-panel-title">
+                            <i class="fas fa-award"></i> Consolidated SLA %
+                        </div>
+                        <span class="ops-badge" style="background:rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.3);">
+                            4-Metric Score
+                        </span>
+                    </div>
+                    <div class="ops-consolidated-wrap" id="ops-consolidated-meter-body">
+                        <!-- Populated dynamically via AJAX -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Booking to Invoicing Funnel + Market Vendor Volume Table (Side-by-Side) -->
+            <div style="display: grid; grid-template-columns: 1fr 1.05fr; gap: 0.35rem; flex: 1; min-height: 0;">
+                <!-- Panel C: Booking to Invoicing Conversion Pipeline -->
                 <div class="ops-panel">
                     <div class="ops-panel-header">
                         <div class="ops-panel-title">
@@ -825,24 +1346,6 @@
                     </div>
                     <div class="ops-chart-body">
                         <canvas id="chartFunnelPipeline"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Bottom Half: Market Logistics Chart + Market Vendor Volume Table (Side-by-Side) -->
-            <div style="display: grid; grid-template-columns: 1fr 1.05fr; gap: 0.35rem; flex: 1; min-height: 0;">
-                <!-- Panel C: Market Logistics Local vs OS Deployment Chart -->
-                <div class="ops-panel">
-                    <div class="ops-panel-header">
-                        <div class="ops-panel-title">
-                            <i class="fas fa-chart-bar"></i> Market Logistics (Local vs OS)
-                        </div>
-                        <span class="ops-badge" style="background:rgba(20,184,166,0.15); color:#5eead4; border:1px solid rgba(20,184,166,0.3);">
-                            Trips vs Vendors
-                        </span>
-                    </div>
-                    <div class="ops-chart-body">
-                        <canvas id="chartMarketDeployment"></canvas>
                     </div>
                 </div>
 
@@ -872,6 +1375,41 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Live Interactive Operational Calendar -->
+        <div class="ops-calendar-panel">
+            <div class="cal-header-bar">
+                <div class="cal-nav-btn" id="cal-prev-month" title="Previous Month">
+                    <i class="fas fa-chevron-left"></i>
+                </div>
+                <div class="cal-current-month" id="cal-month-year-label">December 2026</div>
+                <div class="cal-nav-btn" id="cal-next-month" title="Next Month">
+                    <i class="fas fa-chevron-right"></i>
+                </div>
+            </div>
+
+            <div class="cal-body">
+                <div class="cal-weekdays">
+                    <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+                </div>
+
+                <div class="cal-days-grid" id="cal-days-container">
+                    <!-- Calendar days rendered via JavaScript -->
+                </div>
+
+                <div class="cal-selected-info">
+                    <span><i class="fas fa-calendar-check text-info"></i> Selected:</span>
+                    <strong id="cal-selected-date-text">--</strong>
+                </div>
+
+                <div class="cal-presets-row">
+                    <div class="btn-preset" data-preset="today">Today</div>
+                    <div class="btn-preset" data-preset="yesterday">Yesterday</div>
+                    <div class="btn-preset" data-preset="week">This Week</div>
+                    <div class="btn-preset" data-preset="month">This Month</div>
                 </div>
             </div>
         </div>
@@ -958,6 +1496,14 @@ $(document).ready(function() {
     // Auto-fetch on Date Change (From & To)
     $('#ops-filter-from-date, #ops-filter-to-date').on('change', function() {
         $('.btn-preset-filter').removeClass('active');
+        const fromVal = $('#ops-filter-from-date').val();
+        if (fromVal) {
+            const parts = fromVal.split('-');
+            if (parts.length === 3) {
+                selectedDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+                currentDate = new Date(selectedDate);
+            }
+        }
         fetchOpsDashboardData();
     });
 
@@ -977,6 +1523,8 @@ $(document).ready(function() {
         const fromDate = $('#ops-filter-from-date').val();
         const toDate = $('#ops-filter-to-date').val();
         const opsUserId = $('#ops-filter-ops').val() || 'all';
+        const calYear = currentDate.getFullYear();
+        const calMonth = currentDate.getMonth() + 1;
 
         $('#ops-loading-spinner').show();
 
@@ -987,12 +1535,18 @@ $(document).ready(function() {
                 'branch_id': branchId,
                 'from_date': fromDate,
                 'to_date': toDate,
-                'ops_user_id': opsUserId
+                'ops_user_id': opsUserId,
+                'cal_year': calYear,
+                'cal_month': calMonth
             },
             success: function(res) {
                 $('#ops-loading-spinner').hide();
                 if (res.status === 'success') {
+                    if (res.calendar_data) {
+                        monthlyCalendarMap = res.calendar_data;
+                    }
                     renderDashboard(res);
+                    renderCalendar();
                 }
             },
             error: function(err) {
@@ -1083,8 +1637,162 @@ $(document).ready(function() {
         // Chart 2: Conversion Funnel
         renderFunnelChart(data.chart_funnel);
 
-        // Chart 3: Market Deployment (Local vs OS)
-        renderMarketCompChart(data.chart_market_comp);
+        // Operations SLA Meter Gauges & Consolidated Score Meter
+        renderOpsSlaMeters(data.ops_sla_matrix || {});
+    }
+
+    let latestOpsSlaSummary = {};
+
+    function positionOpsMatrixTooltip(e) {
+        const $tip = $('#ops-matrix-hover-tooltip');
+        const tipWidth = $tip.outerWidth() || 290;
+        const tipHeight = $tip.outerHeight() || 110;
+        let top = e.clientY + 14;
+        let left = e.clientX + 14;
+        if (left + tipWidth > window.innerWidth - 12) left = e.clientX - tipWidth - 14;
+        if (left < 10) left = 10;
+        if (top + tipHeight > window.innerHeight - 12) top = e.clientY - tipHeight - 14;
+        if (top < 10) top = 10;
+        $tip.css({ top: top + 'px', left: left + 'px' });
+    }
+
+    $(document).on('mouseenter', '.matrix-hover-col', function(e) {
+        const col = $(this).data('col');
+        const sm = latestOpsSlaSummary || {};
+        let title = '', desc = '', target = 0, actual = 0, pct = '0%';
+        if (col === 'booking') {
+            const d = sm.booking_vs_allotted || {};
+            title = 'Booking Note vs Vehicle Allotted';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `${d.summary || (actual + ' vs ' + target)} — ${actual} vehicles allotted out of ${target} net demanded bookings (${d.cancelled || '0 customer cancelled'}, ${d.unable || '0 unable to place'}).`;
+        } else if (col === 'time_gap') {
+            const d = sm.time_gap || {};
+            title = 'Time Gap Booking & Allotment';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `SLA: ${d.sla || 'Local (within 2 hours) OS (within 6 hours)'} — ${actual} of ${target} allotments completed within SLA (${Math.max(target - actual, 0)} outside SLA).`;
+        } else if (col === 'ontime') {
+            const d = sm.ontime_placement || {};
+            title = 'Ontime Placement (Veh Req. vs Veh Placed)';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `${actual} of ${target} trips reported on or before vehicle required time (${Math.max(target - actual, 0)} delayed placements).`;
+        } else if (col === 'vendor_bill') {
+            const d = sm.vendor_bill || {};
+            title = 'Vendor Bill Submission (Within 3 Days)';
+            target = d.target || 0; actual = d.actual || 0; pct = d.pct || '0%';
+            desc = `${actual} of ${target} closed Market/Attached vendor trips had vendor bills submitted within 3 days (${Math.max(target - actual, 0)} pending / overdue).`;
+        }
+        if (!title) return;
+
+        $('#ops-matrix-hover-tooltip').html(`
+            <div style="font-weight:800; color:#38bdf8; margin-bottom:4px; border-bottom:1px solid rgba(56,189,248,0.25); padding-bottom:3px;">${title}</div>
+            <div style="color:#e2e8f0; margin-bottom:5px;">${desc}</div>
+            <div style="display:flex; justify-content:space-between; font-weight:700; font-size:0.68rem; color:#94a3b8;">
+                <span>Target: <strong style="color:#fff;">${target}</strong></span>
+                <span>Actual: <strong style="color:#10b981;">${actual}</strong></span>
+                <span>Achieved: <strong style="color:#38bdf8;">${pct}</strong></span>
+            </div>
+        `);
+        positionOpsMatrixTooltip(e);
+        $('#ops-matrix-hover-tooltip').stop(true, true).fadeIn(120);
+    });
+
+    $(document).on('mousemove', '.matrix-hover-col', function(e) {
+        positionOpsMatrixTooltip(e);
+    });
+
+    $(document).on('mouseleave', '.matrix-hover-col', function() {
+        $('#ops-matrix-hover-tooltip').stop(true, true).fadeOut(100);
+    });
+
+    function getGaugeStyle(pctVal) {
+        const n = parseInt(String(pctVal || '0').replace('%', '')) || 0;
+        if (n <= 35) return { n, color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(239, 68, 68, 0.4)', icon: '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>' };
+        if (n <= 70) return { n, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', border: 'rgba(245, 158, 11, 0.4)', icon: '<i class="fas fa-clock" style="color:#f59e0b;"></i>' };
+        if (n <= 100) return { n, color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.4)', icon: '<i class="fas fa-check-circle" style="color:#10b981;"></i>' };
+        return { n, color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)', border: 'rgba(59, 130, 246, 0.4)', icon: '<i class="fas fa-bolt" style="color:#3b82f6;"></i>' };
+    }
+
+    function renderOpsSlaMeters(slaData) {
+        latestOpsSlaSummary = slaData || {};
+        const bva = slaData.booking_vs_allotted || { target: 0, actual: 0, pct: '0%' };
+        const tg = slaData.time_gap || { target: 0, actual: 0, pct: '0%' };
+        const otp = slaData.ontime_placement || { target: 0, actual: 0, pct: '0%' };
+        const vbs = slaData.vendor_bill || { target: 0, actual: 0, pct: '0%' };
+
+        const cards = [
+            { col: 'booking', title: 'BOOKING vs ALLOTTED', data: bva },
+            { col: 'time_gap', title: 'TIME GAP (2h / 6h)', data: tg },
+            { col: 'ontime', title: 'ONTIME PLACEMENT', data: otp },
+            { col: 'vendor_bill', title: 'VENDOR BILL (<=3d)', data: vbs }
+        ];
+
+        let cardsHtml = '';
+        cards.forEach(function(item) {
+            const st = getGaugeStyle(item.data.pct);
+            const dashoffset = (150.8 * (1 - Math.min(st.n, 100) / 100)).toFixed(2);
+            const fontSize = st.n >= 100 ? '20' : '22';
+            cardsHtml += `
+                <div class="ops-gauge-card matrix-hover-col" data-col="${item.col}">
+                    <div class="ops-gauge-card-header">
+                        <span class="ops-gauge-card-title" title="${item.title}">${item.title}</span>
+                        <span>${st.icon}</span>
+                    </div>
+                    <div class="ops-gauge-card-sub">
+                        <span>T: <strong>${item.data.target || 0}</strong></span>
+                        <span>A: <strong style="color:#38bdf8;">${item.data.actual || 0}</strong></span>
+                    </div>
+                    <div class="ops-gauge-svg-wrap">
+                        <svg class="ops-gauge-svg" viewBox="0 0 120 62" width="106" height="54">
+                            <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="rgba(255, 255, 255, 0.12)" stroke-width="8" stroke-linecap="round" />
+                            <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="${st.color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="${dashoffset}" style="transition: stroke-dashoffset 0.8s ease; filter: drop-shadow(0 0 4px ${st.color}99);" />
+                            <text x="60" y="52" text-anchor="middle" dominant-baseline="auto">
+                                <tspan fill="${st.color}" font-size="${fontSize}" font-weight="900" font-family="'Segoe UI', Roboto, sans-serif">${st.n}%</tspan>
+                            </text>
+                        </svg>
+                    </div>
+                </div>
+            `;
+        });
+        $('#ops-sla-meters-grid').html(cardsHtml);
+
+        // Consolidated SLA % Meter (Replacing Market Logistics section)
+        function scoreSlab(pctStr) {
+            const p = parseInt(String(pctStr || '0').replace('%', '')) || 0;
+            if (p >= 100) return 25;
+            if (p >= 81) return 20;
+            if (p >= 61) return 15;
+            if (p >= 41) return 10;
+            if (p >= 21) return 5;
+            return 0;
+        }
+        const s1 = scoreSlab(bva.pct);
+        const s2 = scoreSlab(tg.pct);
+        const s3 = scoreSlab(otp.pct);
+        const s4 = scoreSlab(vbs.pct);
+        const consPct = s1 + s2 + s3 + s4;
+        const consSt = getGaugeStyle(consPct);
+        const consDash = (150.8 * (1 - Math.min(consPct, 100) / 100)).toFixed(2);
+
+        const consHtml = `
+            <div style="width:100%; display:flex; justify-content:space-between; font-size:0.64rem; color:#94a3b8; font-weight:600; flex-shrink:0;">
+                <span>Target: <strong style="color:#f8fafc;">100%</strong></span>
+                <span>Achieved: <strong style="color:${consSt.color};">${consPct}%</strong></span>
+            </div>
+            <div class="ops-gauge-svg-wrap" style="flex:1; min-height:0; padding:0;">
+                <svg class="ops-gauge-svg" viewBox="0 0 120 62" width="118" height="62" style="max-height:100%;">
+                    <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="rgba(255, 255, 255, 0.12)" stroke-width="8" stroke-linecap="round" />
+                    <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="${consSt.color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="${consDash}" style="transition: stroke-dashoffset 0.8s ease; filter: drop-shadow(0 0 4px ${consSt.color}99);" />
+                    <text x="60" y="52" text-anchor="middle" dominant-baseline="auto">
+                        <tspan fill="${consSt.color}" font-size="${consPct >= 100 ? '20' : '22'}" font-weight="900" font-family="'Segoe UI', Roboto, sans-serif">${consPct}%</tspan>
+                    </text>
+                </svg>
+            </div>
+            <div class="ops-consolidated-badge" style="background:${consSt.bg}; color:${consSt.color}; border:1px solid ${consSt.border};">
+                Consolidated 4-Metric Score<br>
+                <span style="font-size:0.55rem; opacity:0.92;">Booking: ${s1}/25 &bull; Gap: ${s2}/25 &bull; Ontime: ${s3}/25 &bull; Bill: ${s4}/25</span>
+            </div>
+        `;
+        $('#ops-consolidated-meter-body').html(consHtml);
     }
 
     function renderSourcingChart(chartData) {
@@ -1346,8 +2054,219 @@ $(document).ready(function() {
         });
     }
 
+    // Interactive Operational Calendar State & Handlers (Matching CS Dashboard)
+    let currentDate = new Date();
+    let selectedDate = new Date();
+    let monthlyCalendarMap = {};
+
+    const initialCalDateStr = "{{ today_date }}";
+    if (initialCalDateStr) {
+        const parts = initialCalDateStr.split('-');
+        if (parts.length === 3) {
+            selectedDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+            currentDate = new Date(selectedDate);
+        }
+    }
+
+    const monthNames = ["January", "February", "March", "April", "May", "June",
+                        "July", "August", "September", "October", "November", "December"];
+
+    function formatCalDisplay(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${day}-${m}-${y}`;
+    }
+
+    function renderCalendar() {
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+
+        $('#cal-month-year-label').text(`${monthNames[month]} ${year}`);
+
+        const firstDayIndex = new Date(year, month, 1).getDay();
+        const lastDay = new Date(year, month + 1, 0).getDate();
+        const prevLastDay = new Date(year, month, 0).getDate();
+
+        let daysHtml = '';
+        for (let x = firstDayIndex; x > 0; x--) {
+            const dayNum = prevLastDay - x + 1;
+            daysHtml += `<div class="cal-day other-month" data-month="prev" data-day="${dayNum}">${dayNum}</div>`;
+        }
+
+        const today = new Date();
+        for (let i = 1; i <= lastDay; i++) {
+            const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+            const isToday = (today.getFullYear() === year && today.getMonth() === month && today.getDate() === i);
+            const isSelected = (selectedDate.getFullYear() === year && selectedDate.getMonth() === month && selectedDate.getDate() === i);
+
+            let dayStatus = 'none';
+            let dayPct = null;
+            if (monthlyCalendarMap && monthlyCalendarMap[dateKey]) {
+                dayStatus = monthlyCalendarMap[dateKey].status;
+                dayPct = monthlyCalendarMap[dateKey].pct;
+            }
+
+            let classes = 'cal-day';
+            if (dayStatus === 'green') classes += ' day-green';
+            else if (dayStatus === 'orange') classes += ' day-orange';
+            else if (dayStatus === 'red') classes += ' day-red';
+
+            if (isToday) classes += ' today';
+            if (isSelected) classes += ' selected';
+
+            const pctLabel = (dayPct !== null && dayPct !== undefined)
+                ? `<span class="cal-day-pct">${dayPct}%</span>`
+                : '';
+
+            daysHtml += `
+                <div class="${classes}" data-month="curr" data-day="${i}" data-date="${dateKey}" data-status="${dayStatus}">
+                    <span>${i}</span>${pctLabel}
+                </div>
+            `;
+        }
+
+        const totalRendered = firstDayIndex + lastDay;
+        const nextDays = (totalRendered <= 35) ? (35 - totalRendered) : (42 - totalRendered);
+        for (let j = 1; j <= nextDays; j++) {
+            daysHtml += `<div class="cal-day other-month" data-month="next" data-day="${j}">${j}</div>`;
+        }
+
+        $('#cal-days-container').html(daysHtml);
+        $('#cal-selected-date-text').text(formatCalDisplay(selectedDate));
+    }
+
+    $(document).on('mouseenter', '.cal-day[data-month="curr"]', function(e) {
+        const dateKey = $(this).data('date');
+        if (!dateKey) return;
+
+        const dayObj = (monthlyCalendarMap && monthlyCalendarMap[dateKey]) ? monthlyCalendarMap[dateKey] : {};
+        const status = dayObj.status || 'none';
+        const pct = dayObj.pct;
+        const sc = dayObj.scores || {};
+
+        const parts = dateKey.split('-');
+        $('#tip-date').text(`${parts[2]}-${parts[1]}-${parts[0]}`);
+
+        if (status === 'none' || pct === null || pct === undefined) {
+            $('#tip-total-pct').text('-').css('color', '#9ca3af');
+            $('#tip-s-booking').text('-');
+            $('#tip-s-timegap').text('-');
+            $('#tip-s-ontime').text('-');
+            $('#tip-s-vendorbill').text('-');
+            $('#tip-status-badge').html('<span style="background:#374151; color:#9ca3af; padding:2px 6px; border-radius:3px;">No Bookings Scheduled</span>');
+        } else {
+            const pctColor = status === 'green' ? '#34d399' : (status === 'orange' ? '#fbbf24' : '#f87171');
+            $('#tip-total-pct').text(`${pct}%`).css('color', pctColor);
+            const fmtScore = (obj) => obj ? `${obj.pct || 0}% (${obj.pts || 0}/25)` : '0% (0/25)';
+            $('#tip-s-booking').text(fmtScore(sc.booking));
+            $('#tip-s-timegap').text(fmtScore(sc.time_gap));
+            $('#tip-s-ontime').text(fmtScore(sc.ontime));
+            $('#tip-s-vendorbill').text(fmtScore(sc.vendor_bill));
+
+            let badgeHtml = '';
+            if (status === 'green') {
+                badgeHtml = '<span style="background:#10b981; color:#04081e; padding:2px 6px; border-radius:3px;">&#10003; 100% Consolidated SLA Met</span>';
+            } else if (status === 'orange') {
+                badgeHtml = `<span style="background:#f59e0b; color:#04081e; padding:2px 6px; border-radius:3px;">&#9203; ${pct}% Consolidated Score</span>`;
+            } else {
+                badgeHtml = `<span style="background:#ef4444; color:#fff; padding:2px 6px; border-radius:3px;">&#9888; ${pct}% Consolidated Score</span>`;
+            }
+            $('#tip-status-badge').html(badgeHtml);
+        }
+
+        const tipW = 225, tipH = 145;
+        let top = e.clientY - tipH - 10;
+        let left = e.clientX - tipW - 10;
+        if (top < 10) top = e.clientY + 14;
+        if (left < 10) left = e.clientX + 14;
+        $('#cal-hover-tooltip').css({ top: top + 'px', left: left + 'px' }).fadeIn(100);
+    });
+
+    $(document).on('mousemove', '.cal-day[data-month="curr"]', function(e) {
+        const tipW = 225, tipH = 145;
+        let top = e.clientY - tipH - 10;
+        let left = e.clientX - tipW - 10;
+        if (top < 10) top = e.clientY + 14;
+        if (left < 10) left = e.clientX + 14;
+        $('#cal-hover-tooltip').css({ top: top + 'px', left: left + 'px' });
+    });
+
+    $(document).on('mouseleave', '.cal-day', function() {
+        $('#cal-hover-tooltip').hide();
+    });
+
+    $('#cal-prev-month').on('click', function() {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        fetchOpsDashboardData();
+    });
+
+    $('#cal-next-month').on('click', function() {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        fetchOpsDashboardData();
+    });
+
+    $(document).on('click', '.cal-day', function() {
+        const monthType = $(this).data('month');
+        const day = parseInt($(this).data('day'));
+
+        if (monthType === 'prev') {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+        } else if (monthType === 'next') {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+        }
+
+        selectedDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
+        const formattedDate = formatDateInput(selectedDate);
+
+        $('.btn-preset-filter').removeClass('active');
+        $('#ops-filter-from-date').val(formattedDate);
+        $('#ops-filter-to-date').val(formattedDate);
+        fetchOpsDashboardData();
+    });
+
+    $('.btn-preset').on('click', function() {
+        const preset = $(this).data('preset');
+        const now = new Date();
+
+        $('.btn-preset-filter').removeClass('active');
+        if (preset === 'today') {
+            selectedDate = new Date(now);
+            currentDate = new Date(now);
+            const d = formatDateInput(now);
+            $('#ops-filter-from-date').val(d);
+            $('#ops-filter-to-date').val(d);
+        } else if (preset === 'yesterday') {
+            const yest = new Date(now);
+            yest.setDate(yest.getDate() - 1);
+            selectedDate = new Date(yest);
+            currentDate = new Date(yest);
+            const d = formatDateInput(yest);
+            $('#ops-filter-from-date').val(d);
+            $('#ops-filter-to-date').val(d);
+        } else if (preset === 'week') {
+            const first = now.getDate() - now.getDay();
+            const firstDay = new Date(now.setDate(first));
+            const lastDay = new Date();
+            selectedDate = new Date();
+            currentDate = new Date();
+            $('#ops-filter-from-date').val(formatDateInput(firstDay));
+            $('#ops-filter-to-date').val(formatDateInput(lastDay));
+        } else if (preset === 'month') {
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastDay = new Date();
+            selectedDate = new Date();
+            currentDate = new Date();
+            $('#ops-filter-from-date').val(formatDateInput(firstDay));
+            $('#ops-filter-to-date').val(formatDateInput(lastDay));
+        }
+
+        fetchOpsDashboardData();
+    });
+
     // Initial fetch on page load
     filterOpsByBranch($('#ops-filter-branch').val());
+    renderCalendar();
     fetchOpsDashboardData();
 });
 </script>
