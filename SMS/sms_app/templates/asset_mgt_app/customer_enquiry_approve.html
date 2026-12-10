@@ -152,32 +152,63 @@
         <form method="POST">
             {% csrf_token %}
             <div class="card">
-                <div class="card-title"><i class="fas fa-truck"></i> Vehicle Sizing (Required for BVM Dispatch)</div>
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label>Vehicle Category <span style="color: #ef4444;">*</span></label>
-                        <select name="vehicle_category" required>
-                            <option value="">Select Category</option>
-                            {% for cat in categories %}
-                            <option value="{{ cat.id }}" {% if env.env_vehiclecategory_id == cat.id %}selected{% endif %}>{{ cat.vc_vehiclecategory }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Vehicle Type <span style="color: #ef4444;">*</span></label>
-                        <select name="vehicle_type" required>
-                            <option value="">Select Type</option>
-                            {% for vt in types %}
-                            <option value="{{ vt.id }}" {% if env.env_vehicletype_id == vt.id %}selected{% endif %}>{{ vt.vt_vehicletype }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>No. of Vehicles <span style="color: #ef4444;">*</span></label>
-                        <input type="number" name="no_of_veh" value="{{ enquiry.en_no_of_vehicles|default:'1' }}" min="1" required>
+                <div class="card-title" style="justify-content: space-between;">
+                    <span><i class="fas fa-truck"></i> Vehicle Sizing (Required for BVM Dispatch)</span>
+                    <button type="button" onclick="addVehicleRow()" style="background: #e0f2fe; border: 1px solid #0284c7; color: #0369a1; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                        <i class="fas fa-plus"></i> Add Vehicle
+                    </button>
+                </div>
+                <div id="vehicleRowsContainer">
+                    <div class="form-grid vehicle-row" style="align-items: end;">
+                        <div class="form-group">
+                            <label>Vehicle Category <span style="color: #ef4444;">*</span></label>
+                            <select name="vehicle_category[]" required>
+                                <option value="">Select Category</option>
+                                {% for cat in categories %}
+                                <option value="{{ cat.id }}" {% if env.env_vehiclecategory_id == cat.id %}selected{% endif %}>{{ cat.vc_vehiclecategory }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Vehicle Type <span style="color: #ef4444;">*</span></label>
+                            <select name="vehicle_type[]" required>
+                                <option value="">Select Type</option>
+                                {% for vt in types %}
+                                <option value="{{ vt.id }}" {% if env.env_vehicletype_id == vt.id %}selected{% endif %}>{{ vt.vt_vehicletype }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group" style="display: flex; gap: 6px; align-items: flex-end;">
+                            <div style="flex: 1;">
+                                <label>No. of Vehicles <span style="color: #ef4444;">*</span></label>
+                                <input type="number" name="no_of_veh[]" value="{{ enquiry.en_no_of_vehicles|default:'1' }}" min="1" required>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
+            <script>
+                function addVehicleRow() {
+                    const container = document.getElementById('vehicleRowsContainer');
+                    const firstRow = container.querySelector('.vehicle-row');
+                    const newRow = firstRow.cloneNode(true);
+                    newRow.style.marginTop = '0.85rem';
+                    newRow.querySelectorAll('select').forEach(s => s.value = '');
+                    newRow.querySelectorAll('input[type="number"]').forEach(i => i.value = '1');
+                    const lastGroup = newRow.querySelector('.form-group:last-child');
+                    if (!lastGroup.querySelector('.btn-remove-veh')) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'btn-remove-veh';
+                        btn.innerHTML = '<i class="fas fa-trash"></i>';
+                        btn.title = 'Remove Vehicle';
+                        btn.style.cssText = 'height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #ef4444; background: rgba(239,68,68,0.12); color: #ef4444; cursor: pointer;';
+                        btn.onclick = function() { newRow.remove(); };
+                        lastGroup.appendChild(btn);
+                    }
+                    container.appendChild(newRow);
+                }
+            </script>
 
             <div class="card">
                 <div class="card-title"><i class="fas fa-ship"></i> Export &amp; Shipping Line Details</div>

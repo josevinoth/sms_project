@@ -385,6 +385,11 @@ def compute_brandix_kpis(enq, trip=None):
     pp_hrs = dp_hrs = transit_hrs = None
     if arrived_pp and departed_pp and departed_pp >= arrived_pp:
         pp_hrs = round((departed_pp - arrived_pp).total_seconds() / 3600.0, 2)
+    elif trip.tr_dock_in_time and trip.tr_dock_out_time:
+        d_in = _ensure_aware(trip.tr_dock_in_time)
+        d_out = _ensure_aware(trip.tr_dock_out_time)
+        if d_in and d_out and d_out >= d_in:
+            pp_hrs = round((d_out - d_in).total_seconds() / 3600.0, 2)
     if arrived_dp and departed_dp and departed_dp >= arrived_dp:
         dp_hrs = round((departed_dp - arrived_dp).total_seconds() / 3600.0, 2)
     if departed_pp and arrived_dp and arrived_dp >= departed_pp:
@@ -1052,10 +1057,41 @@ def customer_enquiry_add(request):
         trip_type_id = request.POST.get('trip_type')
         agent_name = request.POST.get('agent_name') or portal_ctx.get('agent_account') or agent_name
         no_of_veh = request.POST.get('no_of_veh', '')
-        no_of_pcs = request.POST.get('no_of_pcs', 0)
-        weight = request.POST.get('weight')
-        dimensions = request.POST.get('dimensions')
-        cbm = request.POST.get('cbm')
+        cargo_pcs_list = request.POST.getlist('cargo_pcs[]')
+        cargo_wt_list = request.POST.getlist('cargo_weight[]')
+        cargo_cbm_list = request.POST.getlist('cargo_cbm[]')
+        if cargo_pcs_list or cargo_wt_list or cargo_cbm_list:
+            tot_pcs, tot_wt, tot_cbm = 0, 0.0, 0.0
+            dim_parts = []
+            max_len = max(len(cargo_pcs_list), len(cargo_wt_list), len(cargo_cbm_list))
+            for i in range(max_len):
+                p_str = (cargo_pcs_list[i] if i < len(cargo_pcs_list) else '').strip()
+                w_str = (cargo_wt_list[i] if i < len(cargo_wt_list) else '').strip()
+                c_str = (cargo_cbm_list[i] if i < len(cargo_cbm_list) else '').strip()
+                if not (p_str or w_str or c_str):
+                    continue
+                try:
+                    tot_pcs += int(float(p_str)) if p_str else 0
+                except (ValueError, TypeError):
+                    pass
+                try:
+                    tot_wt += float(w_str) if w_str else 0.0
+                except (ValueError, TypeError):
+                    pass
+                try:
+                    tot_cbm += float(c_str) if c_str else 0.0
+                except (ValueError, TypeError):
+                    pass
+                dim_parts.append(f"Row {len(dim_parts)+1}: {p_str or 0} Box / {w_str or 0} Kg / {c_str or 0} CBM")
+            no_of_pcs = tot_pcs
+            weight = str(round(tot_wt, 2)) if tot_wt else ''
+            cbm = round(tot_cbm, 3) if tot_cbm else None
+            dimensions = '; '.join(dim_parts) if len(dim_parts) > 1 else request.POST.get('dimensions')
+        else:
+            no_of_pcs = request.POST.get('no_of_pcs', 0)
+            weight = request.POST.get('weight')
+            dimensions = request.POST.get('dimensions')
+            cbm = request.POST.get('cbm')
         
         pickup_contact_name = request.POST.get('pickup_contact_name')
         pickup_contact_mobile = request.POST.get('pickup_contact_mobile')
@@ -1278,25 +1314,32 @@ def customer_enquiry_approve(request, enquiry_id):
     types = VehicletypeInfo.objects.all().order_by('vt_vehicletype')
 
     if request.method == 'POST':
-        category_id = request.POST.get('vehicle_category')
-        type_id = request.POST.get('vehicle_type')
-        no_of_veh = request.POST.get('no_of_veh', '')
+        cat_list = request.POST.getlist('vehicle_category[]') or ([request.POST.get('vehicle_category')] if request.POST.get('vehicle_category') else [])
+        type_list = request.POST.getlist('vehicle_type[]') or ([request.POST.get('vehicle_type')] if request.POST.get('vehicle_type') else [])
+        cnt_list = request.POST.getlist('no_of_veh[]') or ([request.POST.get('no_of_veh', '')] if request.POST.get('no_of_veh') else [])
 
-        vc_obj = VehiclecategoryInfo.objects.filter(id=category_id).first() if category_id else None
-        vt_obj = VehicletypeInfo.objects.filter(id=type_id).first() if type_id else None
-
+        vehicle_rows = []
         errors = []
-        if not vc_obj:
-            errors.append('Please select a Vehicle Category.')
-        if not vt_obj:
-            errors.append('Please select a Vehicle Type.')
-        try:
-            veh_count = int(no_of_veh)
-            if veh_count < 1:
-                errors.append('Please enter Number of Vehicles (minimum 1).')
-        except (ValueError, TypeError):
-            veh_count = 0
-            errors.append('Please enter Number of Vehicles (minimum 1).')
+        max_len = max(len(cat_list), len(type_list), len(cnt_list), 1)
+        for i in range(max_len):
+            cid = cat_list[i] if i < len(cat_list) else None
+            tid = type_list[i] if i < len(type_list) else None
+            cval = cnt_list[i] if i < len(cnt_list) else '0'
+            vc_obj = VehiclecategoryInfo.objects.filter(id=cid).first() if cid else None
+            vt_obj = VehicletypeInfo.objects.filter(id=tid).first() if tid else None
+            if not vc_obj:
+                errors.append(f'Row {i+1}: Please select a Vehicle Category.')
+            if not vt_obj:
+                errors.append(f'Row {i+1}: Please select a Vehicle Type.')
+            try:
+                v_cnt = int(cval)
+                if v_cnt < 1:
+                    errors.append(f'Row {i+1}: Please enter Number of Vehicles (minimum 1).')
+            except (ValueError, TypeError):
+                v_cnt = 0
+                errors.append(f'Row {i+1}: Please enter Number of Vehicles (minimum 1).')
+            if vc_obj and vt_obj and v_cnt >= 1:
+                vehicle_rows.append((vc_obj, vt_obj, v_cnt))
 
         if errors:
             for err in errors:
@@ -1309,10 +1352,11 @@ def customer_enquiry_approve(request, enquiry_id):
                 'portal_ctx': portal_ctx,
             })
 
-        enquiry.en_vehicledetails = vc_obj.vc_vehiclecategory
-        enquiry.en_no_of_vehicles = veh_count
-        if not enquiry.en_consignmentdetails and vt_obj:
-            enquiry.en_consignmentdetails = vt_obj.vt_vehicletype
+        total_veh_count = sum(r[2] for r in vehicle_rows)
+        enquiry.en_vehicledetails = ', '.join(f"{r[0].vc_vehiclecategory} ({r[2]})" for r in vehicle_rows)
+        enquiry.en_no_of_vehicles = total_veh_count
+        if not enquiry.en_consignmentdetails and vehicle_rows:
+            enquiry.en_consignmentdetails = vehicle_rows[0][1].vt_vehicletype
 
         enquiry.en_shipment_type = request.POST.get('shipment_type') or enquiry.en_shipment_type
         enquiry.en_vessel_name = request.POST.get('vessel_name') or enquiry.en_vessel_name
@@ -1329,15 +1373,15 @@ def customer_enquiry_approve(request, enquiry_id):
         enquiry.en_approved_date = timezone.now()
         enquiry.save()
 
-        Enquirynotevehicle.objects.update_or_create(
-            env_enquirynumber=enquiry,
-            defaults={
-                'env_vehiclecategory': vc_obj,
-                'env_vehicletype': vt_obj,
-                'env_quantity': veh_count,
-                'env_updated_by': request.user,
-            }
-        )
+        Enquirynotevehicle.objects.filter(env_enquirynumber=enquiry).delete()
+        for vc_obj, vt_obj, v_cnt in vehicle_rows:
+            Enquirynotevehicle.objects.create(
+                env_enquirynumber=enquiry,
+                env_vehiclecategory=vc_obj,
+                env_vehicletype=vt_obj,
+                env_quantity=v_cnt,
+                env_updated_by=request.user,
+            )
 
         route_label = f"{enquiry.en_fromlocaion.place_name} → {enquiry.en_tolocation.place_name}" if enquiry.en_fromlocaion and enquiry.en_tolocation else "Shipment"
         messages.success(request, f'{route_label} approved and sent to BVM Dispatch!')
@@ -2211,6 +2255,23 @@ def customer_documents(request):
     attachment_trip_set = set(
         TripAttachmentInfo.objects.filter(ta_tripnumber__in=trip_numbers).values_list('ta_tripnumber', flat=True)
     )
+    from ..sub_models.consignmentgoods_mod import ConsignmentgoodsInfo
+    cn_ids = [t.tr_consignmentnumber_id for t in page_obj if t.tr_consignmentnumber_id]
+    cg_inv_map = {}
+    cg_ewb_map = {}
+    cg_inv_url_map = {}
+    cg_ewb_url_map = {}
+    for cg in ConsignmentgoodsInfo.objects.filter(cg_consignmentnumber_id__in=cn_ids).only(
+        'cg_consignmentnumber_id', 'cg_consignerinvoice', 'cg_ebillno', 'cg_invoice_att', 'cg_ewaybill_att'
+    ):
+        if cg.cg_consignerinvoice and cg.cg_consignmentnumber_id not in cg_inv_map:
+            cg_inv_map[cg.cg_consignmentnumber_id] = cg.cg_consignerinvoice
+        if cg.cg_ebillno and cg.cg_consignmentnumber_id not in cg_ewb_map:
+            cg_ewb_map[cg.cg_consignmentnumber_id] = cg.cg_ebillno
+        if cg.cg_invoice_att and cg.cg_consignmentnumber_id not in cg_inv_url_map:
+            cg_inv_url_map[cg.cg_consignmentnumber_id] = cg.cg_invoice_att.url
+        if cg.cg_ewaybill_att and cg.cg_consignmentnumber_id not in cg_ewb_url_map:
+            cg_ewb_url_map[cg.cg_consignmentnumber_id] = cg.cg_ewaybill_att.url
     
     documents = []
     for trip in page_obj:
@@ -2238,6 +2299,14 @@ def customer_documents(request):
                 doc_types.append('C-Note')
             if has_pod:
                 doc_types.append('POD')
+            cn_id = trip.tr_consignmentnumber_id
+            inv_no = (
+                cg_inv_map.get(cn_id)
+                or (trip.tr_consignmentnumber.co_client_invoice_no if trip.tr_consignmentnumber else None)
+                or trip.tr_client_invoice_no
+                or ''
+            )
+            ewb_no = cg_ewb_map.get(cn_id, '') or ''
             documents.append({
                 'trip': trip,
                 'trip_number': trip.tr_tripnumber,
@@ -2251,6 +2320,10 @@ def customer_documents(request):
                 'has_cnote': has_cnote,
                 'cnote_id': trip.tr_consignmentnumber_id,
                 'pod_source': pod_source,
+                'invoice_no': inv_no,
+                'ewaybill_no': ewb_no,
+                'invoice_url': cg_inv_url_map.get(cn_id, ''),
+                'ewaybill_url': cg_ewb_url_map.get(cn_id, ''),
             })
     
     return render(request, 'asset_mgt_app/customer_documents.html', {
@@ -2279,15 +2352,65 @@ def customer_profile(request):
 
 @login_required(login_url='/SMS/customer_login/2/')
 def customer_support(request):
-    """View to display support contact information."""
+    """View to display support contact information and allow raising support tickets."""
     customer, department, is_lp, agent_name = get_customer_context(request)
     if not customer:
         return redirect('customer_dashboard')
-        
+
+    from ..sub_models.customer_portal_master_mod import CustomerSupportTicket
+    if request.method == 'POST':
+        subject = (request.POST.get('subject') or '').strip()
+        reference_no = (request.POST.get('reference_no') or '').strip()
+        category = (request.POST.get('category') or 'General').strip()
+        priority = (request.POST.get('priority') or 'Normal').strip()
+        description = (request.POST.get('description') or '').strip()
+        if not subject or not description:
+            messages.error(request, 'Please enter both Subject and Description to raise a ticket.')
+        else:
+            count = CustomerSupportTicket.objects.count() + 1
+            t_no = f"TKT-{timezone.now().strftime('%y%m%d')}-{count:04d}"
+            CustomerSupportTicket.objects.create(
+                customer=customer,
+                created_by=request.user,
+                ticket_no=t_no,
+                subject=subject,
+                reference_no=reference_no,
+                category=category,
+                priority=priority,
+                description=description,
+                status='Open',
+            )
+            try:
+                from ..models import RequirementsInfo
+                req_text = f"[{t_no}] {subject}: {description}"[:500]
+                req_remarks = f"Customer: {customer.cu_name} | Category: {category} | Priority: {priority}"
+                if reference_no:
+                    req_remarks += f" | Ref: {reference_no}"
+                req_obj = RequirementsInfo.objects.create(
+                    req_backlogs=req_text,
+                    req_owner=request.user,
+                    req_remarks=req_remarks[:500],
+                    req_updated_by=request.user,
+                )
+                req_obj.req_number = f"Req_{100000 + req_obj.id}"
+                req_obj.save(update_fields=['req_number'])
+            except Exception as req_err:
+                print('Requirement sync error:', req_err)
+            messages.success(request, f'Support ticket {t_no} raised successfully. Our team will respond shortly.')
+            return redirect('customer_support')
+
+    tickets = list(CustomerSupportTicket.objects.filter(customer=customer).order_by('-created_at')[:20])
+    if tickets:
+        from ..models import RequirementsInfo
+        for t in tickets:
+            req = RequirementsInfo.objects.filter(req_backlogs__startswith=f"[{t.ticket_no}]").select_related('req_status').first()
+            if req and req.req_status:
+                t.status = str(req.req_status)
     return render(request, 'asset_mgt_app/customer_support.html', {
         'customer': customer,
         'department': department,
-        'is_lp': is_lp
+        'is_lp': is_lp,
+        'tickets': tickets,
     })
 
 
@@ -2473,18 +2596,23 @@ def build_brandix_dmr_data(trips, hide_commercials=False):
     Masks commercial charges when hide_commercials=True (Factory Login).
     """
     headers = [
-        'S.No', 'Request Id', 'Job No', 'Plant / Shipper', 'Created By', 'Created Date',
-        'Approved By', 'Approved Date', 'Vehicle No', 'Driver', 'Attended By',
-        'Pickup', 'Delivery', 'Requested Arrival', 'Arrived at Pickup', 'Departed Pickup',
-        'Requested Delivery', 'Arrived at Delivery', 'Departed Delivery',
-        'Late Booking', 'Placement Status', 'OTP (On-Time Placement)', 'OTD (On-Time Delivery)',
-        'Same Day Delivery', 'Spent at PP (Hrs)', 'Spent at DP (Hrs)', 'Transit Time (Hrs)',
-        'Buyer', 'Reference PO No', 'Shipment Type', 'Vessel', 'Voyage', 'BL Cutoff',
-        'Security Seal', 'E-Seal No', 'DAN/AOD No', 'Export Invoice No',
-        'Demurrage Reason', 'Demurrage Hrs', 'Return Job', 'Current Status'
+        'S.No', 'Request Id', 'Job No', 'Shipper/Plant', 'Created By', 'Created Date',
+        'Approved By', 'Approved Date', 'Vehicle Type', 'Container Type', 'Creator Remarks',
+        'Vehicle No', 'Container Number', 'Driver', 'Attended By',
+        'Pickup Place', 'Delivery Place', 'Requested Arrival Time to (Factory)', 'Arrived at Pickup',
+        'Planned Dispatched Time from (Factory)', 'Departed from Pickup', 'Requested Delivery Time',
+        'Arrived at Delivery', 'Departure from Delivery', 'Late Booking', 'Placement Status',
+        'OTP (On-Time Placement)', 'OTD (On-Time Delivery)', 'Same Day Delivery',
+        'Spent at PP (Hrs)', 'Spent at DP (Hrs)', 'Transit Time (Hrs)',
+        'Spent at PP%', 'Spent at DP%', 'Transit Time%',
+        'Trip KM', 'Cargo In Hand KM', 'Buyer', 'Reference PO No', 'Actual PO No',
+        'Shipment Type', 'CBM/Volume', 'Actual CBM', 'Packages',
+        'Vessel Name', 'Voyage No', 'B/L Cutoff', 'Cut Off Date (OTD)',
+        'Security/Seal No', 'Second Seal No', 'DAN/AOD No', 'Export Invoice No',
+        'Demurrage Reason', 'Demurrage Hours', 'Return Job', 'Current Status'
     ]
     if not hide_commercials:
-        headers.extend(['Transport Charge', 'Demurrage Charge', 'Total Charge'])
+        headers.extend(['Transport Charge', 'Demurrage Charge', 'Other Charge', 'Total Charge', 'BVM Invoice No', 'BVM Invoice Date'])
 
     rows = []
     for idx, trip in enumerate(trips, start=1):
@@ -2510,6 +2638,14 @@ def build_brandix_dmr_data(trips, hide_commercials=False):
             ).exclude(cg_consignerinvoice='').first()
             if cg_first:
                 cg_inv = cg_first.cg_consignerinvoice
+        spent_pp = kpis['spent_at_pp_hrs']
+        spent_dp = kpis['spent_at_dp_hrs']
+        transit_hrs = kpis['transit_time_hrs']
+        total_hrs = (spent_pp or 0) + (spent_dp or 0) + (transit_hrs or 0)
+        pp_pct = f"{round((spent_pp / total_hrs) * 100, 1)}%" if total_hrs and spent_pp is not None else '-'
+        dp_pct = f"{round((spent_dp / total_hrs) * 100, 1)}%" if total_hrs and spent_dp is not None else '-'
+        tr_pct = f"{round((transit_hrs / total_hrs) * 100, 1)}%" if total_hrs and transit_hrs is not None else '-'
+
         row = [
             idx,
             enq.en_enquirynumber if enq else '-',
@@ -2519,13 +2655,18 @@ def build_brandix_dmr_data(trips, hide_commercials=False):
             enq.en_created_at.strftime('%d-%m-%Y %H:%M') if enq and enq.en_created_at else '-',
             (enq.en_approved_by if enq else None) or '-',
             enq.en_approved_date.strftime('%d-%m-%Y %H:%M') if enq and enq.en_approved_date else '-',
+            str(getattr(trip, 'tr_vehicletype', None) or (getattr(enq, 'en_vehicledetails', None) if enq else None) or '-'),
+            (getattr(cn, 'co_containertype', None) if cn else None) or '-',
+            (getattr(enq, 'en_remarks', None) or getattr(enq, 'en_special_requirements', None) if enq else None) or '-',
             trip.tr_vehiclenumber or '-',
+            (cn.co_containernumber if cn and hasattr(cn, 'co_containernumber') else None) or '-',
             trip.tr_drivername or '-',
             attended_by or '-',
             enq.en_fromlocaion.place_name if enq and enq.en_fromlocaion else '-',
             enq.en_tolocation.place_name if enq and enq.en_tolocation else '-',
             enq.en_requested_arrival_time.strftime('%d-%m-%Y %H:%M') if enq and enq.en_requested_arrival_time else '-',
             arrived_pp.strftime('%d-%m-%Y %H:%M') if arrived_pp else '-',
+            enq.en_pickupdatetime.strftime('%d-%m-%Y %H:%M') if enq and enq.en_pickupdatetime else '-',
             departed_pp.strftime('%d-%m-%Y %H:%M') if departed_pp else '-',
             enq.en_requested_delivery_time.strftime('%d-%m-%Y %H:%M') if enq and enq.en_requested_delivery_time else '-',
             arrived_dp.strftime('%d-%m-%Y %H:%M') if arrived_dp else '-',
@@ -2535,15 +2676,25 @@ def build_brandix_dmr_data(trips, hide_commercials=False):
             kpis['on_time_placement'],
             kpis['on_time_delivery'],
             kpis['same_day_delivery'],
-            kpis['spent_at_pp_hrs'] if kpis['spent_at_pp_hrs'] is not None else '-',
-            kpis['spent_at_dp_hrs'] if kpis['spent_at_dp_hrs'] is not None else '-',
-            kpis['transit_time_hrs'] if kpis['transit_time_hrs'] is not None else '-',
+            spent_pp if spent_pp is not None else '-',
+            spent_dp if spent_dp is not None else '-',
+            transit_hrs if transit_hrs is not None else '-',
+            pp_pct,
+            dp_pct,
+            tr_pct,
+            getattr(trip, 'tc_totalkm', None) or getattr(trip, 'tr_tripkm', None) or '-',
+            getattr(trip, 'tc_cargoinhandkm', None) or '-',
             (enq.en_buyer_name if enq else None) or '-',
             (enq.en_po_numbers if enq else None) or '-',
+            (cn.co_ponumber if cn and hasattr(cn, 'co_ponumber') else None) or '-',
             (enq.en_shipment_type if enq else None) or '-',
+            (enq.en_cbm if enq and enq.en_cbm else None) or '-',
+            getattr(cn, 'co_cbm', None) or '-',
+            (enq.en_no_of_pcs if enq and enq.en_no_of_pcs else None) or '-',
             (enq.en_vessel_name if enq else None) or '-',
             (enq.en_voyage_no if enq else None) or '-',
             enq.en_bl_cutoff.strftime('%d-%m-%Y %H:%M') if enq and enq.en_bl_cutoff else '-',
+            enq.en_otd_cutoff.strftime('%d-%m-%Y %H:%M') if enq and getattr(enq, 'en_otd_cutoff', None) else '-',
             (cn.co_seal_number if cn else None) or trip.tr_seal_number or '-',
             (cn.co_smart_lock_number if cn else None) or (cn.co_eseal_number if cn else None) or trip.tr_eseal_number or '-',
             (cn.co_dan_aod_no if cn else None) or trip.tr_dan_aod_no or '-',
@@ -2556,7 +2707,10 @@ def build_brandix_dmr_data(trips, hide_commercials=False):
         if not hide_commercials:
             t_cost = float(trip.tc_tripcost or 0)
             d_cost = float(trip.tc_total_halting_cost or trip.tc_haltingcost or 0)
-            row.extend([t_cost, d_cost, t_cost + d_cost])
+            o_cost = float(getattr(trip, 'tc_othercost', 0) or 0)
+            bvm_inv_no = getattr(trip, 'tc_invoicenumber', None) or '-'
+            bvm_inv_dt = trip.tc_invoicedate.strftime('%d-%m-%Y') if getattr(trip, 'tc_invoicedate', None) else '-'
+            row.extend([t_cost, d_cost, o_cost, t_cost + d_cost + o_cost, bvm_inv_no, bvm_inv_dt])
         rows.append(row)
     return headers, rows
 
@@ -2763,8 +2917,14 @@ def customer_dmr_export_excel(request):
     wb.save(output)
     output.seek(0)
 
-    cust_clean = (customer.cu_nameshort or customer.cu_name or "Customer").replace(" ", "_").replace("/", "_")
-    filename = f"DMR_{cust_clean}_{today_dt.strftime('%Y%m%d')}.xlsx"
+    if use_brandix_dmr:
+        import calendar
+        m_num = int(selected_month) if (selected_month and str(selected_month).isdigit()) else today_dt.month
+        m_name = calendar.month_name[m_num].lower() if 1 <= m_num <= 12 else today_dt.strftime('%B').lower()
+        filename = f"Brandix_dmr_{m_name}.xlsx"
+    else:
+        cust_clean = (customer.cu_nameshort or customer.cu_name or "Customer").replace(" ", "_").replace("/", "_")
+        filename = f"DMR_{cust_clean}_{today_dt.strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(output, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
