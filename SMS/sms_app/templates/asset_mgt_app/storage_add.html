@@ -2,6 +2,136 @@
 {% load widget_tweaks %}
 {% block content %}
 
+<style>
+.storage-progress-strip {
+    background: var(--bg-card, #ffffff);
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.75rem 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.storage-job-pill {
+    background: #e2e8f0;
+    color: #1e293b;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+}
+.storage-card {
+    background: var(--bg-card, #ffffff);
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+.storage-card-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--text-main, #0f172a);
+    margin: 0;
+}
+.bay-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    font-size: 0.8rem;
+    color: #334155;
+    align-items: center;
+}
+.bay-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+}
+.bay-dot.avail { background: #a7f3d0; border: 1px solid #10b981; }
+.bay-dot.part { background: #fde68a; border: 1px solid #f59e0b; }
+.bay-dot.full { background: #fca5a5; border: 1px solid #ef4444; }
+.bay-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.75rem;
+}
+.bay-tile {
+    padding: 0.6rem 0.5rem;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    user-select: none;
+}
+.bay-tile:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.1);
+}
+.bay-tile.avail { background: #a7f3d0; border-color: #10b981; color: #064e3b; }
+.bay-tile.part { background: #fde68a; border-color: #f59e0b; color: #78350f; }
+.bay-tile.full { background: #fca5a5; border-color: #ef4444; color: #7f1d1d; }
+.bay-tile.selected {
+    background: #dbeafe !important;
+    border: 2px solid #2563eb !important;
+    color: #1e3a8a !important;
+    box-shadow: 0 0 10px rgba(37, 99, 235, 0.35);
+}
+.bay-tile small {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    opacity: 0.85;
+    margin-top: 2px;
+}
+.bay-rec-bar {
+    margin-top: 0.9rem;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.55rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #1e293b;
+    text-align: center;
+}
+.qr-badge-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+.status-pill-ok {
+    background: #bbf7d0;
+    color: #166534;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.status-pill-hold {
+    background: #fde68a;
+    color: #92400e;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+</style>
+
 <div class="container-fluid py-4 bvm-modern-layout">
     <!-- Navigation Steps -->
     <div class="nav-pills-modern d-flex flex-wrap justify-content-center mb-3">
@@ -35,11 +165,11 @@
     </div>
 
     <!-- Page Header -->
-    <div class="modern-list-header mb-4" style="display: block !important; overflow: hidden;">
+    <div class="modern-list-header mb-3" style="display: block !important; overflow: hidden;">
         <div class="row align-items-center">
             <div class="col-12 col-md-6 text-center text-md-left mb-3 mb-md-0">
                 <h3 class="mb-0 text-white" style="font-size:1.4rem; font-weight:700; letter-spacing:1px; text-transform:uppercase;">
-                    <i class="fas fa-pallet mr-2"></i> Storage Report
+                    <i class="fas fa-pallet mr-2"></i> Storage — Directed Putaway
                 </h3>
             </div>
             <div class="col-12 col-md-6 d-flex justify-content-center justify-content-md-end">
@@ -50,13 +180,172 @@
         </div>
     </div>
 
-    <div class="form-section mb-4">
-        <form method="POST" action="" id="storage_add">
-            {% csrf_token %}
-            <div class="card-body bg-white rounded shadow-sm p-4">
-                {% include "asset_mgt_app/storage_list_WOH.html" %}
+    <!-- Job Strip -->
+    <div class="storage-progress-strip mb-3">
+        <div class="storage-job-pill">Job # {{ wh_job_id|default:"—" }}</div>
+        <div class="storage-job-pill" style="background: #f1f5f9;">Invoice: {{ gatein_list.0.gatein_invoice|default:"—" }}</div>
+        <div class="d-flex flex-wrap ml-auto" style="font-size: 0.82rem; color: inherit; opacity: 0.9; gap: 14px;">
+            <span><strong>Arrival:</strong> {{ arrival_date|default:"—" }}</span>
+            <span><strong>Unloading:</strong> {{ unloading_start_time|default:"—" }} → {{ unloading_end_time|default:"—" }}</span>
+            <span><strong>Items:</strong> {{ goods_list|length }}</span>
+        </div>
+    </div>
+
+    <form method="POST" action="" id="storage_add">
+        {% csrf_token %}
+
+        <!-- QR Inspection & Stock Grid -->
+        <div class="storage-card mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="storage-card-title"><i class="fas fa-qrcode text-primary mr-2"></i>QR Inspection &amp; Stock Grid</h5>
             </div>
-        </form>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size: 0.86rem;">
+                    <thead style="background: #f8fafc;">
+                        <tr>
+                            <th style="width: 42px; text-align: center;">
+                                <input type="checkbox" id="select_all_stocks" title="Select / Deselect All">
+                            </th>
+                            <th>Box / Stock ID</th>
+                            <th>Dimensions (L×W×H)</th>
+                            <th>Stock Space (Sq.Ft)</th>
+                            <th>CBM</th>
+                            <th>Bay</th>
+                            <th>Storage Days</th>
+                            <th>QR Code</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in goods_list %}
+                        <tr>
+                            <td style="text-align: center;">
+                                <input type="checkbox" class="stock-checkbox" name="selected_stock_ids" value="{{ item.id }}" data-bay-id="{{ item.wh_bay_id|default:'' }}" data-area="{{ item.wh_goods_area|default:0 }}" data-vol="{{ item.wh_goods_volume_weight|default:0 }}" data-volweight="{{ item.wh_chargeable_weight|default:0 }}" data-cbm="{{ item.wh_cbm|default:0 }}"{% if item.wh_bay_id %} checked{% endif %}>
+                            </td>
+                            <td class="font-weight-bold">{{ item.wh_qr_rand_num|default:item.id }}</td>
+                            <td class="font-weight-bold">{{ item.wh_goods_length }}×{{ item.wh_goods_width }}×{{ item.wh_goods_height }} {{ item.wh_uom }}</td>
+                            <td class="font-weight-bold text-primary">{{ item.wh_goods_area|default:0|floatformat:2 }} Sq.Ft</td>
+                            <td class="font-weight-bold">{{ item.wh_cbm|floatformat:2 }}</td>
+                            <td class="font-weight-bold">{{ item.wh_bay|default:"—" }}</td>
+                            <td class="font-weight-bold">{{ item.wh_storage_time|default:"0" }} d</td>
+                            <td>
+                                <a href="{% url 'goods_qr_id' item.id %}" target="_blank" class="btn btn-sm btn-outline-primary" style="font-weight: 600; border-radius: 8px; padding: 4px 10px;" title="View / Print QR Code">
+                                    <i class="fas fa-qrcode mr-1"></i> {{ item.wh_qr_rand_num|default:"—" }}
+                                </a>
+                            </td>
+                            <td>
+                                {% if item.wh_damages_id and item.wh_damages_id != 6 %}
+                                    <span class="status-pill-hold">Quarantine / Damage</span>
+                                {% else %}
+                                    <span class="status-pill-ok">{{ item.wh_check_in_out|default:"In-Stock" }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-3">No stock items found for this job yet. Complete Inspection first.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Directed Putaway & Visual Bay Map -->
+        <div class="storage-card mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                <h5 class="storage-card-title"><i class="fas fa-th text-primary mr-2"></i>Directed Putaway &amp; Visual Bay Map</h5>
+                <div class="bay-legend" style="color: inherit; opacity: 0.9; font-weight: 600;">
+                    <span><span class="bay-dot avail"></span>= Available (≥70%)</span>
+                    <span><span class="bay-dot part"></span>= Partial</span>
+                    <span><span class="bay-dot full"></span>= Full</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-3 mb-2">
+                    <label class="form-label-modern field-label d-block">Warehouse Branch</label>
+                    <select name="selected_branch_id" id="putaway_branch" class="form-control form-control-modern">
+                        <option value="">-- All Branches --</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}" {% if b.id == selected_branch_id %}selected{% endif %}>{{ b.loc_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label-modern field-label d-block">Storage Area / Unit</label>
+                    <select name="selected_unit_id" id="putaway_unit" class="form-control form-control-modern">
+                        <option value="">-- All Units --</option>
+                        {% for u in units %}
+                        <option value="{{ u.id }}" data-branch="{{ u.ui_branch_name_id }}" {% if u.id == selected_unit_id %}selected{% endif %}>{{ u.unit_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label-modern field-label d-block">Selected Bay</label>
+                    <select name="selected_bay_id" id="putaway_bay" class="form-control form-control-modern">
+                        <option value="">-- Select Bay --</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label-modern field-label d-block">Stacking Layer</label>
+                    <select name="selected_stack_id" id="putaway_stack" class="form-control form-control-modern">
+                        <option value="">-- Select Layer --</option>
+                        {% for s in stack_layers %}
+                        <option value="{{ s.id }}" {% if s.id == selected_stack_id %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div id="visual_bay_grid" class="bay-grid"></div>
+            <div id="bay_recommendation_bar" class="bay-rec-bar">Select a Branch/Unit or click any Bay tile above to assign putaway location.</div>
+
+            <div class="row mt-3">
+                <div class="col-md-2 col-6 mb-2">
+                    <label class="form-label-modern field-label d-block text-muted">AVAILABLE AREA (SQ.FT)</label>
+                    <input type="text" id="avail_area_summary" class="form-control form-control-modern disable_a_href" readonly tabindex="-1" value="0.00">
+                </div>
+                <div class="col-md-2 col-6 mb-2">
+                    <label class="form-label-modern field-label d-block text-muted">AVAILABLE VOLUME (CU.FT)</label>
+                    <input type="text" id="avail_vol_summary" class="form-control form-control-modern disable_a_href" readonly tabindex="-1" value="0.00">
+                </div>
+                <div class="col-md-2 col-6 mb-2">
+                    <label class="form-label-modern field-label d-block text-muted">REQUIRED AREA (SQ.FT)</label>
+                    <input type="text" id="req_area_summary" class="form-control form-control-modern disable_a_href" readonly tabindex="-1" value="0.00">
+                </div>
+                <div class="col-md-2 col-6 mb-2">
+                    <label class="form-label-modern field-label d-block text-muted">REQUIRED VOLUME (CU.FT)</label>
+                    <input type="text" id="req_vol_summary" class="form-control form-control-modern disable_a_href" readonly tabindex="-1" value="0.00">
+                </div>
+                <div class="col-md-2 col-6 mb-2">
+                    <label class="form-label-modern field-label d-block text-muted">VOLUME WEIGHT</label>
+                    <input type="text" id="vol_weight_summary" class="form-control form-control-modern disable_a_href" readonly tabindex="-1" value="0.00">
+                </div>
+                <div class="col-md-2 col-6 mb-2">
+                    <label class="form-label-modern field-label d-block text-muted">CBM</label>
+                    <input type="text" id="cbm_summary" class="form-control form-control-modern disable_a_href" readonly tabindex="-1" value="0.00">
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex align-items-center gap-3">
+                <button type="submit" id="confirm_putaway_btn" class="btn btn-submit" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: none; color: #fff; border-radius: 8px; font-weight: 700; padding: 0.55rem 1.4rem;">
+                    <i class="fas fa-check-circle mr-1"></i> Confirm Putaway for Selected (<span id="selected_stock_count">{{ goods_list|length }}</span>)
+                </button>
+                <span class="text-muted small ml-2">Check/uncheck stock rows above to assign different bays per stock.</span>
+            </div>
+        </div>
+    </form>
+
+    <!-- Collapsible Full Storage Report Table (Export) -->
+    <div class="storage-card">
+        <div class="d-flex justify-content-between align-items-center" style="cursor: pointer;" data-toggle="collapse" data-target="#fullStorageReportCollapse">
+            <h5 class="storage-card-title"><i class="fas fa-table text-secondary mr-2"></i>Full Storage Report &amp; Export</h5>
+            <span class="badge badge-light border">Click to Expand / Collapse</span>
+        </div>
+        <div id="fullStorageReportCollapse" class="collapse mt-3">
+            {% include "asset_mgt_app/storage_list_WOH.html" %}
+        </div>
     </div>
 </div>
 
@@ -70,55 +359,209 @@
         var warehousein_status_id = '{{warehousein_status}}';
         var damage_status = '{{damage_status}}';
 
-        // Gate-In button logic
         if (gatein_status_id == "Completed") {
-            $('#gatein_btn').removeClass('disable_a_href');
-            $('#gatein_btn1').removeClass('disable_a_href');
-            $('#loadingbay_btn').removeClass('disable_a_href');
-            $('#loadingbay_btn1').removeClass('disable_a_href');
+            $('#gatein_btn, #gatein_btn1, #loadingbay_btn, #loadingbay_btn1').removeClass('disable_a_href');
         } else if (gatein_status_id == "Work In Progress") {
-            $('#gatein_btn').removeClass('disable_a_href').addClass('btn-warning');
-            $('#gatein_btn1').removeClass('disable_a_href').addClass('btn-warning');
+            $('#gatein_btn, #gatein_btn1').removeClass('disable_a_href').addClass('btn-warning');
         }
 
-        // Goods Receipt button logic
         if (loadingbay_status_id == "Completed") {
-            $('#loadingbay_btn').removeClass('disable_a_href');
-            $('#loadingbay_btn1').removeClass('disable_a_href');
-            $('#damagecheck_after_btn').removeClass('disable_a_href'); // Inspection btn
-            $('#damagecheck_before_btn').removeClass('disable_a_href');
-            $('#damagecheck_before_btn1').removeClass('disable_a_href');
+            $('#loadingbay_btn, #loadingbay_btn1, #damagecheck_after_btn, #damagecheck_before_btn, #damagecheck_before_btn1').removeClass('disable_a_href');
         } else if (loadingbay_status_id == "Work In Progress") {
-            $('#loadingbay_btn').removeClass('disable_a_href').addClass('btn-warning');
-            $('#loadingbay_btn1').removeClass('disable_a_href').addClass('btn-warning');
+            $('#loadingbay_btn, #loadingbay_btn1').removeClass('disable_a_href').addClass('btn-warning');
         }
 
-        // Inspection / Damage logic
         if (damage_status != 6) {
             if (damage_before_status_id == "Completed") {
                 $('#damagecheck_after_btn').addClass('btn-success');
-                $('#damagecheck_before_btn').removeClass('disable_a_href');
-                $('#damagecheck_before_btn1').removeClass('disable_a_href');
+                $('#damagecheck_before_btn, #damagecheck_before_btn1').removeClass('disable_a_href');
             } else if (damage_before_status_id == "Work In Progress") {
                 $('#damagecheck_after_btn').addClass('btn-warning');
-                $('#damagecheck_before_btn').removeClass('disable_a_href').addClass('btn-warning');
-                $('#damagecheck_before_btn1').removeClass('disable_a_href').addClass('btn-warning');
+                $('#damagecheck_before_btn, #damagecheck_before_btn1').removeClass('disable_a_href').addClass('btn-warning');
             } else {
                 $('#damagecheck_after_btn').addClass('btn-success');
             }
         } else {
-            $('#damagecheck_before_btn').addClass('disable_a_href btn-danger');
-            $('#damagecheck_before_btn1').addClass('disable_a_href btn-danger');
+            $('#damagecheck_before_btn, #damagecheck_before_btn1').addClass('disable_a_href btn-danger');
             $('#damagecheck_after_btn').removeClass('disable_a_href');
         }
 
-        if (damage_after_status_id == "Completed") {
+        if (damage_after_status_id == "Completed" || warehousein_status_id == "Completed") {
             $('#storage_btn').removeClass('disable_a_href');
         }
 
-        if (warehousein_status_id == "Completed") {
-            $('#storage_btn').removeClass('disable_a_href');
+        // --- Directed Putaway & Visual Bay Map ---
+        var allBays = {{ bays_json|safe }};
+        var initialBayId = '{{ selected_bay_id|default:"" }}';
+        var $branch = $('#putaway_branch');
+        var $unit = $('#putaway_unit');
+        var $bay = $('#putaway_bay');
+        var $grid = $('#visual_bay_grid');
+        var $recBar = $('#bay_recommendation_bar');
+
+        function filterUnits() {
+            var bId = $branch.val();
+            $unit.find('option').each(function() {
+                var optBranch = $(this).data('branch');
+                if (!$(this).val() || !bId || String(optBranch) === String(bId)) {
+                    $(this).show();
+                } else {
+                    $(this).hide();
+                }
+            });
+            if ($unit.find('option:selected').css('display') === 'none') {
+                $unit.val('');
+            }
         }
+
+        var currentSelectedBayObj = null;
+
+        function getSelectedStockSpace(targetBayId) {
+            var totalArea = 0;
+            var movingArea = 0;
+            var totalVol = 0;
+            var totalVolWeight = 0;
+            var totalCbm = 0;
+            $('.stock-checkbox:checked').each(function() {
+                var area = parseFloat($(this).data('area')) || 0;
+                totalArea += area;
+                if (!targetBayId || String($(this).data('bay-id') || '') !== String(targetBayId)) {
+                    movingArea += area;
+                }
+                totalVol += parseFloat($(this).data('vol')) || 0;
+                totalVolWeight += parseFloat($(this).data('volweight')) || 0;
+                totalCbm += parseFloat($(this).data('cbm')) || 0;
+            });
+            return { area: totalArea, movingArea: movingArea, vol: totalVol, volWeight: totalVolWeight, cbm: totalCbm };
+        }
+
+        var spaceFits = true;
+
+        function updateRecBar(bayObj) {
+            currentSelectedBayObj = bayObj;
+            var stockSpace = getSelectedStockSpace(bayObj ? bayObj.bay_id : '');
+            $('#req_area_summary').val(stockSpace.area.toFixed(2));
+            $('#req_vol_summary').val(stockSpace.vol.toFixed(2));
+            $('#vol_weight_summary').val(stockSpace.volWeight.toFixed(2));
+            $('#cbm_summary').val(stockSpace.cbm.toFixed(2));
+
+            if (!bayObj) {
+                $('#avail_area_summary').val('0.00');
+                $('#avail_vol_summary').val('0.00');
+                spaceFits = false;
+                $('#confirm_putaway_btn').prop('disabled', true).css({ 'opacity': '0.55', 'cursor': 'not-allowed' });
+                $recBar.text('No bay selected. Click any green/amber bay tile above to assign.');
+                return;
+            }
+            $('#avail_area_summary').val(Number(bayObj.avail_area || 0).toFixed(2));
+            $('#avail_vol_summary').val(Number(bayObj.avail_vol || 0).toFixed(2));
+            var fits = (stockSpace.movingArea === 0) || (stockSpace.movingArea <= bayObj.avail_area);
+            spaceFits = fits;
+            if (fits) {
+                $('#confirm_putaway_btn').prop('disabled', false).css({ 'opacity': '1', 'cursor': 'pointer' });
+            } else {
+                $('#confirm_putaway_btn').prop('disabled', true).css({ 'opacity': '0.55', 'cursor': 'not-allowed' });
+            }
+            var fitBadge = fits
+                ? '<span style="color:#047857;font-weight:700;">Fits (' + (bayObj.avail_area - stockSpace.movingArea).toFixed(2) + ' Sq.Ft left)</span>'
+                : '<span style="color:#b91c1c;font-weight:700;">Exceeds Bay Space by ' + (stockSpace.movingArea - bayObj.avail_area).toFixed(2) + ' Sq.Ft — Putaway Blocked</span>';
+            $recBar.html(
+                'Selected: <strong>Bay ' + bayObj.bay_name + '</strong> (' + bayObj.branch_name + ' / ' + bayObj.unit_name + ') &nbsp;|&nbsp; ' +
+                'Bay Free: <strong>' + bayObj.avail_area + ' / ' + bayObj.total_area + ' Sq.Ft (' + bayObj.pct_area + '%)</strong> &nbsp;|&nbsp; ' +
+                'Selected Stock Space: <strong>' + stockSpace.area.toFixed(2) + ' Sq.Ft / ' + stockSpace.cbm.toFixed(2) + ' CBM</strong> &nbsp;|&nbsp; ' + fitBadge
+            );
+        }
+
+        function renderBays(selectBayId) {
+            var bId = $branch.val();
+            var uId = $unit.val();
+            var filtered = allBays.filter(function(item) {
+                if (bId && String(item.branch_id) !== String(bId)) return false;
+                if (uId && String(item.unit_id) !== String(uId)) return false;
+                return true;
+            });
+
+            $bay.empty().append('<option value="">-- Select Bay --</option>');
+            $grid.empty();
+
+            if (!filtered.length) {
+                $grid.html('<div class="text-muted small py-2">No bays found for selected Branch/Unit.</div>');
+                updateRecBar(null);
+                return;
+            }
+
+            // Pick best available bay as fallback recommendation if none selected
+            var targetId = selectBayId || initialBayId;
+            var selectedObj = filtered.find(function(x) { return String(x.bay_id) === String(targetId); });
+            if (!selectedObj) {
+                selectedObj = filtered.find(function(x) { return x.status === 'avail'; }) || filtered[0];
+                targetId = selectedObj.bay_id;
+            }
+
+            filtered.forEach(function(item) {
+                var isSel = String(item.bay_id) === String(targetId);
+                $bay.append('<option value="' + item.bay_id + '"' + (isSel ? ' selected' : '') + '>' + item.bay_name + ' (' + item.unit_name + ')</option>');
+
+                var $tile = $('<div class="bay-tile ' + item.status + (isSel ? ' selected' : '') + '"></div>');
+                $tile.html(item.bay_name + '<small>' + item.pct_area + '% free</small>');
+                $tile.on('click', function() {
+                    $branch.val(item.branch_id);
+                    filterUnits();
+                    $unit.val(item.unit_id);
+                    initialBayId = item.bay_id;
+                    renderBays(item.bay_id);
+                });
+                $grid.append($tile);
+            });
+
+            updateRecBar(selectedObj);
+        }
+
+        $branch.on('change', function() {
+            filterUnits();
+            initialBayId = '';
+            renderBays('');
+        });
+        $unit.on('change', function() {
+            initialBayId = '';
+            renderBays('');
+        });
+        $bay.on('change', function() {
+            initialBayId = $(this).val();
+            renderBays(initialBayId);
+        });
+
+        filterUnits();
+        renderBays(initialBayId);
+
+        function updateSelectedStockCount() {
+            var count = $('.stock-checkbox:checked').length;
+            var total = $('.stock-checkbox').length;
+            $('#selected_stock_count').text(count);
+            $('#select_all_stocks').prop('checked', total > 0 && count === total);
+            updateRecBar(currentSelectedBayObj);
+        }
+
+        $('#select_all_stocks').on('change', function() {
+            $('.stock-checkbox').prop('checked', $(this).is(':checked'));
+            updateSelectedStockCount();
+        });
+
+        $(document).on('change', '.stock-checkbox', function() {
+            updateSelectedStockCount();
+        });
+
+        $('#storage_add').on('submit', function(e) {
+            if ($('.stock-checkbox').length > 0 && $('.stock-checkbox:checked').length === 0) {
+                e.preventDefault();
+                alert('Please select at least one stock item to assign putaway.');
+                return;
+            }
+            if (!spaceFits) {
+                e.preventDefault();
+                alert('Selected stock space exceeds the available space in this bay. Please choose another bay or uncheck items.');
+            }
+        });
     });
 </script>
 {% endblock %}

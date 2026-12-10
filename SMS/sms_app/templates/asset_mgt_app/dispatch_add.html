@@ -110,6 +110,14 @@
                         {% render_field dispatch_form.dispatch_dockout_time type="datetime-local" class="form-control form-control-modern" autocomplete="off" %}
                     </div>
                     <div class="form-group-modern">
+                        <label class="form-label-modern">Loading Time</label>
+                        {% render_field dispatch_form.dispatch_loading_time type="datetime-local" class="form-control form-control-modern" autocomplete="off" %}
+                    </div>
+                    <div class="form-group-modern">
+                        <label class="form-label-modern">Unloading Time</label>
+                        {% render_field dispatch_form.dispatch_unloading_time type="datetime-local" class="form-control form-control-modern" autocomplete="off" %}
+                    </div>
+                    <div class="form-group-modern">
                         <label class="form-label-modern">Transporter</label>
                         {% render_field dispatch_form.dispatch_transporter class="form-control form-control-modern" %}
                     </div>
@@ -134,7 +142,10 @@
                         {% render_field dispatch_form.dispatch_cargo_picked class="form-control form-control-modern"  %}
                     </div>
                     <div class="form-group-modern">
-                        <label class="form-label-modern">Sticker Fixed?</label>
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <label class="form-label-modern mb-0" for="dispatch_sticker_fixed_check">Sticker Fixed?</label>
+                            {% render_field dispatch_form.dispatch_sticker_fixed_check id="dispatch_sticker_fixed_check" style="position: static; margin: 0; width: 16px; height: 16px; cursor: pointer;" %}
+                        </div>
                         {% render_field dispatch_form.dispatch_sticker_pasted_bvm class="form-control form-control-modern" id="dispatch_sticker_pasted_BVM"%}
                     </div>
                     <div class="form-group-modern">

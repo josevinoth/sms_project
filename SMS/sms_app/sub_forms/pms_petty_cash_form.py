@@ -42,10 +42,10 @@ class PMSPettyCashForm(forms.ModelForm):
             self.fields['ppc_expense_type'].queryset = PMSExpenseTypeInfo.objects.filter(pms_exp_type_status=True)
 
         if 'ppc_credit_ledger' in self.fields:
+            from django.db.models import Q
             self.fields['ppc_credit_ledger'].queryset = self.fields['ppc_credit_ledger'].queryset.filter(
-                ledger_name__icontains='PACK'
-            ).exclude(
-                ledger_name__icontains='Admin'
+                Q(ledger_name__icontains='PACK')
+                | Q(ledger_name__iexact='Petty Cash Bank(Dhana)')
             )
 
         if 'ppc_customer' in self.fields:

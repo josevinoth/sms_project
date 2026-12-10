@@ -94,10 +94,10 @@
 <form method="POST" action="" enctype="multipart/form-data" id="loadingbay_add" data-currency_value-url="{% url 'load_currency_value' %}">
         {% csrf_token %}
         <div class="row">
-            <!-- Section 1: Invoice Details -->
+            <!-- Section 1: Unloading -->
             <div class="col-12 col-md-6 col-lg-3">
                 <div class="form-section">
-                <div class="form-section-title"><i class="fas fa-file-invoice mr-2 text-primary"></i>Section 1</div>
+                <div class="form-section-title"><i class="fas fa-file-invoice mr-2 text-primary"></i>Section 1 (Unloading)</div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">WH Job Number</label>
                     {% render_field loadingbay_form.lb_job_no id="lb_job_no" value=request.session.ses_gatein_id_nam class="form-control form-control-modern disable_a_href" %}
@@ -115,36 +115,24 @@
                 {% endif %}
                 {% endwith %}
                 <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Shipper Invoice Value</label>
-                    {% render_field loadingbay_form.lb_stock_invoice_value id="lb_stock_invoice_value" onchange="updateCurrencyConversion()" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Shipper Invoice Currency</label>
-                    {% render_field loadingbay_form.lb_stock_invoice_currency id="lb_stock_invoice_currency" class="form-control form-control-modern" onchange="updateCurrencyConversion()" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Conversion Rate</label>
-                    {% render_field loadingbay_form.lb_stock_currency_con id="lb_stock_currency_con" class="form-control form-control-modern disable_a_href" onchange="updateCurrencyConversion()" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Amount In (INR)</label>
-                    {% render_field loadingbay_form.lb_stock_amount_in id="lb_stock_amount_in" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">Unloading Start Time</label>
                     {% render_field loadingbay_form.lb_stock_unloading_start_time type="datetime-local" class="form-control form-control-modern" id="lb_stock_unloading_start_time" %}
                 </div>
-                </div>
-            </div>
-
-            <!-- Section 2: Pouch & E-way -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <div class="form-section">
-                <div class="form-section-title"><i class="fas fa-box-open mr-2 text-primary"></i>Section 2</div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">Unloading End Time</label>
                     {% render_field loadingbay_form.lb_stock_unloading_end_time class="form-control form-control-modern" type="datetime-local" id="lb_stock_unloading_end_time" %}
                 </div>
+                <div class="form-group form-group-modern">
+                    <label class="form-label-modern field-label d-block">Dock Out Time</label>
+                    {% render_field loadingbay_form.lb_dock_out_time class="form-control form-control-modern" type="datetime-local" id="lb_dock_out_time" %}
+                </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Documents -->
+            <div class="col-12 col-md-6 col-lg-3">
+                <div class="form-section">
+                <div class="form-section-title"><i class="fas fa-box-open mr-2 text-primary"></i>Section 2 (Documents)</div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">Original Documents Pouch</label>
                     {% render_field loadingbay_form.lb_packing_list id="lb_packing_list" onchange="change_pouch()" class="form-control form-control-modern" %}
@@ -153,7 +141,7 @@
                     <label class="form-label-modern field-label d-block">If Pouch Yes</label>
                     {% render_field loadingbay_form.lb_pouch_yes id="lb_pouch_yes" class="form-control form-control-modern disable_a_href" %}
                 </div>
-                <div class="form-group form-group-modern">
+                <div class="form-group form-group-modern" style="display: none;">
                     <label class="form-label-modern field-label d-block">Inward POD</label>
                     {% render_field loadingbayimg_form.lbimg_inward_pod id="lbimg_inward_pod" class="form-control form-control-modern" %}
                 </div>
@@ -171,20 +159,24 @@
                         {% render_field loadingbay_form.lb_validity_date type="datetime-local" class="form-control form-control-modern" %}
                     </div>
                 </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Manual Handling?</label>
-                    {% render_field loadingbay_form.lb_mh_manual class="form-control form-control-modern" %}
-                </div>
                 <div class="d-none">
                     {% render_field loadingbayimg_form.lbimg_job_no id="lbimg_job_no" value=request.session.ses_gatein_id_nam class="form-control form-control-modern" %}
                 </div>
                 </div>
             </div>
 
-            <!-- Section 3: Forklift -->
+            <!-- Section 3: Handling & Forklift -->
             <div class="col-12 col-md-6 col-lg-3">
                 <div class="form-section">
-                <div class="form-section-title"><i class="fas fa-truck mr-2 text-primary"></i>Section 3</div>
+                <div class="form-section-title"><i class="fas fa-truck mr-2 text-primary"></i>Section 3 (Handling &amp; Forklift)</div>
+                <div class="form-group form-group-modern">
+                    <label class="form-label-modern field-label d-block">Manual Handling?</label>
+                    {% render_field loadingbay_form.lb_mh_manual class="form-control form-control-modern" %}
+                </div>
+                <div class="form-group form-group-modern">
+                    <label class="form-label-modern field-label d-block">Hand Trolley</label>
+                    {% render_field loadingbay_form.lb_mh_handtrolley class="form-control form-control-modern" %}
+                </div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">Forklift?</label>
                     {% render_field loadingbay_form.lb_mh_forklift id="lb_mh_forklift" onchange="lb_crane_forklift_change()" class="form-control form-control-modern" %}
@@ -197,33 +189,17 @@
                     <label class="form-label-modern field-label d-block">No Of Forklifts</label>
                     {% render_field loadingbay_form.lb_no_of_forklift id="lb_no_of_forklift" class="form-control form-control-modern disable_a_href" %}
                 </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Forklift Charges &lt;2hr</label>
-                    {% render_field loadingbay_form.lb_forklift_charges_std_l2hr id="lb_forklift_charges_std_l2hr" class="form-control form-control-modern disable_a_href" %}
                 </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Forklift Charges &lt;2hr (Mod)</label>
-                    {% render_field loadingbay_form.lb_forklift_charges_mod_l2h id="lb_forklift_charges_mod_l2h" class="form-control form-control-modern" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Forklift Charges &gt;2hr</label>
-                    {% render_field loadingbay_form.lb_forklift_charges_std_g2hr id="lb_forklift_charges_std_g2hr" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Forklift Charges &gt;2hr (Mod)</label>
-                    {% render_field loadingbay_form.lb_forklift_charges_mod_g2hr id="lb_forklift_charges_mod_g2hr" class="form-control form-control-modern" %}
-                </div>
+            </div>
+
+            <!-- Section 4: Crane -->
+            <div class="col-12 col-md-6 col-lg-3">
+                <div class="form-section">
+                <div class="form-section-title"><i class="fas fa-truck-pickup mr-2 text-primary"></i>Section 4 (Crane)</div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">Crane?</label>
                     {% render_field loadingbay_form.lb_mh_crane id="lb_mh_crane" onchange="lb_crane_forklift_change()" class="form-control form-control-modern" %}
                 </div>
-                </div>
-            </div>
-
-            <!-- Section 4: Crane & Status -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <div class="form-section">
-                <div class="form-section-title"><i class="fas fa-truck-pickup mr-2 text-primary"></i>Section 4</div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">No Of Cranes</label>
                     {% render_field loadingbay_form.lb_no_of_crane id="lb_no_of_crane" class="form-control form-control-modern" %}
@@ -233,29 +209,84 @@
                     {% render_field loadingbay_form.lb_crane_time id="lb_crane_time" class="form-control form-control-modern" %}
                 </div>
                 <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Crane Charges &lt;2hr</label>
-                    {% render_field loadingbay_form.lb_crane_charges_std_l2hr id="lb_crane_charges_std_l2hr" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Crane Charges &lt;2hr (Mod)</label>
-                    {% render_field loadingbay_form.lb_crane_charges_mod_l2h id="lb_crane_charges_mod_l2h" class="form-control form-control-modern" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Crane Charges &gt;2hr</label>
-                    {% render_field loadingbay_form.lb_crane_charges_std_g2hr id="lb_crane_charges_std_g2hr" class="form-control form-control-modern disable_a_href" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Crane Charges &gt;2hr (Mod)</label>
-                    {% render_field loadingbay_form.lb_crane_charges_mod_g2hr id="lb_crane_charges_mod_g2hr" class="form-control form-control-modern" %}
-                </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Hand Trolley</label>
-                    {% render_field loadingbay_form.lb_mh_handtrolley class="form-control form-control-modern" %}
-                </div>
-                <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">Status</label>
                     {% render_field loadingbay_form.lb_status class="form-control form-control-modern" id="lb_status" onchange="lb_status_change()" %}
                 </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Separated Equipment Charges (2 Sections: Forklift, Crane) -->
+        <div class="d-none">
+            {% render_field loadingbay_form.lb_stock_invoice_value id="lb_stock_invoice_value" onchange="updateCurrencyConversion()" class="form-control form-control-modern disable_a_href" %}
+            {% render_field loadingbay_form.lb_stock_invoice_currency id="lb_stock_invoice_currency" class="form-control form-control-modern" onchange="updateCurrencyConversion()" %}
+            {% render_field loadingbay_form.lb_stock_currency_con id="lb_stock_currency_con" class="form-control form-control-modern disable_a_href" onchange="updateCurrencyConversion()" %}
+            {% render_field loadingbay_form.lb_stock_amount_in id="lb_stock_amount_in" class="form-control form-control-modern disable_a_href" %}
+        </div>
+        <div class="row mt-3">
+            <!-- 1. Forklift Charges -->
+            <div class="col-12 col-lg-6 mb-3">
+                <div class="form-section h-100">
+                    <div class="form-section-title"><i class="fas fa-truck mr-2 text-primary"></i>Forklift Charges</div>
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="form-group form-group-modern">
+                                <label class="form-label-modern field-label d-block">Forklift Charges &lt;2hr</label>
+                                {% render_field loadingbay_form.lb_forklift_charges_std_l2hr id="lb_forklift_charges_std_l2hr" class="form-control form-control-modern disable_a_href" %}
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group form-group-modern">
+                                <label class="form-label-modern field-label d-block">Forklift Charges &lt;2hr (Mod)</label>
+                                {% render_field loadingbay_form.lb_forklift_charges_mod_l2h id="lb_forklift_charges_mod_l2h" class="form-control form-control-modern" %}
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group form-group-modern mb-0">
+                                <label class="form-label-modern field-label d-block">Forklift Charges &gt;2hr</label>
+                                {% render_field loadingbay_form.lb_forklift_charges_std_g2hr id="lb_forklift_charges_std_g2hr" class="form-control form-control-modern disable_a_href" %}
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group form-group-modern mb-0">
+                                <label class="form-label-modern field-label d-block">Forklift Charges &gt;2hr (Mod)</label>
+                                {% render_field loadingbay_form.lb_forklift_charges_mod_g2hr id="lb_forklift_charges_mod_g2hr" class="form-control form-control-modern" %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Crane Charges -->
+            <div class="col-12 col-lg-6 mb-3">
+                <div class="form-section h-100">
+                    <div class="form-section-title"><i class="fas fa-truck-pickup mr-2 text-primary"></i>Crane Charges</div>
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="form-group form-group-modern">
+                                <label class="form-label-modern field-label d-block">Crane Charges &lt;2hr</label>
+                                {% render_field loadingbay_form.lb_crane_charges_std_l2hr id="lb_crane_charges_std_l2hr" class="form-control form-control-modern disable_a_href" %}
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group form-group-modern">
+                                <label class="form-label-modern field-label d-block">Crane Charges &lt;2hr (Mod)</label>
+                                {% render_field loadingbay_form.lb_crane_charges_mod_l2h id="lb_crane_charges_mod_l2h" class="form-control form-control-modern" %}
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group form-group-modern mb-0">
+                                <label class="form-label-modern field-label d-block">Crane Charges &gt;2hr</label>
+                                {% render_field loadingbay_form.lb_crane_charges_std_g2hr id="lb_crane_charges_std_g2hr" class="form-control form-control-modern disable_a_href" %}
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group form-group-modern mb-0">
+                                <label class="form-label-modern field-label d-block">Crane Charges &gt;2hr (Mod)</label>
+                                {% render_field loadingbay_form.lb_crane_charges_mod_g2hr id="lb_crane_charges_mod_g2hr" class="form-control form-control-modern" %}
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

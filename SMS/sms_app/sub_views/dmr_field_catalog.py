@@ -6,6 +6,7 @@ AVAILABLE_CHARGES = [
     {"key": "loading", "label": "Loading Charges"},
     {"key": "unloading", "label": "Unloading Charges"},
     {"key": "halting", "label": "Halting Charges"},
+    {"key": "total_halting", "label": "Total Halting Charges"},
     {"key": "toll", "label": "Toll Charges / Toll Pass"},
     {"key": "parking", "label": "Parking Charges"},
     {"key": "weighment", "label": "Weighment Charges"},
@@ -129,6 +130,7 @@ DMR_PAGE_CATALOG = [
             {"key": "loading_charges", "label": "Loading Charges", "type": "number", "desc": "Loading cost"},
             {"key": "unloading_charges", "label": "Unloading Charges", "type": "number", "desc": "Unloading cost"},
             {"key": "halting_charges", "label": "Halting Charges", "type": "number", "desc": "Halting / detention charges"},
+            {"key": "total_halting_charges", "label": "Total Halting Charges", "type": "number", "desc": "Total halting charges (rate x days)"},
             {"key": "halting_days", "label": "No of Halting Days", "type": "number", "desc": "Total number of halting days"},
             {"key": "toll_charges", "label": "Toll Charges / Toll Pass", "type": "number", "desc": "Toll pass cost"},
             {"key": "parking_charges", "label": "Parking Charges", "type": "number", "desc": "Parking fee"},
@@ -235,23 +237,34 @@ def is_dmr_column_mergeable(field_key=None, column_header=None):
     return True
 
 
+def _checked_charge(trip, check_attr, value, default_check=False):
+    """Return numeric charge only when its Trip Closure Bill-to-Customer checkbox is ticked."""
+    return _safe_num(value) if getattr(trip, check_attr, default_check) else 0.0
+
+
+def _build_checked_charge_map(trip, effective_tripcost):
+    return {
+        "tripcost": _checked_charge(trip, "tc_tripcost_check", effective_tripcost, default_check=True),
+        "loading": _checked_charge(trip, "tc_loadingcost_check", trip.tc_loadingcost),
+        "unloading": _checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost),
+        "halting": _checked_charge(trip, "tc_haltingcost_check", trip.tc_haltingcost),
+        "total_halting": _checked_charge(trip, "tc_total_halting_cost_check", trip.tc_total_halting_cost),
+        "toll": _checked_charge(trip, "tc_tollcost_check", trip.tc_tollcost),
+        "parking": _checked_charge(trip, "tc_parkingcost_check", trip.tc_parkingcost),
+        "weighment": _checked_charge(trip, "tc_weighmentcost_check", trip.tc_weighmentcost),
+        "handling": _checked_charge(trip, "tc_handlingcost_check", trip.tc_handlingcost),
+        "cancellation": _checked_charge(trip, "tc_cancellation_check", trip.tc_cancellation),
+        "supervisor": _checked_charge(trip, "tc_supervisorcost_check", trip.tc_supervisorcost),
+    }
+
+
 def calculate_custom_charge_total(trip, effective_tripcost, included_charges_str):
     """
     Dynamically sums charges based on the user's multi-selected charges.
-    If included_charges_str is empty/None, sums all standard charges by default.
+    Only includes charges whose Trip Closure Bill-to-Customer checkbox is ticked.
+    If included_charges_str is empty/None, sums all checked standard charges by default.
     """
-    charge_map = {
-        "tripcost": effective_tripcost,
-        "loading": _safe_num(trip.tc_loadingcost),
-        "unloading": _safe_num(trip.tc_unloadingcost),
-        "halting": _safe_num(trip.tc_haltingcost),
-        "toll": _safe_num(trip.tc_tollcost),
-        "parking": _safe_num(trip.tc_parkingcost),
-        "weighment": _safe_num(trip.tc_weighmentcost),
-        "handling": _safe_num(trip.tc_handlingcost),
-        "cancellation": _safe_num(trip.tc_cancellation),
-        "supervisor": _safe_num(trip.tc_supervisorcost),
-    }
+    charge_map = _build_checked_charge_map(trip, effective_tripcost)
 
     if not included_charges_str:
         # Default: sum all charges
@@ -521,34 +534,37 @@ def _extract_dmr_cell_value_inner(field_key, trip, cons_goods=None, cons_detail=
         val = (trip.tr_remarks or "") or (cons_detail.co_remarks if cons_detail and cons_detail.co_remarks else "")
         return _safe_str(val)
 
-    # 7. Charges & Finance Page
+    # 7. Charges & Finance Page (only pull charges ticked in Trip Closure)
     if fk == "tripcost":
-        return effective_tripcost
+        return _checked_charge(trip, "tc_tripcost_check", effective_tripcost, default_check=True)
     if fk == "loading_charges":
-        return _safe_num(trip.tc_loadingcost)
+        return _checked_charge(trip, "tc_loadingcost_check", trip.tc_loadingcost)
     if fk == "unloading_charges":
-        return _safe_num(trip.tc_unloadingcost)
+        return _checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost)
     if fk == "halting_charges":
-        return _safe_num(trip.tc_haltingcost)
+        return _checked_charge(trip, "tc_haltingcost_check", trip.tc_haltingcost)
+    if fk == "total_halting_charges":
+        return _checked_charge(trip, "tc_total_halting_cost_check", trip.tc_total_halting_cost)
     if fk == "toll_charges":
-        return _safe_num(trip.tc_tollcost)
+        return _checked_charge(trip, "tc_tollcost_check", trip.tc_tollcost)
     if fk == "parking_charges":
-        return _safe_num(trip.tc_parkingcost)
+        return _checked_charge(trip, "tc_parkingcost_check", trip.tc_parkingcost)
     if fk == "weighment_charges":
-        return _safe_num(trip.tc_weighmentcost)
+        return _checked_charge(trip, "tc_weighmentcost_check", trip.tc_weighmentcost)
     if fk == "additional_charges":
-        return _safe_num(trip.tc_handlingcost)
+        return _checked_charge(trip, "tc_handlingcost_check", trip.tc_handlingcost)
     if fk == "cancellation_charges":
-        return _safe_num(trip.tc_cancellation)
+        return _checked_charge(trip, "tc_cancellation_check", trip.tc_cancellation)
     if fk in ("supervisor_cost", "supervisor_charges", "supervisorcost", "supervisorcharges"):
-        return _safe_num(trip.tc_supervisorcost)
+        return _checked_charge(trip, "tc_supervisorcost_check", trip.tc_supervisorcost)
     if fk == "parking_unloading_combined":
-        return _safe_num(trip.tc_parkingcost) + _safe_num(trip.tc_unloadingcost)
+        return _checked_charge(trip, "tc_parkingcost_check", trip.tc_parkingcost) + _checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost)
     if fk in ("loading_unloading_combined", "loading_unloading_charges"):
-        return _safe_num(trip.tc_loadingcost) + _safe_num(trip.tc_unloadingcost)
+        return _checked_charge(trip, "tc_loadingcost_check", trip.tc_loadingcost) + _checked_charge(trip, "tc_unloadingcost_check", trip.tc_unloadingcost)
     if fk in ("hbl_wise_split_cost", "split_cost"):
         g_cnt = goods_count if goods_count and goods_count > 0 else 1
-        val = round(effective_tripcost / g_cnt, 2)
+        checked_tripcost = _checked_charge(trip, "tc_tripcost_check", effective_tripcost, default_check=True)
+        val = round(checked_tripcost / g_cnt, 2)
         return int(val) if val.is_integer() else val
     if fk in ("custom_total_charges", "total_charges"):
         return calculate_custom_charge_total(trip, effective_tripcost, included_charges)

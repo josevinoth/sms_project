@@ -35,8 +35,12 @@ class TMSPettyCashForm(forms.ModelForm):
             self.fields['tpc_to'].queryset = self.fields['tpc_to'].queryset.filter(drivermasterinfo__isnull=False)
             
         if 'tpc_credit_ledger' in self.fields:
+            from django.db.models import Q
             self.fields['tpc_credit_ledger'].queryset = self.fields['tpc_credit_ledger'].queryset.filter(
-                ledger_name__icontains='Trans'
+                Q(ledger_name__icontains='Trans')
+                | Q(ledger_name__iexact='Petty Cash Bank(Naresh)')
+                | Q(ledger_name__iexact='Petty Cash Bank(Saravanan)')
+                | Q(ledger_name__iexact='Petty Cash Bank(Rajkumar)')
             ).exclude(ledger_name__icontains='Admin')
 
         if 'tpc_customer' in self.fields:
