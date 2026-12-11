@@ -474,9 +474,21 @@
                                 {% endif %}
                                 {% if doc.has_pod %}
                                 <button onclick="openDownload('{% url 'download_pod' doc.trip.id %}')"
-                                    class="download-btn">
+                                    class="download-btn" style="margin-right: 6px;">
                                     <i class="fas fa-download"></i> POD
                                 </button>
+                                {% endif %}
+                                {% if doc.invoice_url %}
+                                <a href="{{ doc.invoice_url }}" target="_blank"
+                                    class="download-btn" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35); color: #0369a1;">
+                                    <i class="fas fa-file-pdf"></i> Invoice
+                                </a>
+                                {% endif %}
+                                {% if doc.ewaybill_url %}
+                                <a href="{{ doc.ewaybill_url }}" target="_blank"
+                                    class="download-btn" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); color: #047857;">
+                                    <i class="fas fa-file-alt"></i> E-Way Bill
+                                </a>
                                 {% endif %}
                             </td>
                         </tr>
