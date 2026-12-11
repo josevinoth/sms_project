@@ -3181,7 +3181,9 @@ def vendor_p_l_mkt_report_ajax_view(request):
                 elif "cancel" in exp_type_str:
                     buying_cancellation += cost_val
 
-            if trip.tr_vehiclesource_id == 3:  # MARKET
+            if trip.tr_vehiclesource_id == 1:  # OWN
+                buying_toll += safe_num(trip.tc_tollcost)
+            elif trip.tr_vehiclesource_id == 3:  # MARKET
                 buying_loading += safe_num(trip.tc_loadingcost)
                 buying_unloading += safe_num(trip.tc_unloadingcost)
                 buying_weighment += safe_num(trip.tc_weighmentcost)
@@ -3189,6 +3191,8 @@ def vendor_p_l_mkt_report_ajax_view(request):
                 buying_parking += safe_num(trip.tc_parkingcost)
                 buying_halting += (safe_num(trip.tc_haltingcost))
                 buying_handling += safe_num(trip.tc_handlingcost)
+            if trip.tr_vehiclesource_id == 1:
+                buying_toll += safe_num(trip.tc_tollcost)
                 buying_cancellation += safe_num(trip.tc_cancellation)
 
         total_buying = (
@@ -3720,7 +3724,9 @@ def vendor_p_l_mkt_report_export_view(request):
                     elif "cancel" in exp_type_str:
                         buying_cancellation += cost_val
 
-                if trip.tr_vehiclesource_id == 3:  # MARKET
+                if trip.tr_vehiclesource_id == 1:  # OWN
+                    buying_toll += safe_num(trip.tc_tollcost)
+                elif trip.tr_vehiclesource_id == 3:  # MARKET
                     buying_loading += safe_num(trip.tc_loadingcost)
                     buying_unloading += safe_num(trip.tc_unloadingcost)
                     buying_weighment += safe_num(trip.tc_weighmentcost)
@@ -5453,6 +5459,9 @@ def own_vehicle_pl_report_view(request):
                     driver_bata += cost
                 elif 'handling' in extype or 'supervisor' in extype:
                     handling_expense += cost
+
+            # Include Trip Closure toll cost in own-vehicle toll expense
+            toll_expense += safe_num(trip.tc_tollcost)
 
             # --- 3. Fuel Cost: prorated from Fuelfillinginfo (pre-calculated above) ---
             # Round all variables to 2 decimal places to prevent float precision display errors
@@ -8667,7 +8676,8 @@ def location_pl_report_view(request):
     for trip in own_all_trips:
         driver_salary = round(salary_lookup.get(trip.id, 0.0), 2)
         fuel_expense = round(fuel_lookup.get(trip.id, 0.0), 2)
-        acting_driver = driver_bata = toll_expense = parking_expense = loading_expense = unloading_expense = weighment_expense = handling_expense = vehicle_hire = 0.0
+        acting_driver = driver_bata = parking_expense = loading_expense = unloading_expense = weighment_expense = handling_expense = vehicle_hire = 0.0
+        toll_expense = safe_num(trip.tc_tollcost)
         for e in expense_map_own.get(trip.id, []):
             extype = str(e.de_expense_type).lower() if e.de_expense_type else ""
             parking_val = safe_num(e.de_parkingcost)
@@ -8875,6 +8885,8 @@ def location_pl_report_view(request):
             buying_parking += safe_num(trip.tc_parkingcost)
             buying_halting += safe_num(trip.tc_haltingcost)
             buying_handling += safe_num(trip.tc_handlingcost)
+            if trip.tr_vehiclesource_id == 1:
+                buying_toll += safe_num(trip.tc_tollcost)
 
         total_buying = (
             buying_trip_cost + buying_loading + buying_unloading +
