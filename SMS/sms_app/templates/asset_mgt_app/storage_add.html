@@ -344,6 +344,17 @@
             <span class="badge badge-light border">Click to Expand / Collapse</span>
         </div>
         <div id="fullStorageReportCollapse" class="collapse mt-3">
+            <style>
+                #fullStorageReportCollapse table { table-layout: auto; }
+                #fullStorageReportCollapse th,
+                #fullStorageReportCollapse td { text-align: center; vertical-align: middle; white-space: nowrap; }
+                #fullStorageReportCollapse .dataTables_scrollBody thead { visibility: collapse; }
+                #fullStorageReportCollapse .dataTables_scrollBody thead tr,
+                #fullStorageReportCollapse .dataTables_scrollBody thead th {
+                    height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important;
+                    border-top-width: 0 !important; border-bottom-width: 0 !important; line-height: 0 !important;
+                }
+            </style>
             {% include "asset_mgt_app/storage_list_WOH.html" %}
         </div>
     </div>
@@ -352,6 +363,11 @@
 {% block scripts %}
 <script>
     document.addEventListener("DOMContentLoaded", function() {
+        $('#fullStorageReportCollapse').on('shown.bs.collapse', function () {
+            if ($.fn.dataTable) {
+                $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+            }
+        });
         var gatein_status_id = '{{gatein_status}}';
         var loadingbay_status_id = '{{loadingbay_status}}';
         var damage_before_status_id = '{{damage_before_status}}';
@@ -455,22 +471,29 @@
             }
             $('#avail_area_summary').val(Number(bayObj.avail_area || 0).toFixed(2));
             $('#avail_vol_summary').val(Number(bayObj.avail_vol || 0).toFixed(2));
-            var fits = (stockSpace.movingArea === 0) || (stockSpace.movingArea <= bayObj.avail_area);
+            var isAboveGround = ($('#putaway_stack').val() === '2');
+            var fits = isAboveGround || (stockSpace.movingArea === 0) || (stockSpace.movingArea <= bayObj.avail_area);
             spaceFits = fits;
             if (fits) {
                 $('#confirm_putaway_btn').prop('disabled', false).css({ 'opacity': '1', 'cursor': 'pointer' });
             } else {
                 $('#confirm_putaway_btn').prop('disabled', true).css({ 'opacity': '0.55', 'cursor': 'not-allowed' });
             }
-            var fitBadge = fits
-                ? '<span style="color:#047857;font-weight:700;">Fits (' + (bayObj.avail_area - stockSpace.movingArea).toFixed(2) + ' Sq.Ft left)</span>'
-                : '<span style="color:#b91c1c;font-weight:700;">Exceeds Bay Space by ' + (stockSpace.movingArea - bayObj.avail_area).toFixed(2) + ' Sq.Ft — Putaway Blocked</span>';
+            var fitBadge = isAboveGround
+                ? '<span style="color:#047857;font-weight:700;">Fits (Above Ground Level)</span>'
+                : (fits
+                    ? '<span style="color:#047857;font-weight:700;">Fits (' + (bayObj.avail_area - stockSpace.movingArea).toFixed(2) + ' Sq.Ft left)</span>'
+                    : '<span style="color:#b91c1c;font-weight:700;">Exceeds Bay Space by ' + (stockSpace.movingArea - bayObj.avail_area).toFixed(2) + ' Sq.Ft — Putaway Blocked</span>');
             $recBar.html(
                 'Selected: <strong>Bay ' + bayObj.bay_name + '</strong> (' + bayObj.branch_name + ' / ' + bayObj.unit_name + ') &nbsp;|&nbsp; ' +
                 'Bay Free: <strong>' + bayObj.avail_area + ' / ' + bayObj.total_area + ' Sq.Ft (' + bayObj.pct_area + '%)</strong> &nbsp;|&nbsp; ' +
                 'Selected Stock Space: <strong>' + stockSpace.area.toFixed(2) + ' Sq.Ft / ' + stockSpace.cbm.toFixed(2) + ' CBM</strong> &nbsp;|&nbsp; ' + fitBadge
             );
         }
+
+        $('#putaway_stack').on('change', function () {
+            renderBays($bay.val());
+        });
 
         function renderBays(selectBayId) {
             var bId = $branch.val();

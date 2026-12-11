@@ -28,6 +28,22 @@ def safe_num(val):
         return 0.0
 
 
+def _local_day_start(date_str):
+    """Parse YYYY-MM-DD (or date) into timezone-aware start-of-day in local timezone."""
+    if not date_str:
+        return None
+    d = date_str if isinstance(date_str, date) else datetime.strptime(str(date_str).strip(), "%Y-%m-%d").date()
+    return timezone.make_aware(datetime.combine(d, time.min))
+
+
+def _local_day_end(date_str):
+    """Parse YYYY-MM-DD (or date) into timezone-aware end-of-day in local timezone."""
+    if not date_str:
+        return None
+    d = date_str if isinstance(date_str, date) else datetime.strptime(str(date_str).strip(), "%Y-%m-%d").date()
+    return timezone.make_aware(datetime.combine(d, time.max))
+
+
 def safe_str(val):
     return str(val) if val is not None else ""
 
@@ -428,7 +444,7 @@ def calculate_own_vehicle_fuel_and_salary(trips_list, date_from=None, date_to=No
             resolved_date=Coalesce('tr_loading_time', 'tr_departeddate', 'tr_created_at')
         )
         if min_fuel_date:
-            all_period_trips = all_period_trips.filter(resolved_date__date__gte=min_fuel_date)
+            all_period_trips = all_period_trips.filter(resolved_date__gte=_local_day_start(min_fuel_date))
             
         all_period_trips = all_period_trips.values(
             'tr_vehiclenumber', 'resolved_date', 'tr_reportedkm_pickup', 
@@ -1355,13 +1371,13 @@ def vehicle_log_report_ajax_view(request):
 
     if from_date and to_date:
         trips = trips.filter(
-            tr_departeddate__date__gte=from_date,
-            tr_departeddate__date__lte=to_date
+            tr_departeddate__gte=_local_day_start(from_date),
+            tr_departeddate__lte=_local_day_end(to_date)
         )
     elif from_date:
-        trips = trips.filter(tr_departeddate__date__gte=from_date)
+        trips = trips.filter(tr_departeddate__gte=_local_day_start(from_date))
     elif to_date:
-        trips = trips.filter(tr_departeddate__date__lte=to_date)
+        trips = trips.filter(tr_departeddate__lte=_local_day_end(to_date))
 
     if from_loc_id:
         trips = trips.filter(tr_departedlocation_id=from_loc_id)
@@ -1535,12 +1551,12 @@ def trip_cancellation_report_ajax_view(request):
 
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date) |
-            Q(tr_reporteddate__date__gte=from_date, tr_reporteddate__date__lte=to_date) |
-            Q(tr_unloading_time__date__gte=from_date, tr_unloading_time__date__lte=to_date) |
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date)
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date)) |
+            Q(tr_reporteddate__gte=_local_day_start(from_date), tr_reporteddate__lte=_local_day_end(to_date)) |
+            Q(tr_unloading_time__gte=_local_day_start(from_date), tr_unloading_time__lte=_local_day_end(to_date)) |
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date))
         )
 
     if from_loc_id:
@@ -1683,12 +1699,12 @@ def trip_cancellation_report_view(request):
 
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date) |
-            Q(tr_reporteddate__date__gte=from_date, tr_reporteddate__date__lte=to_date) |
-            Q(tr_unloading_time__date__gte=from_date, tr_unloading_time__date__lte=to_date) |
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date)
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date)) |
+            Q(tr_reporteddate__gte=_local_day_start(from_date), tr_reporteddate__lte=_local_day_end(to_date)) |
+            Q(tr_unloading_time__gte=_local_day_start(from_date), tr_unloading_time__lte=_local_day_end(to_date)) |
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date))
         )
 
     if from_loc_id:
@@ -1866,15 +1882,15 @@ def vehicle_utilization_report_view(request):
     # -----------------------------
     # Overlap criteria: trip_start <= month_end AND (trip_end >= month_start OR trip_end IS NULL)
     overlapping_trips = TripdetailInfo.objects.filter(
-        Q(tr_loading_time__date__lte=month_end) |
-        Q(tr_departeddate__date__lte=month_end) |
-        Q(tr_departeddate_pickup__date__lte=month_end) |
-        Q(tr_reporteddate__date__lte=month_end)
+        Q(tr_loading_time__lte=_local_day_end(month_end)) |
+        Q(tr_departeddate__lte=_local_day_end(month_end)) |
+        Q(tr_departeddate_pickup__lte=_local_day_end(month_end)) |
+        Q(tr_reporteddate__lte=_local_day_end(month_end))
     ).filter(
-        Q(tr_loading_time__date__gte=month_start) |
-        Q(tr_departeddate__date__gte=month_start) |
-        Q(tr_departeddate_pickup__date__gte=month_start) |
-        Q(tr_reporteddate__date__gte=month_start) |
+        Q(tr_loading_time__gte=_local_day_start(month_start)) |
+        Q(tr_departeddate__gte=_local_day_start(month_start)) |
+        Q(tr_departeddate_pickup__gte=_local_day_start(month_start)) |
+        Q(tr_reporteddate__gte=_local_day_start(month_start)) |
         Q(tr_reporteddate__isnull=True)
     ).values(
         'tr_vehiclenumber', 'tr_departeddate', 'tr_reporteddate', 'tr_loading_time',
@@ -2046,8 +2062,8 @@ def ref_no_pending_report_ajax_view(request):
         trips = trips.filter(tr_enquirynumber__en_customername_id=customer_id)
     if from_date and to_date:
         trips = trips.filter(
-            tr_departeddate_pickup__date__gte=from_date,
-            tr_departeddate_pickup__date__lte=to_date
+            tr_departeddate_pickup__gte=_local_day_start(from_date),
+            tr_departeddate_pickup__lte=_local_day_end(to_date)
         )
     if from_loc_id:
         trips = trips.filter(tr_departedlocation_id=from_loc_id)
@@ -2388,7 +2404,7 @@ def invoice_pending_report_ajax_view(request):
     # -------------------------
     trips = TripdetailInfo.objects.filter(
         Q(tr_category_id__in=[1, 3]) | Q(tc_financestatus_id=10) | Q(tr_operational_status_id=10),
-        tr_departeddate__date__gte='2026-06-01'
+        tr_departeddate__gte=_local_day_start('2026-06-01')
     ).filter(
         Q(tr_consignmentnumber__co_consignmentnumber__icontains='MAA') |
         Q(tr_consignmentnumber__co_consignmentnumber__icontains='BLR') |
@@ -2455,10 +2471,10 @@ def invoice_pending_report_ajax_view(request):
         trips = trips.filter(tr_enquirynumber__en_customerdepartment_id=dept_id)
 
     if from_date:
-        trips = trips.filter(tr_departeddate__date__gte=from_date)
+        trips = trips.filter(tr_departeddate__gte=_local_day_start(from_date))
 
     if to_date:
-        trips = trips.filter(tr_departeddate__date__lte=to_date)
+        trips = trips.filter(tr_departeddate__lte=_local_day_end(to_date))
 
     if from_loc_id:
         trips = trips.filter(tr_departedlocation_id=from_loc_id)
@@ -2897,9 +2913,9 @@ def vendor_p_l_mkt_report_ajax_view(request):
     if date_from and date_to:
         trips = trips.filter(resolved_date__date__range=[date_from, date_to])
     elif date_from:
-        trips = trips.filter(resolved_date__date__gte=date_from)
+        trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
-        trips = trips.filter(resolved_date__date__lte=date_to)
+        trips = trips.filter(resolved_date__lte=_local_day_end(date_to))
 
     if from_loc_id:
         trips = trips.filter(tr_departedlocation_id=from_loc_id)
@@ -3310,9 +3326,9 @@ def vendor_p_l_mkt_report_export_view(request):
         if date_from and date_to:
             trips = trips.filter(resolved_date__date__range=[date_from, date_to])
         elif date_from:
-            trips = trips.filter(resolved_date__date__gte=date_from)
+            trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
         elif date_to:
-            trips = trips.filter(resolved_date__date__lte=date_to)
+            trips = trips.filter(resolved_date__lte=_local_day_end(date_to))
 
         if from_loc_id:
             trips = trips.filter(tr_departedlocation_id=from_loc_id)
@@ -3463,7 +3479,7 @@ def vendor_p_l_mkt_report_export_view(request):
 
         from openpyxl.cell import WriteOnlyCell
 
-        wb = openpyxl.Workbook(write_only=True)
+        wb = openpyxl.Workbook()
         ws = wb.create_sheet(title="MARKET P&L")
 
         col_widths = {
@@ -3475,7 +3491,7 @@ def vendor_p_l_mkt_report_export_view(request):
         for col_letter, width in col_widths.items():
             ws.column_dimensions[col_letter].width = width
 
-        header_fill = PatternFill(start_color="0A3278", end_color="0A3278", fill_type="solid")
+        header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
         header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
 
         header_cells = []
@@ -3767,6 +3783,8 @@ def vendor_p_l_mkt_report_export_view(request):
             ws.append(row_data)
 
         output = BytesIO()
+        if "Sheet" in wb.sheetnames and len(wb.sheetnames) > 1 and wb["Sheet"].max_row == 1 and wb["Sheet"]["A1"].value is None:
+            del wb["Sheet"]
         wb.save(output)
         output.seek(0)
 
@@ -4246,9 +4264,9 @@ def vendor_p_l_attached_report_ajax_view(request):
     if date_from and date_to:
         base_trips = base_trips.filter(resolved_date__date__range=[date_from, date_to])
     elif date_from:
-        base_trips = base_trips.filter(resolved_date__date__gte=date_from)
+        base_trips = base_trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
-        base_trips = base_trips.filter(resolved_date__date__lte=date_to)
+        base_trips = base_trips.filter(resolved_date__lte=_local_day_end(date_to))
 
     if from_loc_id:
         base_trips = base_trips.filter(tr_departedlocation_id=from_loc_id)
@@ -4849,12 +4867,12 @@ def whatsapp_delivery_status_report_ajax_view(request):
 
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date) |
-            Q(tr_reporteddate__date__gte=from_date, tr_reporteddate__date__lte=to_date) |
-            Q(tr_unloading_time__date__gte=from_date, tr_unloading_time__date__lte=to_date) |
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date)
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date)) |
+            Q(tr_reporteddate__gte=_local_day_start(from_date), tr_reporteddate__lte=_local_day_end(to_date)) |
+            Q(tr_unloading_time__gte=_local_day_start(from_date), tr_unloading_time__lte=_local_day_end(to_date)) |
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date))
         )
 
     if branch_id:
@@ -4981,9 +4999,9 @@ def daily_trip_count_report_ajax_view(request):
     if from_date and to_date:
         trips = trips.filter(resolved_date__date__range=[from_date, to_date])
     elif from_date:
-        trips = trips.filter(resolved_date__date__gte=from_date)
+        trips = trips.filter(resolved_date__gte=_local_day_start(from_date))
     elif to_date:
-        trips = trips.filter(resolved_date__date__lte=to_date)
+        trips = trips.filter(resolved_date__lte=_local_day_end(to_date))
 
     if vehicle_filter:
         trips = trips.filter(tr_vehiclenumber__icontains=vehicle_filter)
@@ -5175,9 +5193,9 @@ def own_vehicle_pl_report_view(request):
         if date_from and date_to:
             trips = trips.filter(resolved_date__date__range=[date_from, date_to])
         elif date_from:
-            trips = trips.filter(resolved_date__date__gte=date_from)
+            trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
         elif date_to:
-            trips = trips.filter(resolved_date__date__lte=date_to)
+            trips = trips.filter(resolved_date__lte=_local_day_end(date_to))
 
         trips_list = list(trips.order_by('-tr_created_at'))
         trip_ids = [t.id for t in trips_list]
@@ -6069,9 +6087,9 @@ def maintenance_report_view(request):
         maintenance_records = maintenance_records.filter(mi_vehicle__vm_registrationnumber__icontains=vehicle_search)
 
     if from_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__gte=from_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__gte=_local_day_start(from_date))
     if to_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__lte=to_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__lte=_local_day_end(to_date))
     if branch_id:
         maintenance_records = maintenance_records.filter(mi_location_id=branch_id)
     #
@@ -6415,7 +6433,7 @@ def diesel_vs_revenue_report_ajax_view(request):
     q_date = Q()
     if from_date and to_date:
         q_date = (
-            Q(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date)
+            Q(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date))
         )
     if q_date:
         trips = trips.filter(q_date)
@@ -6682,12 +6700,12 @@ def own_vs_market_sales_report_view(request):
         trips = trips.filter(tr_enquirynumber__en_customerdepartment_id=dept_id)
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date) |
-            Q(tr_reporteddate__date__gte=from_date, tr_reporteddate__date__lte=to_date) |
-            Q(tr_unloading_time__date__gte=from_date, tr_unloading_time__date__lte=to_date) |
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date)
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date)) |
+            Q(tr_reporteddate__gte=_local_day_start(from_date), tr_reporteddate__lte=_local_day_end(to_date)) |
+            Q(tr_unloading_time__gte=_local_day_start(from_date), tr_unloading_time__lte=_local_day_end(to_date)) |
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date))
         )
 
     # Prefetch Vehicle Allotment for Market Buy Rate
@@ -6881,9 +6899,9 @@ def enquiry_pending_report_view(request):
     if to_loc_id:
         enquiries = enquiries.filter(en_tolocation_id=to_loc_id)
     if from_date:
-        enquiries = enquiries.filter(en_created_at__date__gte=from_date)
+        enquiries = enquiries.filter(en_created_at__gte=_local_day_start(from_date))
     if to_date:
-        enquiries = enquiries.filter(en_created_at__date__lte=to_date)
+        enquiries = enquiries.filter(en_created_at__lte=_local_day_end(to_date))
 
     enquiries = enquiries.order_by('-en_created_at')
 
@@ -7153,9 +7171,9 @@ def pod_pending_report_ajax_view(request):
 
     # Apply Custom Filters
     if from_date:
-        trips = trips.filter(tr_departeddate_pickup__date__gte=from_date)
+        trips = trips.filter(tr_departeddate_pickup__gte=_local_day_start(from_date))
     if to_date:
-        trips = trips.filter(tr_departeddate_pickup__date__lte=to_date)
+        trips = trips.filter(tr_departeddate_pickup__lte=_local_day_end(to_date))
 
     if branch_id:
         trips = trips.filter(get_branch_filter_q(branch_id))
@@ -7339,9 +7357,9 @@ def enquiry_pending_report_ajax_view(request):
     if to_loc_id:
         enquiries = enquiries.filter(en_tolocation_id=to_loc_id)
     if from_date:
-        enquiries = enquiries.filter(en_created_at__date__gte=from_date)
+        enquiries = enquiries.filter(en_created_at__gte=_local_day_start(from_date))
     if to_date:
-        enquiries = enquiries.filter(en_created_at__date__lte=to_date)
+        enquiries = enquiries.filter(en_created_at__lte=_local_day_end(to_date))
 
     if search_value:
         enquiries = enquiries.filter(
@@ -7487,10 +7505,10 @@ def get_filtered_trips(branch_id, trip_category_id, vehicle_source_id, from_date
     if from_date or to_date or (selected_year and selected_year != '0') or (selected_month and selected_month != '0'):
 
         if from_date:
-            trips = trips.filter(resolved_date__date__gte=from_date)
+            trips = trips.filter(resolved_date__gte=_local_day_start(from_date))
 
         if to_date:
-            trips = trips.filter(resolved_date__date__lte=to_date)
+            trips = trips.filter(resolved_date__lte=_local_day_end(to_date))
 
         if selected_year and selected_year != '0':
             trips = trips.filter(resolved_date__year=selected_year)
@@ -8146,7 +8164,7 @@ def customerwise_pl_report_export_view(request):
                 vehicle_map[v.vm_registrationnumber.replace(" ", "").upper()] = owner
 
         # Write-only workbook (avoids keeping entire DOM in memory)
-        wb = openpyxl.Workbook(write_only=True)
+        wb = openpyxl.Workbook()
         ws = wb.create_sheet(title="Customerwise P&L")
 
         col_widths = {
@@ -8161,7 +8179,7 @@ def customerwise_pl_report_export_view(request):
             "Vehicle Source", "Vehicle No", "Veh Type", "Revenue",
             "Expenses", "Profit", "Profit %"
         ]
-        header_fill = PatternFill(start_color="0A3278", end_color="0A3278", fill_type="solid")
+        header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
         header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
         header_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
@@ -8412,6 +8430,8 @@ def customerwise_pl_report_export_view(request):
             ws.append(row_data)
 
         output = BytesIO()
+        if "Sheet" in wb.sheetnames and len(wb.sheetnames) > 1 and wb["Sheet"].max_row == 1 and wb["Sheet"]["A1"].value is None:
+            del wb["Sheet"]
         wb.save(output)
         output.seek(0)
 
@@ -8615,9 +8635,9 @@ def location_pl_report_view(request):
     if date_from and date_to:
         own_trips_qs = own_trips_qs.filter(resolved_date__date__range=[date_from, date_to])
     elif date_from:
-        own_trips_qs = own_trips_qs.filter(resolved_date__date__gte=date_from)
+        own_trips_qs = own_trips_qs.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
-        own_trips_qs = own_trips_qs.filter(resolved_date__date__lte=date_to)
+        own_trips_qs = own_trips_qs.filter(resolved_date__lte=_local_day_end(date_to))
 
     own_all_trips = list(own_trips_qs.order_by('-tr_created_at'))
     fuel_lookup, salary_lookup = calculate_own_vehicle_fuel_and_salary(own_all_trips, date_from=date_from, date_to=date_to)
@@ -8737,9 +8757,9 @@ def location_pl_report_view(request):
     if date_from and date_to:
         att_base_trips = att_base_trips.filter(resolved_date__date__range=[date_from, date_to])
     elif date_from:
-        att_base_trips = att_base_trips.filter(resolved_date__date__gte=date_from)
+        att_base_trips = att_base_trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
-        att_base_trips = att_base_trips.filter(resolved_date__date__lte=date_to)
+        att_base_trips = att_base_trips.filter(resolved_date__lte=_local_day_end(date_to))
 
     raw_counts = TripdetailInfo.objects.filter(
         Q(tr_vehiclesource_id=2) | Q(tr_vehiclesource__isnull=True, tr_vehiclenumber__in=att_reg_numbers),
@@ -9045,9 +9065,9 @@ def time_analysis_report_ajax_view(request):
 
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date)
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date))
         )
 
     if branch_id:
@@ -9332,9 +9352,9 @@ def vendor_bills_pending_maintenance_report_view(request):
     if branch_id:
         maintenance_records = maintenance_records.filter(mi_location_id=branch_id)
     if from_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__gte=from_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__gte=_local_day_start(from_date))
     if to_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__lte=to_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__lte=_local_day_end(to_date))
     if vendor_name:
         maintenance_records = maintenance_records.filter(
             Q(mi_vendor__vend_name__icontains=vendor_name) | Q(mi_technician__icontains=vendor_name)
@@ -9481,13 +9501,13 @@ def vendor_bills_pending_mkt_att_report_ajax_view(request):
     if from_date_param:
         try:
             from_date_obj = datetime.strptime(from_date_param, '%Y-%m-%d').date()
-            trip_filters &= Q(tr_departeddate__date__gte=from_date_obj)
+            trip_filters &= Q(tr_departeddate__gte=_local_day_start(from_date_obj))
         except Exception:
             pass
     if to_date_param:
         try:
             to_date_obj = datetime.strptime(to_date_param, '%Y-%m-%d').date()
-            trip_filters &= Q(tr_departeddate__date__lte=to_date_obj)
+            trip_filters &= Q(tr_departeddate__lte=_local_day_end(to_date_obj))
         except Exception:
             pass
 
@@ -9703,6 +9723,28 @@ def vendor_bills_pending_mkt_att_report_ajax_view(request):
     })
 
 
+def _style_and_sum_worksheet(ws):
+    """Apply blue header styling and append a Total row summing numeric columns."""
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+
+    if ws.max_row < 1:
+        return
+
+    wb_parent = ws.parent
+    if "Sheet" in wb_parent.sheetnames and len(wb_parent.sheetnames) > 1:
+        default_ws = wb_parent["Sheet"]
+        if default_ws.max_row == 1 and default_ws.max_column == 1 and default_ws["A1"].value is None:
+            del wb_parent["Sheet"]
+
+    header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+    header_align = Alignment(horizontal="center", vertical="center")
+    for cell in ws[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = header_align
+
 @login_required(login_url='login_page')
 def vendor_bills_pending_mkt_att_report_export_view(request):
     """
@@ -9747,13 +9789,13 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
         if from_date_param:
             try:
                 from_date_obj = datetime.strptime(from_date_param, '%Y-%m-%d').date()
-                trip_filters &= Q(tr_departeddate__date__gte=from_date_obj)
+                trip_filters &= Q(tr_departeddate__gte=_local_day_start(from_date_obj))
             except Exception:
                 pass
         if to_date_param:
             try:
                 to_date_obj = datetime.strptime(to_date_param, '%Y-%m-%d').date()
-                trip_filters &= Q(tr_departeddate__date__lte=to_date_obj)
+                trip_filters &= Q(tr_departeddate__lte=_local_day_end(to_date_obj))
             except Exception:
                 pass
 
@@ -9854,7 +9896,7 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
             if v.vm_vendor
         }
 
-        wb = openpyxl.Workbook(write_only=True)
+        wb = openpyxl.Workbook()
         ws = wb.create_sheet(title="Pending Bills MKT-ATT")
 
         col_widths = {
@@ -9933,6 +9975,8 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
             ])
 
         output = BytesIO()
+        if "Sheet" in wb.sheetnames and len(wb.sheetnames) > 1 and wb["Sheet"].max_row == 1 and wb["Sheet"]["A1"].value is None:
+            del wb["Sheet"]
         wb.save(output)
         output.seek(0)
 
@@ -9999,7 +10043,7 @@ def invoice_pending_report_export_view(request):
 
     trips = TripdetailInfo.objects.filter(
         Q(tr_category_id__in=[1, 3]) | Q(tc_financestatus_id=10) | Q(tr_operational_status_id=10),
-        tr_departeddate__date__gte='2026-06-01'
+        tr_departeddate__gte=_local_day_start('2026-06-01')
     ).filter(
         Q(tr_consignmentnumber__co_consignmentnumber__icontains='MAA') |
         Q(tr_consignmentnumber__co_consignmentnumber__icontains='BLR') |
@@ -10048,11 +10092,11 @@ def invoice_pending_report_export_view(request):
             pass
 
     if from_date and to_date:
-        trips = trips.filter(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date)
+        trips = trips.filter(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date))
     elif from_date:
-        trips = trips.filter(tr_departeddate__date__gte=from_date)
+        trips = trips.filter(tr_departeddate__gte=_local_day_start(from_date))
     elif to_date:
-        trips = trips.filter(tr_departeddate__date__lte=to_date)
+        trips = trips.filter(tr_departeddate__lte=_local_day_end(to_date))
 
     if vehicle_source_id:
         trips = trips.filter(tr_vehiclesource_id=vehicle_source_id)
@@ -10085,7 +10129,7 @@ def invoice_pending_report_export_view(request):
         ).select_related('va_vehiclenumber', 'va_vehicletype_placed', 'va_vehicletype'):
             allotments_map[al.va_enquirynumber_id].append(al)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Invoice Pending Report")
 
     headers = [
@@ -10117,7 +10161,7 @@ def invoice_pending_report_export_view(request):
             elif c_name_upper.endswith("BLR"):
                 branch_name = "BLR"
 
-        display_date = trip.tr_departeddate.strftime("%d-%m-%Y") if trip.tr_departeddate else ""
+        display_date = timezone.localtime(trip.tr_departeddate).strftime("%d-%m-%Y") if trip.tr_departeddate else ""
         trip_status_display = safe_str(trip.tc_financestatus)
 
         veh_type_str = safe_str(trip.tr_vehicletype)
@@ -10209,6 +10253,18 @@ def invoice_pending_report_export_view(request):
             round(safe_num(row_total), 2),
         ])
 
+    # Style header row (blue background, white bold text)
+    header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+    header_align = Alignment(horizontal="center", vertical="center")
+    for cell in ws[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = header_align
+
+    if "Sheet" in wb.sheetnames and len(wb.sheetnames) > 1 and wb["Sheet"].max_row == 1 and wb["Sheet"]["A1"].value is None:
+        del wb["Sheet"]
+
     filename = f"Invoice_Pending_Report_{datetime.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -10240,15 +10296,15 @@ def vendor_bills_pending_maintenance_report_export_view(request):
     if branch_id:
         maintenance_records = maintenance_records.filter(mi_location_id=branch_id)
     if from_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__gte=from_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__gte=_local_day_start(from_date))
     if to_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__lte=to_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__lte=_local_day_end(to_date))
     if vendor_name:
         maintenance_records = maintenance_records.filter(
             Q(mi_vendor__vend_name__icontains=vendor_name) | Q(mi_technician__icontains=vendor_name)
         )
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Pending Maintenance Bills")
 
     headers = ["S.No", "Job card No", "Vehicle No", "Veh Type", "Service Type", "Estimate Delivery date", "Vendor Name"]
@@ -10274,6 +10330,7 @@ def vendor_bills_pending_maintenance_report_export_view(request):
     filename = f"Vendor_Bills_Pending_Maintenance_Report_{datetime.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -10308,7 +10365,7 @@ def halting_report_export_view(request):
             if g.cg_consigner: m["consignors"].add(str(g.cg_consigner).strip())
             if g.cg_consignee: m["consignees"].add(str(g.cg_consignee).strip())
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Halting Report")
     ws.append(HALTING_REPORT_HEADERS)
 
@@ -10359,6 +10416,7 @@ def halting_report_export_view(request):
     filename = f"Halting_Report_{datetime.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -10396,7 +10454,7 @@ def drivers_advance_report_export_view(request):
 
     advances = list(advances.order_by('-de_date'))
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Drivers Advance Report")
     ws.append(DRIVERS_ADVANCE_HEADERS)
 
@@ -10431,6 +10489,7 @@ def drivers_advance_report_export_view(request):
     filename = f"Drivers_Advance_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -10458,7 +10517,7 @@ def driver_balance_report_export_view(request):
     if branch_id:
         drivers_qs = drivers_qs.filter(dm_user_id__user_extinfo__emp_branch_id=branch_id)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Driver Balance Report")
     ws.append(DRIVER_BALANCE_HEADERS)
 
@@ -10493,6 +10552,7 @@ def driver_balance_report_export_view(request):
     filename = f"Driver_Balance_Report_{datetime.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -10559,11 +10619,11 @@ def vehicle_log_report_export_view(request):
         trips = trips.filter(cat_q)
 
     if from_date and to_date:
-        trips = trips.filter(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date)
+        trips = trips.filter(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date))
     elif from_date:
-        trips = trips.filter(tr_departeddate__date__gte=from_date)
+        trips = trips.filter(tr_departeddate__gte=_local_day_start(from_date))
     elif to_date:
-        trips = trips.filter(tr_departeddate__date__lte=to_date)
+        trips = trips.filter(tr_departeddate__lte=_local_day_end(to_date))
 
     if from_loc_id:
         trips = trips.filter(tr_departedlocation_id=from_loc_id)
@@ -10599,7 +10659,7 @@ def vehicle_log_report_export_view(request):
             ).select_related('cg_consigner')
         }
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Vehicle Log Report")
     ws.append(VEHICLE_LOG_HEADERS)
 
@@ -10651,6 +10711,7 @@ def vehicle_log_report_export_view(request):
     filename = f"Vehicle_Log_Report_{datetime.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -10728,9 +10789,9 @@ def pod_pending_report_export_view(request):
     )
 
     if from_date:
-        trips = trips.filter(tr_departeddate_pickup__date__gte=from_date)
+        trips = trips.filter(tr_departeddate_pickup__gte=_local_day_start(from_date))
     if to_date:
-        trips = trips.filter(tr_departeddate_pickup__date__lte=to_date)
+        trips = trips.filter(tr_departeddate_pickup__lte=_local_day_end(to_date))
 
     if branch_id:
         trips = trips.filter(get_branch_filter_q(branch_id))
@@ -10769,7 +10830,7 @@ def pod_pending_report_export_view(request):
             ).exclude(tcf_pod__isnull=True).exclude(tcf_pod='').values_list('tcf_tripnumber', flat=True)
         )
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="POD Pending Report")
     ws.append(POD_PENDING_REPORT_HEADERS)
 
@@ -10818,6 +10879,7 @@ def pod_pending_report_export_view(request):
     filename = f"POD_Pending_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -10866,7 +10928,7 @@ def ref_no_pending_report_export_view(request):
     if customer_id:
         trips = trips.filter(tr_enquirynumber__en_customername_id=customer_id)
     if from_date and to_date:
-        trips = trips.filter(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date)
+        trips = trips.filter(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date))
     if from_loc_id:
         trips = trips.filter(tr_departedlocation_id=from_loc_id)
     if to_loc_id:
@@ -10874,7 +10936,7 @@ def ref_no_pending_report_export_view(request):
 
     trips_list = list(trips.order_by('-tr_created_at'))
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Ref No Pending Report")
     ws.append(REF_NO_PENDING_HEADERS)
 
@@ -10947,6 +11009,7 @@ def ref_no_pending_report_export_view(request):
     filename = f"Ref_No_Pending_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -10991,12 +11054,12 @@ def trip_cancellation_report_export_view(request):
 
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date) |
-            Q(tr_reporteddate__date__gte=from_date, tr_reporteddate__date__lte=to_date) |
-            Q(tr_unloading_time__date__gte=from_date, tr_unloading_time__date__lte=to_date) |
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date)
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date)) |
+            Q(tr_reporteddate__gte=_local_day_start(from_date), tr_reporteddate__lte=_local_day_end(to_date)) |
+            Q(tr_unloading_time__gte=_local_day_start(from_date), tr_unloading_time__lte=_local_day_end(to_date)) |
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date))
         )
 
     if from_loc_id:
@@ -11008,7 +11071,7 @@ def trip_cancellation_report_export_view(request):
 
     trips_list = list(trips.order_by('-tr_created_at'))
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Trip Cancellation Report")
     ws.append(TRIP_CANCELLATION_HEADERS)
 
@@ -11059,6 +11122,7 @@ def trip_cancellation_report_export_view(request):
     filename = f"Trip_Cancellation_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11127,15 +11191,15 @@ def vehicle_utilization_report_export_view(request):
     vehicles = vehicles.order_by('vm_registrationnumber')
 
     overlapping_trips = TripdetailInfo.objects.filter(
-        Q(tr_loading_time__date__lte=month_end) |
-        Q(tr_departeddate__date__lte=month_end) |
-        Q(tr_departeddate_pickup__date__lte=month_end) |
-        Q(tr_reporteddate__date__lte=month_end)
+        Q(tr_loading_time__lte=_local_day_end(month_end)) |
+        Q(tr_departeddate__lte=_local_day_end(month_end)) |
+        Q(tr_departeddate_pickup__lte=_local_day_end(month_end)) |
+        Q(tr_reporteddate__lte=_local_day_end(month_end))
     ).filter(
-        Q(tr_loading_time__date__gte=month_start) |
-        Q(tr_departeddate__date__gte=month_start) |
-        Q(tr_departeddate_pickup__date__gte=month_start) |
-        Q(tr_reporteddate__date__gte=month_start) |
+        Q(tr_loading_time__gte=_local_day_start(month_start)) |
+        Q(tr_departeddate__gte=_local_day_start(month_start)) |
+        Q(tr_departeddate_pickup__gte=_local_day_start(month_start)) |
+        Q(tr_reporteddate__gte=_local_day_start(month_start)) |
         Q(tr_reporteddate__isnull=True)
     ).values(
         'tr_vehiclenumber', 'tr_departeddate', 'tr_reporteddate', 'tr_loading_time',
@@ -11148,7 +11212,7 @@ def vehicle_utilization_report_export_view(request):
         if veh_no:
             trip_map.setdefault(veh_no, []).append(trip)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Vehicle Utilization Report")
     ws.append(VEHICLE_UTILIZATION_HEADERS)
 
@@ -11201,6 +11265,7 @@ def vehicle_utilization_report_export_view(request):
     filename = f"Vehicle_Utilization_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11235,9 +11300,9 @@ def daily_trip_count_report_export_view(request):
     if from_date and to_date:
         trips = trips.filter(resolved_date__date__range=[from_date, to_date])
     elif from_date:
-        trips = trips.filter(resolved_date__date__gte=from_date)
+        trips = trips.filter(resolved_date__gte=_local_day_start(from_date))
     elif to_date:
-        trips = trips.filter(resolved_date__date__lte=to_date)
+        trips = trips.filter(resolved_date__lte=_local_day_end(to_date))
 
     if vehicle_filter:
         trips = trips.filter(tr_vehiclenumber__icontains=vehicle_filter)
@@ -11288,7 +11353,7 @@ def daily_trip_count_report_export_view(request):
         if trip['tr_category_id'] == 1:
             aggregated_data[key]['active_trips'] += 1
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Daily Trip Count Report")
     ws.append(DAILY_TRIP_COUNT_HEADERS)
 
@@ -11313,6 +11378,7 @@ def daily_trip_count_report_export_view(request):
     filename = f"Daily_Trip_Count_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11439,7 +11505,7 @@ def trip_status_count_report_export_view(request):
                 date_groups[cdate_str]['Not Associated with Trip'].append(enq_info)
             date_groups[cdate_str]['Cnotes'].add(c.pk)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Trip Status Count Report")
     headers = [
         "S.No", "Cnote Date", "Cnote Count", "Not Associated with Trip",
@@ -11471,6 +11537,7 @@ def trip_status_count_report_export_view(request):
     filename = f"Trip_Status_Count_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11513,9 +11580,9 @@ def time_analysis_report_export_view(request):
         trips = trips.filter(tr_vehiclenumber__icontains=vehicle_search)
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date)
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date))
         )
     if branch_id:
         try:
@@ -11544,7 +11611,7 @@ def time_analysis_report_export_view(request):
         ).select_related('va_vehiclenumber'):
             allotments_map[al.va_enquirynumber_id].append(al)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Time Analysis Report")
     ws.append(TIME_ANALYSIS_HEADERS)
 
@@ -11633,6 +11700,7 @@ def time_analysis_report_export_view(request):
     filename = f"Time_Analysis_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11673,12 +11741,12 @@ def whatsapp_delivery_status_report_export_view(request):
         trips = trips.filter(tr_enquirynumber__en_customerdepartment_id=dept_id)
     if from_date and to_date:
         trips = trips.filter(
-            Q(tr_loading_time__date__gte=from_date, tr_loading_time__date__lte=to_date) |
-            Q(tr_departeddate__date__gte=from_date, tr_departeddate__date__lte=to_date) |
-            Q(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date) |
-            Q(tr_reporteddate__date__gte=from_date, tr_reporteddate__date__lte=to_date) |
-            Q(tr_unloading_time__date__gte=from_date, tr_unloading_time__date__lte=to_date) |
-            Q(tr_created_at__date__gte=from_date, tr_created_at__date__lte=to_date)
+            Q(tr_loading_time__gte=_local_day_start(from_date), tr_loading_time__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate__gte=_local_day_start(from_date), tr_departeddate__lte=_local_day_end(to_date)) |
+            Q(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date)) |
+            Q(tr_reporteddate__gte=_local_day_start(from_date), tr_reporteddate__lte=_local_day_end(to_date)) |
+            Q(tr_unloading_time__gte=_local_day_start(from_date), tr_unloading_time__lte=_local_day_end(to_date)) |
+            Q(tr_created_at__gte=_local_day_start(from_date), tr_created_at__lte=_local_day_end(to_date))
         )
     if branch_id:
         trips = trips.filter(get_branch_filter_q(branch_id))
@@ -11688,7 +11756,7 @@ def whatsapp_delivery_status_report_export_view(request):
 
     trips_list = list(trips.order_by('-tr_created_at'))
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="WhatsApp Delivery Status")
     ws.append(WHATSAPP_DELIVERY_STATUS_HEADERS)
 
@@ -11734,6 +11802,7 @@ def whatsapp_delivery_status_report_export_view(request):
     filename = f"WhatsApp_Delivery_Status_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11777,7 +11846,7 @@ def claim_pending_report_export_view(request):
         )
         trip_map = {t.tr_consignmentnumber_id: t for t in trips_by_cnote}
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Claim Pending Report")
     ws.append(CLAIM_PENDING_HEADERS)
 
@@ -11819,6 +11888,7 @@ def claim_pending_report_export_view(request):
     filename = f"Claim_Pending_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11847,15 +11917,15 @@ def maintenance_report_export_view(request):
     if vehicle_search:
         maintenance_records = maintenance_records.filter(mi_vehicle__vm_registrationnumber__icontains=vehicle_search)
     if from_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__gte=from_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__gte=_local_day_start(from_date))
     if to_date:
-        maintenance_records = maintenance_records.filter(mi_created_at__date__lte=to_date)
+        maintenance_records = maintenance_records.filter(mi_created_at__lte=_local_day_end(to_date))
     if branch_id:
         maintenance_records = maintenance_records.filter(mi_location_id=branch_id)
 
     records_list = list(maintenance_records)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Maintenance Report")
     ws.append(MAINTENANCE_REPORT_HEADERS)
 
@@ -11886,6 +11956,7 @@ def maintenance_report_export_view(request):
     filename = f"Maintenance_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -11930,7 +12001,7 @@ def insurance_renewal_report_export_view(request):
     vehicles = VehiclemasterInfo.objects.select_related('vm_vehicletype').order_by('vm_registrationnumber')
     vehicle_map = {normalize_veh(v.vm_registrationnumber): v for v in vehicles}
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Insurance Renewal Report")
     ws.append(INSURANCE_RENEWAL_HEADERS)
 
@@ -11983,6 +12054,7 @@ def insurance_renewal_report_export_view(request):
     filename = f"Insurance_Renewal_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -12029,7 +12101,7 @@ def diesel_vs_revenue_report_export_view(request):
     if vehicle_search:
         trips = trips.filter(tr_vehiclenumber__icontains=vehicle_search)
     if from_date and to_date:
-        trips = trips.filter(tr_departeddate_pickup__date__gte=from_date, tr_departeddate_pickup__date__lte=to_date)
+        trips = trips.filter(tr_departeddate_pickup__gte=_local_day_start(from_date), tr_departeddate_pickup__lte=_local_day_end(to_date))
 
     trips_list = list(trips.order_by('-tr_loading_time', '-tr_created_at'))
 
@@ -12051,7 +12123,7 @@ def diesel_vs_revenue_report_export_view(request):
         for v in VehiclemasterInfo.objects.filter(vm_registrationnumber__in=all_v_names)
     }
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Diesel vs Revenue Report")
     ws.append(DIESEL_VS_REVENUE_HEADERS)
 
@@ -12107,6 +12179,7 @@ def diesel_vs_revenue_report_export_view(request):
     filename = f"Diesel_Vs_Revenue_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -12141,7 +12214,7 @@ def mileage_report_export_view(request):
     if vehicle_id:
         vehicles = vehicles.filter(id=vehicle_id)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Mileage Report")
     headers = [
         "SNo", "Vehicle No", "Vehicle Type", "KM Start", "KM End",
@@ -12192,6 +12265,7 @@ def mileage_report_export_view(request):
     filename = f"Mileage_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -12230,9 +12304,9 @@ def enquiry_pending_report_export_view(request):
     if to_loc_id:
         enquiries = enquiries.filter(en_tolocation_id=to_loc_id)
     if from_date:
-        enquiries = enquiries.filter(en_created_at__date__gte=from_date)
+        enquiries = enquiries.filter(en_created_at__gte=_local_day_start(from_date))
     if to_date:
-        enquiries = enquiries.filter(en_created_at__date__lte=to_date)
+        enquiries = enquiries.filter(en_created_at__lte=_local_day_end(to_date))
 
     enquiries_list = list(enquiries.order_by('-en_created_at'))
     enquiry_ids = [enq.id for enq in enquiries_list]
@@ -12256,7 +12330,7 @@ def enquiry_pending_report_export_view(request):
     cnotes = ConsignmentdetailInfo.objects.filter(co_enquirynumber_id__in=enquiry_ids).values('co_enquirynumber_id').annotate(tot=Count('id'))
     cnote_map = {c['co_enquirynumber_id']: c['tot'] or 0 for c in cnotes}
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Enquiry Pending Report")
     ws.append(ENQUIRY_PENDING_HEADERS)
 
@@ -12289,6 +12363,7 @@ def enquiry_pending_report_export_view(request):
     filename = f"Enquiry_Pending_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -12319,7 +12394,7 @@ def vendor_rate_report_export_view(request):
     if vendor_id:
         records = records.filter(vr1_vendor_id=vendor_id)
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Vendor Rate Report")
     headers = ["S.No", "Vendor Name", "Vehicle Type", "Vehicle Category", "From", "To", "Trip Cost", "Valid From", "Valid To"]
     ws.append(headers)
@@ -12340,6 +12415,7 @@ def vendor_rate_report_export_view(request):
     filename = f"Vendor_Rate_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 
@@ -12377,7 +12453,7 @@ def customer_rate_report_export_view(request):
         except Exception:
             pass
 
-    wb = Workbook(write_only=True)
+    wb = Workbook()
     ws = wb.create_sheet(title="Customer Rate Report")
     headers = ["S.No", "Customer Name", "Vehicle Type", "Vehicle Category", "From", "To", "Trip Cost", "Valid From", "Valid To"]
     ws.append(headers)
@@ -12398,6 +12474,7 @@ def customer_rate_report_export_view(request):
     filename = f"Customer_Rate_Report_{dt_module.date.today().strftime('%Y%m%d')}.xlsx"
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    _style_and_sum_worksheet(ws)
     wb.save(response)
     return response
 

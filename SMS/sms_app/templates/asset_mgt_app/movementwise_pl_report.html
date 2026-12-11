@@ -171,6 +171,26 @@
                     extend: 'excelHtml5',
                     text: 'Excel',
                     title: 'Movementwise P&L Report',
+                    customize: function (xlsx) {
+                        var sheet = xlsx.xl.worksheets['sheet1.xml'];
+                        var styles = xlsx.xl['styles.xml'];
+                        var fills = $('fills', styles);
+                        var fillIdx = fills.children().length;
+                        fills.append('<fill><patternFill patternType="solid"><fgColor rgb="FF1A3770"/><bgColor indexed="64"/></patternFill></fill>');
+                        fills.attr('count', fillIdx + 1);
+
+                        var fonts = $('fonts', styles);
+                        var fontIdx = fonts.children().length;
+                        fonts.append('<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>');
+                        fonts.attr('count', fontIdx + 1);
+
+                        var cellXfs = $('cellXfs', styles);
+                        var xfIdx = cellXfs.children().length;
+                        cellXfs.append('<xf numFmtId="0" fontId="' + fontIdx + '" fillId="' + fillIdx + '" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>');
+                        cellXfs.attr('count', xfIdx + 1);
+
+                        $('row[r="2"] c', sheet).attr('s', xfIdx);
+                    }
                 },
                 {
                     extend: 'pdfHtml5',
