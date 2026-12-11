@@ -7325,18 +7325,6 @@ def enquiry_pending_report_ajax_view(request):
         Q(en_status_id=8) | Q(tripdetailinfo__tc_financestatus_id=3)
     )
 
-    # Filter out enquiries where unassigned vehicles <= 0
-    pending_ids = list(enquiries.values_list('id', flat=True))
-
-    reqs = Enquirynotevehicle.objects.filter(env_enquirynumber_id__in=pending_ids).values(
-        'env_enquirynumber_id').annotate(tot=Sum('env_quantity'))
-    req_map = {r['env_enquirynumber_id']: r['tot'] or 0 for r in reqs}
-
-    allots = Vehicle_allotmentInfo.objects.filter(va_enquirynumber_id__in=pending_ids,
-                                                  va_status_id__in=[1, 4, 5]).values(
-        'va_enquirynumber_id').annotate(tot=Count('id'))
-    allots_map = {a['va_enquirynumber_id']: a['tot'] or 0 for a in allots}
-
     # We show all enquiries here as requested, no longer filtering out those where unassigned <= 0
     enquiries = enquiries.select_related(
         'en_customername', 'en_fromlocaion', 'en_tolocation'
@@ -7367,7 +7355,8 @@ def enquiry_pending_report_ajax_view(request):
             Q(en_customername__cu_name__icontains=search_value)
         )
 
-    records_filtered = enquiries.count()
+    has_filters = any([branch in ("Bengaluru", "Chennai"), customer_id, from_loc_id, to_loc_id, from_date, to_date, search_value])
+    records_filtered = enquiries.count() if has_filters else records_total
 
     # Order By
     order_col = int(request.GET.get('order[0][column]', 0))
@@ -12350,11 +12339,11 @@ def enquiry_pending_report_export_view(request):
             enq.en_enquirynumber,
             safe_str(enq.en_fromlocaion),
             safe_str(enq.en_tolocation),
-            veh_req_str,
-            cnote_count_str,
-            str(total_placed),
-            str(unplaced_count),
-            str(total_cancelled),
+            total_req,
+            cnote_map.get(enq.id, 0),
+            total_placed,
+            unplaced_count,
+            total_cancelled,
             veh_types,
             safe_str(enq.en_customername),
             ""
