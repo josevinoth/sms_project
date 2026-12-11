@@ -371,7 +371,10 @@ def chatbot_response(request):
         # 5. Execute database query
         # -------------------------------------------------
 
-        database_result = execute_query_plan(query_plan)
+        database_result = execute_query_plan(
+            query_plan,
+            user=request.user
+        )
 
         print("DATABASE RESULT:", database_result)
 
@@ -448,6 +451,7 @@ def chatbot_response(request):
                 "Vehicle_allotmentInfo": "vehicle allotments",
                 "Enquirynotevehicle": "enquiry vehicles",
                 "Location_info": "locations",
+                "ConsignmentdetailInfo": "consignment shipments",
             }
 
             readable_name = readable_names.get(
@@ -455,8 +459,14 @@ def chatbot_response(request):
                 model_name.replace("_", " ").lower()
             )
 
-            # Special wording for unassigned assets
+            # Special wording for different query types
             if (
+                    model_name == "ConsignmentdetailInfo"
+                    and "consignor" in question.lower()
+            ):
+                answer = f"There are {count} matching consignor shipments."
+
+            elif (
                     model_name == "AssetInfo"
                     and "unassigned" in question.lower()
             ):
@@ -536,6 +546,14 @@ def chatbot_response(request):
                     "s_department": "Department",
                     "s_status": "Sales Status",
                     "s_sale_number": "Sales Number",
+
+                    # Consignment Shipments
+                    "co_consignmentnumber": "Consignment Number",
+                    "co_consignmentdate": "Consignment Date",
+                    "co_customer__cu_name": "Customer Name",
+                    "cg_consignmentnumber__cg_consigner__consigner_name": "Consignor Name",
+                    "co_vehicelnumber": "Vehicle Number",
+
                     # Locations
                     "loc_name": "Location Name",
                     "loc_city__city_name": "City",

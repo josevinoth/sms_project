@@ -500,3 +500,313 @@ button#bvmChatToggle .bvm-agent-icon {
     }
 }
 
+/* =========================================
+   BVM ASSISTANT - LAUNCHER
+========================================= */
+
+button#bvmChatToggle.bvm-chat-launcher {
+    position: fixed !important;
+    right: 25px !important;
+    bottom: 25px !important;
+
+    width: 64px !important;
+    height: 64px !important;
+    min-width: 64px !important;
+    min-height: 64px !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    padding: 0 !important;
+    border: 2px solid rgba(255, 255, 255, 0.8) !important;
+    border-radius: 50% !important;
+
+    background: linear-gradient(135deg, #06b6d4, #2563eb, #4f46e5) !important;
+
+    box-shadow:
+        0 0 15px rgba(6, 182, 212, 0.6),
+        0 0 30px rgba(37, 99, 235, 0.4) !important;
+
+    cursor: pointer !important;
+    z-index: 10000 !important;
+
+    animation: bvmLauncherPulse 2.5s ease-in-out infinite !important;
+}
+
+/* Launcher icon */
+.bvm-launcher-icon {
+    display: block;
+    position: relative;
+    z-index: 2;
+}
+
+/* Green online indicator */
+.bvm-status-dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+
+    width: 13px;
+    height: 13px;
+
+    background: #22c55e;
+    border: 2px solid white;
+    border-radius: 50%;
+    z-index: 3;
+}
+
+/* Animated sound wave */
+.bvm-launcher-icon .wave-bar {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bvmWave 1s ease-in-out infinite;
+}
+
+.bvm-launcher-icon .wave-1 {
+    animation-delay: 0s;
+}
+
+.bvm-launcher-icon .wave-2 {
+    animation-delay: 0.2s;
+}
+
+.bvm-launcher-icon .wave-3 {
+    animation-delay: 0.4s;
+}
+
+/* Spark animation */
+.bvm-launcher-icon .ai-spark {
+    animation: bvmSpark 1.8s ease-in-out infinite;
+    transform-origin: center;
+}
+
+/* Hover */
+button#bvmChatToggle.bvm-chat-launcher:hover {
+    transform: scale(1.12) !important;
+    box-shadow:
+        0 0 22px rgba(6, 182, 212, 0.9),
+        0 0 40px rgba(37, 99, 235, 0.7) !important;
+}
+
+/* Launcher pulse */
+@keyframes bvmLauncherPulse {
+    0%, 100% {
+        box-shadow: 0 0 15px rgba(6, 182, 212, 0.6),
+                    0 0 30px rgba(37, 99, 235, 0.4);
+    }
+    50% {
+        box-shadow: 0 0 22px rgba(6, 182, 212, 0.9),
+                    0 0 40px rgba(37, 99, 235, 0.6);
+    }
+}
+
+/* Wave movement */
+@keyframes bvmWave {
+    0%, 100% {
+        transform: scaleY(0.65);
+    }
+    50% {
+        transform: scaleY(1.25);
+    }
+}
+
+/* Spark movement */
+@keyframes bvmSpark {
+    0%, 100% {
+        opacity: 0.7;
+        transform: scale(0.9);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.15);
+    }
+}
+
+/* Mobile */
+@media (max-width: 430px) {
+    button#bvmChatToggle.bvm-chat-launcher {
+        width: 60px !important;
+        height: 60px !important;
+        min-width: 60px !important;
+        min-height: 60px !important;
+        right: 15px !important;
+        bottom: 15px !important;
+    }
+}
+/* Hide launcher while chatbot is open */
+button#bvmChatToggle.bvm-chat-launcher.is-hidden {
+    display: none !important;
+}
+/* =========================================
+   BVM LAUNCHER - GRADIENT BACKGROUND FIX
+========================================= */
+
+button#bvmChatToggle.bvm-chat-launcher {
+    background: linear-gradient(
+        135deg,
+        #06b6d4 0%,
+        #2563eb 55%,
+        #4f46e5 100%
+    ) !important;
+
+    background-color: #2563eb !important;
+
+    border: 2px solid rgba(255, 255, 255, 0.85) !important;
+    border-radius: 50% !important;
+
+    box-shadow:
+        0 0 15px rgba(6, 182, 212, 0.65),
+        0 0 30px rgba(37, 99, 235, 0.45) !important;
+
+    overflow: visible !important;
+}
+
+/* Keep launcher icon visible */
+button#bvmChatToggle .bvm-launcher-icon {
+    display: block !important;
+    width: 38px !important;
+    height: 38px !important;
+    position: relative !important;
+    z-index: 2 !important;
+}
+
+/* Green online indicator */
+button#bvmChatToggle .bvm-status-dot {
+    display: block !important;
+    background: #22c55e !important;
+}
+/* =========================================
+   BVM ASSISTANT - FINAL GEMINI LAUNCHER
+========================================= */
+
+button#bvmChatToggle.bvm-chat-toggle.bvm-chat-launcher {
+    position: fixed !important;
+
+    right: 25px !important;
+    bottom: 25px !important;
+
+    width: 64px !important;
+    height: 64px !important;
+    min-width: 64px !important;
+    min-height: 64px !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    padding: 0 !important;
+
+    background: linear-gradient(
+        135deg,
+        #06b6d4,
+        #2563eb,
+        #4f46e5
+    ) !important;
+
+    border: 2px solid white !important;
+    border-radius: 50% !important;
+
+    box-shadow:
+        0 0 15px rgba(6, 182, 212, 0.65),
+        0 0 30px rgba(37, 99, 235, 0.45) !important;
+
+    overflow: visible !important;
+    z-index: 10000 !important;
+}
+
+/* Speech bubble icon */
+button#bvmChatToggle .bvm-launcher-icon {
+    display: block !important;
+    width: 38px !important;
+    height: 38px !important;
+    position: relative !important;
+    z-index: 2 !important;
+}
+
+/* Online indicator */
+button#bvmChatToggle .bvm-status-dot {
+    display: block !important;
+    position: absolute !important;
+
+    top: 2px !important;
+    right: 2px !important;
+
+    width: 13px !important;
+    height: 13px !important;
+
+    background: #22c55e !important;
+    border: 2px solid white !important;
+    border-radius: 50% !important;
+
+    z-index: 3 !important;
+}
+
+/* Animated sound waves */
+.bvm-launcher-icon .wave-bar {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bvmWave 1s ease-in-out infinite;
+}
+
+.bvm-launcher-icon .wave-1 {
+    animation-delay: 0s;
+}
+
+.bvm-launcher-icon .wave-2 {
+    animation-delay: 0.2s;
+}
+
+.bvm-launcher-icon .wave-3 {
+    animation-delay: 0.4s;
+}
+
+/* Spark animation */
+.bvm-launcher-icon .ai-spark {
+    animation: bvmSpark 1.8s ease-in-out infinite;
+    transform-origin: center;
+}
+
+/* Hover effect */
+button#bvmChatToggle.bvm-chat-launcher:hover {
+    transform: scale(1.12) !important;
+}
+
+/* Animations */
+@keyframes bvmWave {
+    0%, 100% {
+        transform: scaleY(0.65);
+    }
+    50% {
+        transform: scaleY(1.25);
+    }
+}
+
+@keyframes bvmSpark {
+    0%, 100% {
+        opacity: 0.7;
+        transform: scale(0.9);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.15);
+    }
+}
+
+/* Hide launcher while chatbot is open */
+button#bvmChatToggle.bvm-chat-launcher.is-hidden {
+    display: none !important;
+}
+
+/* Mobile */
+@media (max-width: 430px) {
+    button#bvmChatToggle.bvm-chat-launcher {
+        width: 60px !important;
+        height: 60px !important;
+        min-width: 60px !important;
+        min-height: 60px !important;
+
+        right: 15px !important;
+        bottom: 15px !important;
+    }
+}

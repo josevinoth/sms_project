@@ -33,15 +33,16 @@ ALLOWED_MODELS = {
     "sms_app.Enquirynotevehicle",
 "sms_app.Warehouse_goods_info",
 "sms_app.Location_info",
+"sms_app.ConsignmentdetailInfo",
 }
 
 MAX_RESULTS = 100
 
 
-def execute_query_plan(query_plan):
+def execute_query_plan(query_plan, user=None):
 
     # Step 1: Validate query plan
-    validation = validate_query_plan(query_plan)
+    validation = validate_query_plan(query_plan, user=user)
 
     if not validation["valid"]:
         return {
@@ -147,6 +148,10 @@ def execute_query_plan(query_plan):
             queryset = queryset.filter(
                 **{filter_expression: value}
             )
+
+    # Remove duplicate consignment records caused by related-field joins
+    if model_label == "sms_app.ConsignmentdetailInfo":
+        queryset = queryset.distinct()
 
     # Step 7: Execute COUNT
     if operation == "count":

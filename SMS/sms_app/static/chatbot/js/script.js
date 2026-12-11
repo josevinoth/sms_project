@@ -19,14 +19,22 @@ document.addEventListener("DOMContentLoaded", function () {
     let selectedDomain = "customer";
 
     // Open chatbot
-    chatToggle.addEventListener("click", function () {
-        chatbot.classList.add("active");
-    });
+chatToggle.addEventListener("click", function () {
+    chatbot.classList.add("active");
+    chatToggle.classList.add("is-hidden");
+
+    // Hide launcher
+    chatToggle.style.setProperty("display", "none", "important");
+});
 
     // Close chatbot
-    closeChat.addEventListener("click", function () {
-        chatbot.classList.remove("active");
-    });
+closeChat.addEventListener("click", function () {
+    chatbot.classList.remove("active");
+    chatToggle.classList.remove("is-hidden");
+
+    // Show launcher again
+    chatToggle.style.removeProperty("display");
+});
 
     // Add messages
     function addMessage(message, type) {
