@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'smart_selects',
     'django_extensions',
     'audit.apps.AuditConfig',
+    'chatbot_api',
 ]
 
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
