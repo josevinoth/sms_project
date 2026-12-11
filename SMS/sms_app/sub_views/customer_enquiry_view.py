@@ -231,7 +231,7 @@ def _send_factory_booking_alert_to_logistics(request, enquiry, customer, bill_to
         f"</div>"
     )
 
-    from_email = getattr(settings, 'EMAIL_HOST_USER', None) or 'noreply@thebvmgroup.com'
+ik    from_email = getattr(settings, 'ITADMIN_EMAIL_HOST_USER', None) or 'noreply@thebvmgroup.com'
 
     def _dispatch():
         try:
@@ -352,10 +352,10 @@ def compute_brandix_kpis(enq, trip=None):
         return kpis
 
     # 2. Placement Status
-    arrived_pp = _ensure_aware(trip.tr_reporteddate_pickup or trip.tr_dock_in_time)
-    departed_pp = _ensure_aware(trip.tr_departeddate_pickup or trip.tr_dock_out_time)
-    arrived_dp = _ensure_aware(trip.tr_reporteddate_delivery or trip.tr_reporteddate)
-    departed_dp = _ensure_aware(trip.tr_departeddate_delivery or trip.tr_unloading_time)
+    arrived_pp = _ensure_aware(trip.tr_departeddate_pickup)
+    departed_pp = _ensure_aware(trip.tr_departeddate)
+    arrived_dp = _ensure_aware(trip.tr_reporteddate)
+    departed_dp = _ensure_aware(trip.tr_reporteddate_pickup)
 
     if arrived_pp or (trip.tr_vehiclenumber and trip.tr_vehiclenumber != '-'):
         kpis['placement_status'] = 'Placed'
@@ -385,11 +385,6 @@ def compute_brandix_kpis(enq, trip=None):
     pp_hrs = dp_hrs = transit_hrs = None
     if arrived_pp and departed_pp and departed_pp >= arrived_pp:
         pp_hrs = round((departed_pp - arrived_pp).total_seconds() / 3600.0, 2)
-    elif trip.tr_dock_in_time and trip.tr_dock_out_time:
-        d_in = _ensure_aware(trip.tr_dock_in_time)
-        d_out = _ensure_aware(trip.tr_dock_out_time)
-        if d_in and d_out and d_out >= d_in:
-            pp_hrs = round((d_out - d_in).total_seconds() / 3600.0, 2)
     if arrived_dp and departed_dp and departed_dp >= arrived_dp:
         dp_hrs = round((departed_dp - arrived_dp).total_seconds() / 3600.0, 2)
     if departed_pp and arrived_dp and arrived_dp >= departed_pp:
@@ -2620,10 +2615,10 @@ def build_brandix_dmr_data(trips, hide_commercials=False):
         cn = trip.tr_consignmentnumber or (enq.consignmentdetailinfo_set.first() if enq else None)
         kpis = compute_brandix_kpis(enq, trip)
 
-        arrived_pp = trip.tr_reporteddate_pickup or trip.tr_dock_in_time
-        departed_pp = trip.tr_departeddate_pickup or trip.tr_dock_out_time
-        arrived_dp = trip.tr_reporteddate_delivery or trip.tr_reporteddate
-        departed_dp = trip.tr_departeddate_delivery or trip.tr_unloading_time
+        arrived_pp = trip.tr_departeddate_pickup
+        departed_pp = trip.tr_departeddate
+        arrived_dp = trip.tr_reporteddate
+        departed_dp = trip.tr_reporteddate_pickup
         attended_by = trip.tr_attended_by or (
             (trip.tr_updated_by.get_full_name() or trip.tr_updated_by.username)
             if trip.tr_updated_by else None
@@ -2682,7 +2677,7 @@ def build_brandix_dmr_data(trips, hide_commercials=False):
             pp_pct,
             dp_pct,
             tr_pct,
-            getattr(trip, 'tc_totalkm', None) or getattr(trip, 'tr_tripkm', None) or '-',
+            (round(float(trip.tr_reportedkm) - float(trip.tr_departedkm), 2) if (getattr(trip, 'tr_reportedkm', None) is not None and getattr(trip, 'tr_departedkm', None) is not None and float(trip.tr_reportedkm) >= float(trip.tr_departedkm)) else '-'),
             getattr(trip, 'tc_cargoinhandkm', None) or '-',
             (enq.en_buyer_name if enq else None) or '-',
             (enq.en_po_numbers if enq else None) or '-',
