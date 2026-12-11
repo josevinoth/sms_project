@@ -2578,7 +2578,8 @@ def customer_enquiry_cancel(request, enquiry_id):
         existing_req = (enquiry.en_special_instructions or '').strip()
         enquiry.en_special_instructions = f"{existing_req}\n{note}".strip() if existing_req else note
         enquiry.en_status_id = 8
-        enquiry.save(update_fields=['en_status', 'en_special_instructions'])
+        enquiry.en_updated_by = request.user
+        enquiry.save(update_fields=['en_status', 'en_special_instructions', 'en_updated_by'])
         route_label = f"{enquiry.en_fromlocaion.place_name} → {enquiry.en_tolocation.place_name}" if enquiry.en_fromlocaion and enquiry.en_tolocation else "Shipment"
         messages.success(request, f'Booking ({route_label}) has been cancelled.')
 
