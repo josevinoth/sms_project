@@ -231,7 +231,7 @@ def _send_factory_booking_alert_to_logistics(request, enquiry, customer, bill_to
         f"</div>"
     )
 
-ik    from_email = getattr(settings, 'ITADMIN_EMAIL_HOST_USER', None) or 'noreply@thebvmgroup.com'
+    from_email = getattr(settings, 'ITADMIN_EMAIL_HOST_USER', None) or 'noreply@thebvmgroup.com'
 
     def _dispatch():
         try:
