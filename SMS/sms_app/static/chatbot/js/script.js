@@ -1,3 +1,5 @@
+console.log("MY BVM SCRIPT CHECK 123");
+console.log("BVM UPDATED SCRIPT LOADED - VERSION 2");
 document.addEventListener("DOMContentLoaded", function () {
 
     const chatbot = document.getElementById("bvmChatWindow");
@@ -16,7 +18,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Default domain
-    let selectedDomain = "customer";
+    let selectedDomain = "ems";
 
     // Open chatbot
     chatToggle.addEventListener("click", function () {
@@ -28,51 +30,118 @@ document.addEventListener("DOMContentLoaded", function () {
         chatbot.classList.remove("active");
     });
 
-    // Add messages
-    function addMessage(message, type) {
 
-        const div = document.createElement("div");
 
-        div.className = "message " + type;
-        div.textContent = message;
+function addMessage(message, type) {
 
-        chatBody.appendChild(div);
-        chatBody.scrollTop = chatBody.scrollHeight;
+    const div = document.createElement("div");
+
+    console.log("BVM addMessage CALLED:", message);
+
+    div.className = "message " + type;
+
+    const urlRegex = /(Excel|PDF) URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)|URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)/gi;
+
+    let lastIndex = 0;
+    let match;
+
+    while ((match = urlRegex.exec(message)) !== null) {
+
+        div.appendChild(
+            document.createTextNode(
+                message.substring(lastIndex, match.index)
+            )
+        );
+
+        const link = document.createElement("a");
+
+        const reportType = match[1] || "POD";
+        const reportUrl = match[2] || match[3];
+
+        link.href = reportUrl;
+        link.textContent = "⬇ Download " + reportType;
+        link.className = "report-download-btn";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+
+        div.appendChild(link);
+
+        lastIndex = urlRegex.lastIndex;
+    }
+
+    div.appendChild(
+        document.createTextNode(
+            message.substring(lastIndex)
+        )
+    );
+
+    chatBody.appendChild(div);
+    chatBody.scrollTop = chatBody.scrollHeight;
     }
 
     // Service selection
+    const serviceDomains = {
+        "EMS": "ems",
+        "FMS": "fms",
+        "PMS": "pms",
+        "TMS": "tms",
+        "WMS": "wms",
+        "AMS": "ams",
+        "SMS": "sms",
+        "Reports": "reports"
+    };
+
+    // Service welcome messages
+    const serviceMessages = {
+
+        "EMS":
+            "Welcome to Employee Management System! You can ask about employees and employee information.",
+
+        "FMS":
+            "Welcome to Finance Management System! You can ask about finance-related information.",
+
+        "PMS":
+            "Welcome to Packaging Management System! You can ask about tasks, applications, timesheets and petty cash.",
+
+        "TMS":
+            "Welcome to Transport Management System! You can ask about trips, vehicles, drivers and transport operations.",
+
+        "WMS":
+            "Welcome to Warehouse Management System! You can ask about goods, gate-in records and dispatch information.",
+
+        "AMS":
+            "Welcome to Asset Management System! You can ask about assets, vendors, customers and claims.",
+
+        "SMS":
+            "Welcome to Sales Management System! You can ask about sales-related information.",
+
+        "Reports":
+            "Welcome to the Reports Management section! You can request and access POD Reports, Customer Invoice Reports, and Goods Movement / DMR Reports."
+    };
+
+    // Service selection event
     document.querySelectorAll("[data-service]").forEach(function (button) {
 
         button.addEventListener("click", function () {
 
             const service = button.dataset.service;
 
-            // Select domain
-            if (button.dataset.domain) {
-                selectedDomain = button.dataset.domain;
-            } else if (service === "Employee Services") {
-                selectedDomain = "fms";
-            } else {
-                selectedDomain = "customer";
+            if (!serviceDomains[service]) {
+                console.error("Unknown service:", service);
+                return;
             }
+
+            selectedDomain = serviceDomains[service];
+
+            console.log("Selected Service:", service);
+            console.log("Selected Domain:", selectedDomain);
 
             addMessage(service, "user-message");
 
-            if (service === "Employee Services") {
-
-                addMessage(
-                    "Welcome to Employee Services! You can ask about FMS, PMS, SMS, TMS, WMS and Fleet Management.",
-                    "bot-message"
-                );
-
-            } else {
-
-                addMessage(
-                    "Welcome to Customer Services! You can ask about shipment tracking, booking enquiries and delivery information.",
-                    "bot-message"
-                );
-
-            }
+            addMessage(
+                serviceMessages[service],
+                "bot-message"
+            );
 
         });
 
@@ -80,6 +149,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Send message to Django Backend
     async function sendMessage() {
+
+        console.log("SEND MESSAGE FUNCTION STARTED");
 
         const message = userInput.value.trim();
 
@@ -110,7 +181,9 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
             const data = await response.json();
-
+            console.log("API RESPONSE DATA:", data);
+            console.log("API REPLY:", data.reply);
+            console.log("CHATBOT RAW REPLY:", data.reply);
             if (!response.ok) {
 
                 addMessage(
@@ -144,7 +217,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Send button
-    sendButton.addEventListener("click", sendMessage);
+    sendButton.addEventListener("click", function () {
+    console.log("SEND BUTTON CLICKED");
+    sendMessage();
+    });
 
     // Enter key
     userInput.addEventListener("keydown", function (event) {

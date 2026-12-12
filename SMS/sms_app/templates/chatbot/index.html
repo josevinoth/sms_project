@@ -1,5 +1,6 @@
 
 {% load static %}
+<link rel="stylesheet" href="{% static 'chatbot/css/style.css' %}?v=2">
 
 
 <!-- BVM AI Agent Floating Button -->
@@ -59,21 +60,47 @@
 
         <!-- Service Selection -->
 
-        <div class="bvm-chat-service-title">
-            Choose your service
-        </div>
 
-        <div class="bvm-chat-service-buttons">
+<!-- Service Selection -->
+<div class="bvm-chat-service-title">
+    Choose your service
+</div>
 
-            <button type="button" data-service="Employee Services">
-                💼 Employee Services
-            </button>
+<div class="bvm-chat-service-buttons">
 
-            <button type="button" data-service="Customer Services">
-                📦 Customer Services
-            </button>
+    <button type="button" data-service="EMS">
+        💼 Employee Management (EMS)
+    </button>
 
-        </div>
+    <button type="button" data-service="FMS">
+        💰 Finance Management (FMS)
+    </button>
+
+    <button type="button" data-service="PMS">
+        📋 Packaging Management (PMS)
+    </button>
+
+    <button type="button" data-service="TMS">
+        🚚 Transport Management (TMS)
+    </button>
+
+    <button type="button" data-service="WMS">
+        🏭 Warehouse Management (WMS)
+    </button>
+
+    <button type="button" data-service="AMS">
+        💻 Asset Management (AMS)
+    </button>
+
+    <button type="button" data-service="SMS">
+        📦 Sales Management (SMS)
+    </button>
+
+    <button type="button" data-service="Reports">
+    📊 Reports
+    </button>
+
+</div>
 
     </div>
 
@@ -101,7 +128,6 @@
 
 </div>
 
-
 <!-- Chatbot JavaScript -->
 
-<script src="{% static 'chatbot/js/script.js' %}"></script>
+<script src="{% static 'chatbot/js/script.js' %}?v=4"></script>
