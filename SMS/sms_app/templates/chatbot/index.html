@@ -1,4 +1,7 @@
+
 {% load static %}
+<link rel="stylesheet" href="{% static 'chatbot/css/style.css' %}?v=2">
+
 
 <!-- BVM AI Agent Floating Button -->
 <button
@@ -82,9 +85,11 @@ button#bvmChatToggle.bvm-chat-launcher {
 </style>
 
 <!-- BVM Chatbot Window -->
+
 <div class="bvm-chat-window" id="bvmChatWindow">
 
     <!-- Chat Header -->
+
     <div class="bvm-chat-header">
 
         <div class="bvm-chat-brand">
@@ -111,7 +116,9 @@ button#bvmChatToggle.bvm-chat-launcher {
 
     </div>
 
+
     <!-- Chat Body -->
+
     <div class="bvm-chat-body" id="bvmChatBody">
 
         <div class="bvm-chat-welcome">
@@ -125,21 +132,47 @@ button#bvmChatToggle.bvm-chat-launcher {
             Choose your service
         </div>
 
-        <div class="bvm-chat-service-buttons">
+<div class="bvm-chat-service-buttons">
 
-            <button type="button" data-service="Employee Services">
-                💼 Employee Services
-            </button>
+    <button type="button" data-service="EMS">
+        💼 Employee Management (EMS)
+    </button>
 
-            <button type="button" data-service="Customer Services">
-                📦 Customer Services
-            </button>
+    <button type="button" data-service="FMS">
+        💰 Finance Management (FMS)
+    </button>
 
-        </div>
+    <button type="button" data-service="PMS">
+        📋 Packaging Management (PMS)
+    </button>
+
+    <button type="button" data-service="TMS">
+        🚚 Transport Management (TMS)
+    </button>
+
+    <button type="button" data-service="WMS">
+        🏭 Warehouse Management (WMS)
+    </button>
+
+    <button type="button" data-service="AMS">
+        💻 Asset Management (AMS)
+    </button>
+
+    <button type="button" data-service="SMS">
+        📦 Sales Management (SMS)
+    </button>
+
+    <button type="button" data-service="Reports">
+    📊 Reports
+    </button>
+
+</div>
 
     </div>
 
+
     <!-- Message Input -->
+
     <div class="bvm-chat-footer">
 
         <input
@@ -160,6 +193,7 @@ button#bvmChatToggle.bvm-chat-launcher {
     </div>
 
 </div>
+
 
 <!-- Chatbot JavaScript -->
 <script src="{% static 'chatbot/js/script.js' %}"></script>

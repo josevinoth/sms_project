@@ -2,19 +2,24 @@
 import requests
 import json
 
-from sms_app.models import User_extInfo
-
+from sms_app.models import (
+    User_extInfo,
+    TripdetailInfo,
+    Trip_closure_files_Info,
+    TransInvoiceInfo,
+)
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 
 # Employee Management Handler
-from .domain_handlers.employee_handler import (
+from .domain_handlers.ems_handler import (
     get_employee_count_reply,
     is_employee_count_question,
     is_employee_search_question,
     search_employee,
 )
+
 
 # Warehouse Management Handler
 from .domain_handlers.wms_handler import handle_wms_query
@@ -28,80 +33,54 @@ from .domain_handlers.ams_handler import handle_ams_query
 # SMS Handler
 from .domain_handlers.sms_handler import handle_sms_query
 
+#report
+
+from .domain_handlers.report_handler import (is_report_query,handle_report_query,)
+from django.http import HttpResponse, HttpResponseNotFound, Http404
+from django.contrib.auth.decorators import login_required
+from io import BytesIO
+
+import openpyxl
+from openpyxl.styles import Font
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404
+
 # All supported domains
 DOMAIN_NAMES = {
-    "fms": "Fleet Management System",
-    "pms": "Project Management System",
+    "ams": "Asset Management System",
+    "ems": "Employee Management System",
+    "fms": "Finance Management System",
+    "pms": "Packaging Management System",
+    "wms": "Warehouse Management System",
     "sms": "Sales Management System",
     "tms": "Transport Management System",
-    "wms": "Warehouse Management System",
-    "fleet": "Fleet Management",
-    "customer": "Customer Services",
+    "reports": "Reports",
 }
-
-
 # Domain-wise questions and answers
 DOMAIN_FAQS = {
+    "ams": {
+        "asset": "Ask me about assets, vendors, customers and branches.",
+    },
+    "ems": {
+        "employee": "Ask me about employee information and departments.",
+    },
     "fms": {
-        "vehicle": "FMS helps manage vehicles, vehicle details, vehicle availability and vehicle operations.",
-        "driver": "FMS helps manage driver details, driver assignments and driver information.",
-        "fuel": "Fuel management helps monitor fuel consumption and fuel expenses.",
-        "maintenance": "Vehicle maintenance helps track service schedules, repairs and maintenance records.",
-        "trip": "Trip management helps track vehicle trips, routes and trip details.",
-        "report": "FMS reports help monitor vehicle usage, fuel expenses and fleet performance.",
+        "finance": "Ask me about finance-related information.",
     },
-
     "pms": {
-        "project": "PMS helps create, manage and monitor projects.",
-        "task": "Task management helps assign tasks, track progress and manage deadlines.",
-        "team": "Team management helps organize team members and assign project responsibilities.",
-        "deadline": "Project deadlines help teams complete tasks within the planned time.",
-        "report": "Project reports help track project progress, completed tasks and pending work.",
+        "project": "Ask me about packaging management information.",
     },
-
-    "sms": {
-        "shipment": "SMS helps manage sales activities, sales records and sales performance.",
-        "customer": "Customer management helps maintain customer details and customer records.",
-        "order": "Order management helps track customer orders and order status.",
-        "payment": "Payment management helps monitor payment details and transaction records.",
-        "report": "Sales reports help analyze sales performance and business transactions.",
-    },
-
-    "tms": {
-        "transport": "TMS helps manage transportation operations and transport activities.",
-        "route": "Route management helps plan and manage transportation routes.",
-        "vehicle": "TMS helps manage transport vehicles and vehicle assignments.",
-        "delivery": "Delivery tracking helps monitor delivery status and transportation progress.",
-        "driver": "TMS helps manage driver information and driver assignments.",
-        "report": "Transport reports help monitor trips, deliveries and transport performance.",
-    },
-
     "wms": {
-        "warehouse": "WMS helps manage warehouse operations and inventory.",
-        "stock": "Stock management helps monitor available stock and stock movements.",
-        "inventory": "Inventory management helps track products and inventory quantities.",
-        "product": "WMS helps manage product information and warehouse products.",
-        "order": "Warehouse order management helps track incoming and outgoing orders.",
-        "report": "Warehouse reports help monitor stock levels and warehouse activities.",
+        "warehouse": "Ask me about warehouse goods, gate-in and dispatch.",
     },
-
-    "fleet": {
-        "vehicle": "Fleet Management helps manage vehicles and fleet operations.",
-        "driver": "Fleet Management helps manage driver details and assignments.",
-        "fuel": "Fleet Management helps monitor fuel usage and fuel expenses.",
-        "maintenance": "Fleet maintenance helps track vehicle servicing and repair records.",
-        "tracking": "Vehicle tracking helps monitor vehicle locations and fleet movements.",
+    "sms": {
+        "sales": "Ask me about sales management information.",
     },
-
-    "customer": {
-        "customer": "Customer Services helps manage customer information and customer requests.",
-        "booking": "Booking management helps maintain and track customer bookings.",
-        "delivery": "Delivery status helps customers check delivery progress.",
-        "complaint": "Customer support helps manage complaints and customer service requests.",
-        "payment": "Payment support helps customers understand payment-related information.",
-    },
+    "tms": {
+        "transport": "Ask me about trips, vehicles, drivers, allocations and settlements.",
+},
 }
-
 
 # Ollama AI response with conversation memory
 def get_ollama_reply(message, domain, history=None):
@@ -112,21 +91,27 @@ def get_ollama_reply(message, domain, history=None):
     BVM is a Business Management System.
 
     Modules:
-    1. FMS - Fleet Management System:
-       Vehicles, drivers, fuel and maintenance.
+    1. AMS - Asset Management System:
+    Assets, vendors, customers and branches.
 
-    2. PMS - Project Management System:
-       Projects, tasks, teams and progress.
+    2. EMS - Employee Management System:
+    Employees and departments.
 
-    3. SMS - Shipment Management System:
-       Sales, customers, orders and payments.
+    3. FMS - Finance Management System:
+    Finance-related operations.
 
-    4. TMS - Transport Management System:
-       Transportation, routes, vehicles and deliveries.
+    4. PMS - Packaging Management System:
+    Packaging management operations.
 
-    5. WMS - Warehouse Management System:
-       Warehouses, stock and inventory.
+    5. TMS - Transport Management System:
+    Trips, vehicles, drivers and settlements.
 
+    6. WMS - Warehouse Management System:
+    Warehouse goods, gate-in and dispatch.
+
+    7. SMS - Sales Management System:
+    Sales management operations.
+    
     Instructions:
     - Answer in simple English.
     - Keep answers short and useful.
@@ -207,30 +192,33 @@ def normalize_domain(domain):
     domain = domain.lower().strip()
 
     aliases = {
+        "ams": "ams",
+        "asset management system": "ams",
+
+        "ems": "ems",
+        "employee management system": "ems",
+
         "fms": "fms",
-        "fleet management system": "fms",
+        "finance management system": "fms",
+
         "pms": "pms",
-        "project management system": "pms",
-        "sms": "sms",
-        "shipment management system": "sms",
-        "tms": "tms",
-        "transport management system": "tms",
+        "packaging management system": "pms",
+
         "wms": "wms",
         "warehouse management system": "wms",
-        "fleet": "fleet",
-        "fleet management": "fleet",
-        "customer": "customer",
-        "customer service": "customer",
-        "customer services": "customer",
+
+        "sms": "sms",
+        "sales management system": "sms",
+
+        "tms": "tms",
+        "transport management system": "tms",
     }
 
     return aliases.get(domain, domain)
 
 
 # Domain-based responses
-
-
-def get_domain_reply(domain, message, is_staff=False):
+def get_domain_reply(domain, message, is_staff=False, request=None):
 
     message = message.lower().strip()
 
@@ -262,21 +250,23 @@ def get_domain_reply(domain, message, is_staff=False):
         )
 
 
-    # 3. General tracking
-    if "track" in message or "tracking" in message:
+    # REPORTS - PRIORITY ROUTING
+    # Must execute before AMS because "customer" is also an AMS keyword.
+    if domain == "reports":
+        print("REPORTS PRIORITY HIT:", message)
+
+        if is_report_query(message):
+            return handle_report_query(
+                message,
+                request,
+                is_admin=is_staff
+            )
+
         return (
-            "You can track your shipment using your shipment "
-            "tracking ID. Please enter your tracking number "
-            "in the tracking section."
+            "Welcome to Reports! You can ask for "
+            "POD, Customer Invoice and Goods Movement / DMR reports."
         )
 
-    # 4. General booking
-    if "book" in message or "booking" in message:
-        return (
-            "To book a shipment, enter your pickup address, "
-            "delivery address and package details in the "
-            "shipment booking section."
-        )
 
     # 5. AMS - Asset Management System
     ams_keywords = [
@@ -468,10 +458,10 @@ def get_domain_reply(domain, message, is_staff=False):
             return pms_reply
 
     # 10. Employee Management
-    if is_employee_count_question(message):
+    if domain == "ems" and is_employee_count_question(message):
         return get_employee_count_reply(message)
 
-    if is_employee_search_question(message):
+    if domain == "ems" and is_employee_search_question(message):
         if not is_staff:
             return (
                 "Access restricted. Only admin or staff users "
@@ -480,14 +470,15 @@ def get_domain_reply(domain, message, is_staff=False):
 
         return search_employee(message, is_staff)
 
-    if "employee" in message or "employees" in message:
+    if domain == "ems" and ( "employee" in message or "employees" in message
+        ):
         return (
             "Employee Management helps manage employee details, "
             "attendance and employee information. "
             "You can also ask for the total employee count."
         )
 
-    return None
+
 
 
 
@@ -554,9 +545,9 @@ def chatbot_response(request):
         reply = get_domain_reply(
             domain,
             message,
-            is_staff=is_staff
+            is_staff=is_staff,
+            request=request
         )
-
         # Layer 2: Dynamic AI Text-to-ORM pipeline (Nomic + Gemma + query_validator)
         if reply is None and is_staff:
             try:
@@ -613,6 +604,11 @@ def chatbot_response(request):
 
                 request.session.modified = True
 
+
+        print("========== FINAL CHATBOT REPLY ==========")
+        print(reply)
+        print("==========================================")
+
         return JsonResponse({
             "reply": reply,
             "domain": domain,
@@ -632,3 +628,484 @@ def chatbot_response(request):
         return JsonResponse({
             "reply": "Something went wrong. Please try again."
         }, status=500)
+
+
+
+def _get_chatbot_report_trip(request, trip_id):
+    """
+    Fetch a trip only if the logged-in user has permission
+    to access it.
+    """
+    is_admin = get_user_admin_permission(request.user)
+
+    if is_admin:
+        return get_object_or_404(
+            TripdetailInfo,
+            id=trip_id
+        )
+
+    customer, department, is_lp, agent_name = get_customer_context(request)
+
+    if not customer:
+        raise Http404("Customer access not found.")
+
+    return get_object_or_404(
+        TripdetailInfo,
+        id=trip_id,
+        tr_enquirynumber__en_customername=customer
+    )
+
+
+@login_required
+def chatbot_download_pod(request, trip_id):
+    """Generate and download the trip POD as PDF."""
+
+    from sms_app.sub_views.tripdetail_add_view import generate_combined_pod_pdf
+
+    trip = _get_chatbot_report_trip(request, trip_id)
+
+    # First try generating a combined PDF from uploaded POD attachments.
+    pdf_buf = generate_combined_pod_pdf(trip.tr_tripnumber)
+
+    filename = str(trip.tr_tripnumber)
+
+    if trip.tr_consignmentnumber:
+        filename = str(
+            trip.tr_consignmentnumber.co_consignmentnumber
+        )
+
+    filename = filename.replace(" ", "_").replace("/", "_")
+
+    if pdf_buf:
+        response = HttpResponse(
+            pdf_buf.read(),
+            content_type="application/pdf"
+        )
+        response["Content-Disposition"] = (
+            f'attachment; filename="{filename}.pdf"'
+        )
+        return response
+
+    # Fallback: check closure POD, then trip POD attachment.
+    closure = Trip_closure_files_Info.objects.filter(
+        tcf_tripnumber=trip.tr_tripnumber
+    ).first()
+
+    pod_file = None
+
+    if closure and closure.tcf_pod:
+        pod_file = closure.tcf_pod
+
+    if not pod_file and trip.tc_pod_attachment:
+        pod_file = trip.tc_pod_attachment
+
+    if not pod_file:
+        raise Http404("POD document not found.")
+
+    # Chatbot POD endpoint supports PDF only.
+    if not str(pod_file.name).lower().endswith(".pdf"):
+        raise Http404("No PDF POD document is available.")
+
+    try:
+        pod_file.open("rb")
+        pdf_content = pod_file.read()
+    except Exception:
+        raise Http404("Unable to read the POD document.")
+    finally:
+        try:
+            pod_file.close()
+        except Exception:
+            pass
+
+    response = HttpResponse(
+        pdf_content,
+        content_type="application/pdf"
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="{filename}.pdf"'
+    )
+    return response
+
+
+@login_required
+def chatbot_download_dmr(request, trip_id):
+    """Generate and download a single-trip DMR Excel report."""
+
+    from sms_app.sub_views.dmr_report_view import build_dmr_excel_workbook
+
+    trip = _get_chatbot_report_trip(request, trip_id)
+
+    enquiry = trip.tr_enquirynumber
+
+    customer_obj = enquiry.en_customername
+    department = enquiry.en_customerdepartment
+
+    dept_id = department.id if department else None
+    dept_name = (
+        department.ct_customerdepartment
+        if department else "Transport"
+    )
+    wb, template_key = build_dmr_excel_workbook(
+        customer_obj=customer_obj,
+        dept_id=dept_id,
+        dept_name=dept_name,
+        from_loc=trip.tr_departedlocation_id,
+        to_loc=trip.tr_reportedlocation_id,
+        trips=[trip]
+    )
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    filename = str(trip.tr_tripnumber).replace("/", "_").replace(" ", "_")
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        )
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="DMR_{filename}.xlsx"'
+    )
+
+    return response
+
+
+def _get_chatbot_invoice_for_trip(request, trip_num):
+    """
+    Get master invoices linked to a trip through WOH records.
+    Admin and customer access are validated.
+    """
+
+    trip_num = str(trip_num).strip()
+
+    trip = TripdetailInfo.objects.filter(
+        tr_tripnumber__iexact=trip_num
+    ).select_related("tr_enquirynumber").first()
+
+    if not trip:
+        return []
+
+    # Validate access using the same permission logic.
+    is_admin = get_user_admin_permission(request.user)
+
+    if not is_admin:
+        customer, department, is_lp, agent_name = (
+            get_customer_context(request)
+        )
+
+        if not customer:
+            return []
+
+        if trip.tr_enquirynumber.en_customername != customer:
+            return []
+
+    customer_id = trip.tr_enquirynumber.en_customername_id
+
+    if not customer_id:
+        return []
+
+    invoice_numbers = list(
+        TransInvoiceInfo.objects.filter(
+            ti_trip_id=trip.id,
+            ti_customer_id=customer_id,
+            is_woh=True
+        )
+        .exclude(ti_inv_no__isnull=True)
+        .exclude(ti_inv_no="")
+        .values_list("ti_inv_no", flat=True)
+        .distinct()
+    )
+
+    if not invoice_numbers:
+        return []
+
+    invoices = TransInvoiceInfo.objects.filter(
+        ti_inv_no__in=invoice_numbers,
+        ti_customer_id=customer_id,
+        is_woh=False
+    ).select_related(
+        "ti_customer"
+    ).order_by(
+        "-ti_inv_date", "-id"
+    )
+
+    return list(invoices)
+
+
+
+def _chatbot_build_combined_invoice_pdf(inv_no_list):
+    import io
+    from pypdf import PdfWriter, PdfReader
+
+    from sms_app.sub_views.trans_invoice_view import (
+        _render_ann1_pdf_bytes,
+        _render_cnote_pdf_bytes,
+    )
+
+    combined_writer = PdfWriter()
+    total_pages = 0
+
+    def add_pdf_bytes(pdf_bytes):
+        nonlocal total_pages
+
+        if not pdf_bytes:
+            return
+
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+
+        for page in reader.pages:
+            combined_writer.add_page(page)
+            total_pages += 1
+
+    def add_file_pages(file_field, label):
+        nonlocal total_pages
+
+        if not file_field or not file_field.name:
+            return
+
+        try:
+            if not file_field.storage.exists(file_field.name):
+                print(f"{label}: File missing, skipping:", file_field.name)
+                return
+
+            with file_field.open("rb") as pdf_file:
+                reader = PdfReader(pdf_file)
+
+                for page in reader.pages:
+                    combined_writer.add_page(page)
+                    total_pages += 1
+
+        except Exception as e:
+            print(f"{label} read error:", e)
+
+    for inv_no in inv_no_list:
+
+        master_inv = TransInvoiceInfo.objects.filter(
+            ti_inv_no=inv_no,
+            is_woh=False
+        ).first()
+
+        if not master_inv:
+            continue
+
+        # Add original invoice PDF only if the file exists.
+        add_file_pages(
+            master_inv.ti_invoice_pdf,
+            "Invoice PDF"
+        )
+
+        # Generate Annexure 1.
+        try:
+            ann1_bytes = _render_ann1_pdf_bytes(inv_no)
+            add_pdf_bytes(ann1_bytes)
+
+        except Exception as e:
+            print("Annexure 1 error:", e)
+
+        # Generate Annexure 2.
+        try:
+            ann2_bytes = _render_cnote_pdf_bytes(master_inv)
+            add_pdf_bytes(ann2_bytes)
+
+        except Exception as e:
+            print("Annexure 2 error:", e)
+
+        # Add existing merged PDF only if its file exists.
+        add_file_pages(
+            master_inv.ti_merged_pdf,
+            "Merged PDF"
+        )
+
+    if total_pages == 0:
+        return None
+
+    output = io.BytesIO()
+    combined_writer.write(output)
+    output.seek(0)
+
+    return output.getvalue()
+
+
+@login_required
+def chatbot_download_invoice_pdf(request, trip_num):
+
+    invoices = _get_chatbot_invoice_for_trip(
+        request,
+        trip_num
+    )
+
+    if not invoices:
+        raise Http404("Customer invoice not found.")
+
+    invoice_numbers = list(
+        dict.fromkeys(inv.ti_inv_no for inv in invoices)
+    )
+
+    pdf_content = _chatbot_build_combined_invoice_pdf(
+        invoice_numbers
+    )
+
+    if not pdf_content:
+        raise Http404("Invoice PDF documents are not available.")
+
+    filename = str(trip_num).replace("/", "_").replace(" ", "_")
+
+    response = HttpResponse(
+        pdf_content,
+        content_type="application/pdf"
+    )
+
+    response["Content-Disposition"] = (
+        f'attachment; filename="Customer_Invoice_{filename}.pdf"'
+    )
+
+    return response
+
+
+@login_required
+def chatbot_download_invoice_excel(request, trip_num):
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    invoices = _get_chatbot_invoice_for_trip(
+        request,
+        trip_num
+    )
+
+    if not invoices:
+        raise Http404("Customer invoice not found.")
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Customer Invoice"
+
+    headers = [
+        "S.No",
+        "Invoice Number",
+        "Invoice Date",
+        "Customer",
+        "Department",
+        "Branch",
+        "GSTIN",
+        "State",
+        "Pincode",
+        "Transportation Charges",
+        "Toll Charges",
+        "Parking Charges",
+        "Loading Charges",
+        "Unloading Charges",
+        "Halting Charges",
+        "Docket Charges",
+        "Weighment Charges",
+        "Handling Charges",
+        "Cancellation Charges",
+        "Total Amount",
+    ]
+
+    ws.append(headers)
+
+    header_fill = PatternFill(
+        start_color="FFFF00",
+        end_color="FFFF00",
+        fill_type="solid"
+    )
+
+    border = Border(
+        left=Side(style="thin"),
+        right=Side(style="thin"),
+        top=Side(style="thin"),
+        bottom=Side(style="thin")
+    )
+
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+        cell.fill = header_fill
+        cell.alignment = Alignment(
+            horizontal="center",
+            vertical="center",
+            wrap_text=True
+        )
+        cell.border = border
+
+    charge_fields = [
+        "ti_transportation_charges",
+        "ti_toll_charges",
+        "ti_parking_charges",
+        "ti_loading_charges",
+        "ti_unloading_charges",
+        "ti_halting_charges",
+        "ti_docket_charges",
+        "ti_weighment_charges",
+        "ti_handling_charges",
+        "ti_cancellation_charges",
+    ]
+
+    for index, inv in enumerate(invoices, start=1):
+
+        customer = inv.ti_customer
+        department = inv.ti_department
+        branch = inv.ti_branch
+
+        row = [
+            index,
+            inv.ti_inv_no or "",
+            inv.ti_inv_date,
+            getattr(customer, "cu_name", str(customer or "")),
+            str(department or ""),
+            str(branch or ""),
+            inv.ti_gst_in or "",
+            inv.ti_state or "",
+            inv.ti_pincode or "",
+        ]
+
+        for field in charge_fields:
+            row.append(getattr(inv, field, 0) or 0)
+
+        row.append(inv.ti_total or 0)
+
+        ws.append(row)
+
+    # Format data cells
+    for row in ws.iter_rows(min_row=2):
+        for cell in row:
+            cell.border = border
+            cell.alignment = Alignment(
+                horizontal="center",
+                vertical="center"
+            )
+
+    # Auto column widths
+    for column in ws.columns:
+        max_length = max(
+            (len(str(cell.value)) for cell in column if cell.value is not None),
+            default=10
+        )
+        ws.column_dimensions[column[0].column_letter].width = min(
+            max(max_length + 3, 12),
+            35
+        )
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    filename = str(trip_num).replace("/", "_").replace(" ", "_")
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        )
+    )
+
+    response["Content-Disposition"] = (
+        f'attachment; filename="Customer_Invoice_{filename}.xlsx"'
+    )
+
+    return response
