@@ -1,5 +1,5 @@
 import re
-
+from datetime import datetime, timedelta
 from .model_discovery import get_model_schema
 from .query_validator import is_sensitive_field
 
@@ -21,6 +21,118 @@ def extract_requested_limit(question, default=20):
 
     return default
 
+def extract_consignment_date_filter(question):
+    """
+    Extract date filters for consignment queries.
+
+    Default date field: co_consignmentdate
+    If the question mentions record creation, use co_created_at.
+    """
+
+    question_lower = question.lower()
+
+    # Determine which date field to use
+    if any(term in question_lower for term in [
+        "created",
+        "creation date",
+        "record creation"
+    ]):
+        date_field = "co_created_at"
+    else:
+        date_field = "co_consignmentdate"
+
+    filters = []
+
+    # Match dates such as December 1, 2026 or Dec 1, 2026
+    date_pattern = (
+        r"\b("
+        r"January|February|March|April|May|June|July|August|"
+        r"September|October|November|December|"
+        r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
+        r")\s+(\d{1,2}),?\s+(\d{4})\b"
+    )
+
+    matches = re.findall(
+        date_pattern,
+        question,
+        re.IGNORECASE
+    )
+
+    dates = []
+
+    for month, day, year in matches:
+        try:
+            parsed_date = datetime.strptime(
+                f"{month} {day} {year}",
+                "%B %d %Y"
+            )
+        except ValueError:
+            try:
+                parsed_date = datetime.strptime(
+                    f"{month} {day} {year}",
+                    "%b %d %Y"
+                )
+            except ValueError:
+                continue
+
+        dates.append(parsed_date.date())
+
+    if not dates:
+        return filters
+
+    if len(dates) >= 2 and any(term in question_lower for term in [
+        "between",
+        "from",
+        "to"
+    ]):
+        filters.append({
+            "model": "sms_app.ConsignmentdetailInfo",
+            "field": date_field,
+            "lookup": "gte",
+            "value": dates[0].isoformat()
+        })
+
+        filters.append({
+            "model": "sms_app.ConsignmentdetailInfo",
+            "field": date_field,
+            "lookup": "lte",
+            "value": dates[1].isoformat()
+        })
+
+    elif any(term in question_lower for term in [
+        "from",
+        "after",
+        "since"
+    ]):
+        filters.append({
+            "model": "sms_app.ConsignmentdetailInfo",
+            "field": date_field,
+            "lookup": "gte",
+            "value": dates[0].isoformat()
+        })
+
+    elif any(term in question_lower for term in [
+        "before",
+        "until",
+        "till"
+    ]):
+        filters.append({
+            "model": "sms_app.ConsignmentdetailInfo",
+            "field": date_field,
+            "lookup": "lte",
+            "value": dates[0].isoformat()
+        })
+
+    else:
+        filters.append({
+            "model": "sms_app.ConsignmentdetailInfo",
+            "field": date_field,
+            "lookup": "exact",
+            "value": dates[0].isoformat()
+        })
+
+    return filters
+
 ALLOWED_MODELS = {
     "sms_app.AssetInfo",
     "sms_app.Employee",
@@ -41,6 +153,7 @@ ALLOWED_MODELS = {
     "sms_app.Enquirynotevehicle",
     "sms_app.Warehouse_goods_info",
     "sms_app.Location_info",
+    "sms_app.ConsignmentdetailInfo",
 }
 
 
@@ -121,6 +234,16 @@ MODEL_KEYWORDS = {
     "registered locations",
     "business location",
     "business locations"
+],
+"sms_app.ConsignmentdetailInfo": [
+    "consignment",
+    "consignments",
+    "shipment",
+    "shipments",
+    "consigner shipment",
+    "consigner shipments",
+    "consignor shipment",
+    "consignor shipments",
 ],
 }
 
@@ -508,6 +631,61 @@ def build_count_plan(model_label, question):
                 "value": matched_status
             })
 
+    # Consignment filters
+    elif model_label == "sms_app.ConsignmentdetailInfo":
+
+        # Date filters
+        filters.extend(
+            extract_consignment_date_filter(question)
+        )
+
+        # Consignor name
+        consignor_match = re.search(
+            r"\b(?!(?:how|many)\b)([A-Za-z0-9&.'-]+)\s+consignor\b",
+            question,
+            re.IGNORECASE
+        )
+
+        # Also support: consignor shipments for Brandix
+        if not consignor_match:
+            consignor_match = re.search(
+                r"\bconsignor\s+(?:shipments?|consignments?)\s+"
+                r"(?:for|of)\s+([A-Za-z0-9&.'-]+)",
+                question,
+                re.IGNORECASE
+            )
+
+        if consignor_match:
+            filters.append({
+                "model": model_label,
+                "field": "cg_consignmentnumber__cg_consigner__consigner_name",
+                "lookup": "icontains",
+                "value": consignor_match.group(1).strip()
+            })
+
+        # Customer name
+        customer_match = re.search(
+            r"\b([A-Za-z0-9&.'-]+)\s+customer\b",
+            question,
+            re.IGNORECASE
+        )
+
+        if not customer_match:
+            customer_match = re.search(
+                r"\bcustomer\s+(?:shipments?|consignments?)\s+"
+                r"(?:for|of)\s+([A-Za-z0-9&.'-]+)",
+                question,
+                re.IGNORECASE
+            )
+
+        if customer_match:
+            filters.append({
+                "model": model_label,
+                "field": "co_customer__cu_name",
+                "lookup": "icontains",
+                "value": customer_match.group(1).strip()
+            })
+
     return {
         "understood": True,
         "operation": "count",
@@ -814,6 +992,14 @@ def build_search_plan(model_label, question):
     }
 def understand_question(question):
 
+    # Correct common consignor spelling mistake
+    question = re.sub(
+        r"\bconsinger\b",
+        "consignor",
+        question,
+        flags=re.IGNORECASE
+    )
+
     relevant_models = get_relevant_schema(question)
 
     if not relevant_models:
@@ -999,6 +1185,15 @@ def understand_question(question):
                 "env_quantity"
             ]
 
+        elif model_label == "sms_app.ConsignmentdetailInfo":
+            safe_fields = [
+                "co_consignmentnumber",
+                "co_consignmentdate",
+                "co_customer__cu_name",
+                "cg_consignmentnumber__cg_consigner__consigner_name",
+                "co_vehicelnumber",
+            ]
+
         filters = []
         filter_operator = "AND"
 
@@ -1128,6 +1323,69 @@ def understand_question(question):
                 filters = location_plan["filters"]
                 filter_operator = location_plan["filter_operator"]
                 safe_fields = location_plan["fields"][model_label]
+        # Consignment filters
+        elif model_label == "sms_app.ConsignmentdetailInfo":
+
+            # Date filters
+            filters.extend(
+                extract_consignment_date_filter(question)
+            )
+
+            # Consignor name
+            consignor_match = re.search(
+                r"\b(?!(?:how|many)\b)([A-Za-z0-9&.'-]+)\s+consignor\b",
+                question,
+                re.IGNORECASE
+            )
+
+            # Support: consignor shipments for Brandix
+            if not consignor_match:
+                consignor_match = re.search(
+                    r"\bconsignor\s+(?:shipments?|consignments?)\s+"
+                    r"(?:for|of)\s+([A-Za-z0-9&.'-]+)",
+                    question,
+                    re.IGNORECASE
+                )
+
+            # Support: Brandix shipments / Brandix shipments from a date
+            if not consignor_match:
+                consignor_match = re.search(
+                    r"\b([A-Za-z0-9&.'-]+)\s+shipments?\b",
+                    question,
+                    re.IGNORECASE
+                )
+
+            if consignor_match:
+                filters.append({
+                    "model": model_label,
+                    "field": "cg_consignmentnumber__cg_consigner__consigner_name",
+                    "lookup": "icontains",
+                    "value": consignor_match.group(1).strip()
+                })
+
+            # Customer name
+            customer_match = re.search(
+                r"\b([A-Za-z0-9&.'-]+)\s+customer\b",
+                question,
+                re.IGNORECASE
+            )
+
+            # Support: customer shipments for Brandix
+            if not customer_match:
+                customer_match = re.search(
+                    r"\bcustomer\s+(?:shipments?|consignments?)\s+"
+                    r"(?:for|of)\s+([A-Za-z0-9&.'-]+)",
+                    question,
+                    re.IGNORECASE
+                )
+
+            if customer_match:
+                filters.append({
+                    "model": model_label,
+                    "field": "co_customer__cu_name",
+                    "lookup": "icontains",
+                    "value": customer_match.group(1).strip()
+                })
 
         # Default sorting
         order_by = []

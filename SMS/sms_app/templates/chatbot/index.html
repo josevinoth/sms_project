@@ -6,14 +6,83 @@
 <!-- BVM AI Agent Floating Button -->
 <button
     type="button"
-    class="bvm-chat-toggle"
+    class="bvm-chat-toggle bvm-chat-launcher"
     id="bvmChatToggle"
     aria-label="Open BVM Assistant"
 >
-      <span class="bvm-agent-icon">🤖</span>
+    <span class="bvm-status-dot"></span>
+
+    <svg
+        class="bvm-launcher-icon"
+        width="38"
+        height="38"
+        viewBox="0 0 60 60"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+    >
+        <!-- Rounded speech bubble -->
+        <path
+            d="M30 9
+               C18.5 9 9 17 9 27
+               V30
+               C9 39 15 45 24 47
+               L19 54
+               L33 47
+               C43 46 51 39 51 29
+               V27
+               C51 17 42 9 30 9
+               Z"
+            stroke="white"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+        />
+
+        <!-- Audio wave bars -->
+        <rect
+            class="wave-bar wave-1"
+            x="24" y="26"
+            width="3.5" height="7"
+            rx="1.75"
+            fill="white"
+        />
+
+        <rect
+            class="wave-bar wave-2"
+            x="31" y="22"
+            width="3.5" height="15"
+            rx="1.75"
+            fill="white"
+        />
+
+        <rect
+            class="wave-bar wave-3"
+            x="38" y="26"
+            width="3.5" height="7"
+            rx="1.75"
+            fill="white"
+        />
+
+        <!-- AI sparkle -->
+        <path
+            class="ai-spark"
+            d="M48 5L50 11L56 13L50 15L48 21L46 15L40 13L46 11Z"
+            fill="#FDE68A"
+        />
+    </svg>
 </button>
 
-
+<!-- Gemini-inspired Electric Cyan Glow -->
+<style>
+button#bvmChatToggle.bvm-chat-launcher {
+    box-shadow:
+        0 0 12px rgba(6, 182, 212, 0.9),
+        0 0 25px rgba(6, 182, 212, 0.75),
+        0 0 45px rgba(37, 99, 235, 0.55),
+        0 0 65px rgba(79, 70, 229, 0.3) !important;
+}
+</style>
 
 <!-- BVM Chatbot Window -->
 
@@ -59,12 +128,9 @@
         </div>
 
         <!-- Service Selection -->
-
-
-<!-- Service Selection -->
-<div class="bvm-chat-service-title">
-    Choose your service
-</div>
+        <div class="bvm-chat-service-title">
+            Choose your service
+        </div>
 
 <div class="bvm-chat-service-buttons">
 
@@ -128,6 +194,6 @@
 
 </div>
 
-<!-- Chatbot JavaScript -->
 
-<script src="{% static 'chatbot/js/script.js' %}?v=4"></script>
+<!-- Chatbot JavaScript -->
+<script src="{% static 'chatbot/js/script.js' %}"></script>
