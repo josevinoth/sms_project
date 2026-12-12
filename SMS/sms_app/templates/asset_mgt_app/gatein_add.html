@@ -355,9 +355,10 @@
 	}
 
 	function updateGateinCurrencyConversion() {
-		var currency = ($('#gatein_invoice_currency').val() || '').trim().toUpperCase();
+		var currency = $('#gatein_invoice_currency').val();
+		var currencyText = ($('#gatein_invoice_currency option:selected').text() || '').trim().toUpperCase();
 		var invVal = parseFloat($('#gatein_invoice_value').val()) || 0;
-		if (!currency || currency === 'INR') {
+		if (!currency || currencyText === 'INR') {
 			$('#gatein_currency_con').val('1').addClass('disable_a_href');
 			$('#gatein_amount_in').val(invVal.toFixed(2));
 			return;
@@ -367,7 +368,8 @@
 			url: "{% url 'load_currency_value' %}",
 			data: { 'currency_type': currency },
 			success: function(data) {
-				var rate = parseFloat(data) || 1.0;
+				var parsed = (typeof data === 'string') ? JSON.parse(data) : data;
+				var rate = parseFloat(parsed && parsed.currency_value) || 1.0;
 				$('#gatein_currency_con').val(rate);
 				$('#gatein_amount_in').val((invVal * rate).toFixed(2));
 			}

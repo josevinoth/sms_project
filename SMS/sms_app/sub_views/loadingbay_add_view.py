@@ -251,11 +251,25 @@ def loadingbay_add(request, loadingbay_id=0):
 
 @login_required(login_url='login_page')
 def load_currency_value(request):
+    import urllib.request
     currency_type = request.GET.get('currency_type')
-    # Fetch Currency Value
-    currency_value = Currency_type.objects.get(id=currency_type).converision_value
+    curr_obj = Currency_type.objects.filter(id=currency_type).first()
+    currency_value = curr_obj.converision_value if curr_obj else 1.0
+    code = (curr_obj.currency_type or '').strip().upper() if curr_obj else ''
+    if code == 'INR':
+        currency_value = 1.0
+    elif code:
+        try:
+            url = f'https://open.er-api.com/v6/latest/{code}'
+            with urllib.request.urlopen(url, timeout=3) as resp:
+                payload = json.loads(resp.read().decode('utf-8'))
+                inr_rate = payload.get('rates', {}).get('INR')
+                if inr_rate:
+                    currency_value = round(float(inr_rate), 4)
+        except Exception:
+            pass
     data = {
         'currency_value': currency_value,
     }
-    return HttpResponse(json.dumps(data))
+    return HttpResponse(json.dumps(data), content_type='application/json')
 
