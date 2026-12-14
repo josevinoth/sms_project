@@ -804,6 +804,19 @@
         height: auto;
     }
 
+    .ops-sla-criteria-badge {
+        margin-top: 3px;
+        padding: 2.5px 5px;
+        border-radius: 4px;
+        font-size: 0.56rem;
+        font-weight: 700;
+        text-align: center;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
     .ops-consolidated-wrap {
         flex: 1;
         display: flex;
@@ -1819,10 +1832,30 @@ $(document).ready(function() {
         const vbs = slaData.vendor_bill || { target: 0, actual: 0, pct: '0%' };
 
         const cards = [
-            { col: 'booking', title: 'BOOKING vs ALLOTTED', data: bva },
-            { col: 'time_gap', title: 'TIME GAP (2h / 6h)', data: tg },
-            { col: 'ontime', title: 'ONTIME PLACEMENT', data: otp },
-            { col: 'vendor_bill', title: 'VENDOR BILL (<=3d)', data: vbs }
+            {
+                col: 'booking',
+                title: 'BOOKING vs ALLOTTED',
+                data: bva,
+                criteriaHtml: `${bva.summary || ((bva.actual || 0) + ' vs ' + (bva.target || 0))}<br><span style="font-size:0.52rem; opacity:0.9;">${bva.cancelled || '0 cancelled'} &bull; ${bva.unable || '0 unable'}</span>`
+            },
+            {
+                col: 'time_gap',
+                title: 'TIME GAP (2h / 6h)',
+                data: tg,
+                criteriaHtml: `Local &le; 2h | OS &le; 6h<br><span style="font-size:0.52rem; opacity:0.9;">${tg.actual || 0} Within SLA &bull; ${Math.max((tg.target || 0) - (tg.actual || 0), 0)} Delayed</span>`
+            },
+            {
+                col: 'ontime',
+                title: 'ONTIME PLACEMENT',
+                data: otp,
+                criteriaHtml: `Reported &le; Req. Time<br><span style="font-size:0.52rem; opacity:0.9;">${otp.actual || 0} On-Time &bull; ${Math.max((otp.target || 0) - (otp.actual || 0), 0)} Late</span>`
+            },
+            {
+                col: 'vendor_bill',
+                title: 'VENDOR BILL (<=3d)',
+                data: vbs,
+                criteriaHtml: `Submitted &le; 3 Days<br><span style="font-size:0.52rem; opacity:0.9;">${vbs.actual || 0} Within 3d &bull; ${Math.max((vbs.target || 0) - (vbs.actual || 0), 0)} Pending</span>`
+            }
         ];
 
         let cardsHtml = '';
@@ -1841,13 +1874,16 @@ $(document).ready(function() {
                         <span>A: <strong style="color:#38bdf8;">${item.data.actual || 0}</strong></span>
                     </div>
                     <div class="ops-gauge-svg-wrap">
-                        <svg class="ops-gauge-svg" viewBox="0 0 120 62" width="106" height="54">
+                        <svg class="ops-gauge-svg" viewBox="0 0 120 62" width="90" height="46">
                             <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="rgba(255, 255, 255, 0.12)" stroke-width="8" stroke-linecap="round" />
                             <path d="M 12 56 A 48 48 0 0 1 108 56" fill="none" stroke="${st.color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="${dashoffset}" style="transition: stroke-dashoffset 0.8s ease; filter: drop-shadow(0 0 4px ${st.color}99);" />
                             <text x="60" y="52" text-anchor="middle" dominant-baseline="auto">
                                 <tspan fill="${st.color}" font-size="${fontSize}" font-weight="900" font-family="'Segoe UI', Roboto, sans-serif">${st.n}%</tspan>
                             </text>
                         </svg>
+                    </div>
+                    <div class="ops-sla-criteria-badge" style="background:${st.bg}; color:${st.color}; border:1px solid ${st.border};">
+                        ${item.criteriaHtml}
                     </div>
                 </div>
             `;
