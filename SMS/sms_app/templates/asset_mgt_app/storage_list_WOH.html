@@ -74,9 +74,9 @@
                 <td> {{storageinfo.wh_goods_pieces}}</td>
                 <td> {{storageinfo.wh_chargeable_weight}}</td>
                 <td> {{storageinfo.wh_cbm}}</td>
-                <td> {{storageinfo.wh_invoice_value}}</td>
-                <td> {{storageinfo.wh_lb_job_no_id.lb_stock_invoice_currency}}</td>
-                <td> {{storageinfo.wh_invoice_amount_inr}}</td>
+                <td> {{storageinfo.wh_gate_injob_no_id.gatein_invoice_value|default:storageinfo.wh_invoice_value}}</td>
+                <td> {{storageinfo.wh_gate_injob_no_id.gatein_invoice_currency|default:storageinfo.wh_lb_job_no_id.lb_stock_invoice_currency}}</td>
+                <td> {{storageinfo.wh_gate_injob_no_id.gatein_amount_in|default:storageinfo.wh_invoice_amount_inr}}</td>
                 <td> {{storageinfo.wh_lb_job_no_id.lb_eway_bill}}</td>
                 <td> {{storageinfo.wh_lb_job_no_id.lb_validity_date}}</td>
                 <td> {{storageinfo.wh_fumigation_process}}</td>

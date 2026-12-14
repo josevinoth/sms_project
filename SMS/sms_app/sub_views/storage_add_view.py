@@ -43,7 +43,7 @@ def storage_list(request):
         if update_kwargs:
             selected_stock_ids = request.POST.getlist('selected_stock_ids')
             if selected_stock_ids:
-                if branch_id and unit_id and bay_id:
+                if branch_id and unit_id and bay_id and str(stack_id) != '2':
                     lm_check = LocationmasterInfo.objects.filter(
                         lm_wh_location_id=branch_id,
                         lm_wh_unit_id=unit_id,
