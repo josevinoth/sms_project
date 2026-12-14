@@ -49,6 +49,16 @@ def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0):
     enquiry = get_object_or_404(PrimeEnquirynoteInfo, id=enquiry_id)
     pev = get_object_or_404(PrimeEnquiryVehicle, pk=pev_id)
 
+    if vehicle_allotment_id == 0 and pev.is_allotment_complete:
+        messages.error(
+            request,
+            f"Cannot allot vehicle: All {pev.pev_quantity} requested vehicle(s) have already been allotted."
+        )
+        existing_va = pev.get_allotment
+        if existing_va:
+            return redirect('prime_vehicle_allotment_update', vehicle_allotment_id=existing_va.id)
+        return redirect('prime_enquiry_update', enquiry_num_id=enquiry_id)
+
     if request.method == "GET":
         if vehicle_allotment_id == 0:
             form = PrimeVehicleAllotmentForm(initial={'pva_vehicletype': pev.pev_vehicletype_id})

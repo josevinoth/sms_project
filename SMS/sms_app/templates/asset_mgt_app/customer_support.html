@@ -210,7 +210,83 @@
             <h1>How can we help?</h1>
             <p class="subtitle">Our support team is available 24/7 to assist you with your logistics needs.</p>
 
-            <div class="contact-grid">
+            {% if messages %}
+            <div style="margin-top: 1.25rem; text-align: left;">
+                {% for msg in messages %}
+                <div style="padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 0.5rem; background: rgba(16,185,129,0.15); border: 1px solid #10b981; color: #10b981; font-weight: 600;">
+                    {{ msg }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Raise a Support Ticket -->
+            <div style="text-align: left; margin-top: 1rem;">
+                <h3 style="margin-bottom: 1rem; font-size: 1.2rem;"><i class="fas fa-ticket-alt" style="color: var(--primary); margin-right: 6px;"></i> Raise a Support Ticket</h3>
+                <form method="POST" style="display: grid; gap: 0.85rem;">
+                    {% csrf_token %}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+                        <div>
+                            <label style="display:block; font-size:0.82rem; font-weight:600; margin-bottom:4px;">Subject *</label>
+                            <input type="text" name="subject" required placeholder="Brief summary of issue"
+                                style="width:100%; padding:0.65rem 0.85rem; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.06); color:inherit;">
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:0.82rem; font-weight:600; margin-bottom:4px;">Booking / Trip No</label>
+                            <input type="text" name="reference_no" placeholder="e.g. 26-27_WEB_EN_000018"
+                                style="width:100%; padding:0.65rem 0.85rem; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.06); color:inherit;">
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+                        <div>
+                            <label style="display:block; font-size:0.82rem; font-weight:600; margin-bottom:4px;">Category</label>
+                            <select name="category" style="width:100%; padding:0.65rem 0.85rem; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.06); color:inherit;">
+                                <option value="Booking / Allotment">Booking / Allotment</option>
+                                <option value="Documents / POD / Invoice">Documents / POD / Invoice</option>
+                                <option value="DMR / Reporting">DMR / Reporting</option>
+                                <option value="Portal Access / Login">Portal Access / Login</option>
+                                <option value="General">General</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:0.82rem; font-weight:600; margin-bottom:4px;">Priority</label>
+                            <select name="priority" style="width:100%; padding:0.65rem 0.85rem; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.06); color:inherit;">
+                                <option value="Normal">Normal</option>
+                                <option value="High">High</option>
+                                <option value="Urgent">Urgent</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.82rem; font-weight:600; margin-bottom:4px;">Description *</label>
+                        <textarea name="description" rows="3" required placeholder="Describe your issue or request..."
+                            style="width:100%; padding:0.65rem 0.85rem; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.06); color:inherit;"></textarea>
+                    </div>
+                    <button type="submit" style="padding:0.75rem 1.4rem; border-radius:10px; border:none; background:linear-gradient(135deg, var(--primary), var(--secondary)); color:#0f172a; font-weight:700; cursor:pointer; width: fit-content;">
+                        <i class="fas fa-paper-plane"></i> Submit Ticket
+                    </button>
+                </form>
+            </div>
+
+            {% if tickets %}
+            <div style="text-align: left; margin-top: 1.75rem;">
+                <h4 style="margin-bottom: 0.75rem; font-size: 1rem;">Recent Support Tickets</h4>
+                <div style="display: grid; gap: 0.6rem;">
+                    {% for t in tickets %}
+                    <div style="padding: 0.75rem 1rem; border-radius: 10px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.03); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <div>
+                            <strong>{{ t.ticket_no }}</strong> — {{ t.subject }}
+                            {% if t.reference_no %}<span style="font-size:0.8rem; color:#64748b;">({{ t.reference_no }})</span>{% endif %}
+                            <div style="font-size:0.78rem; color:#94a3b8;">{{ t.category }} • {{ t.priority }} • {{ t.created_at|date:"d M Y, H:i" }}</div>
+                        </div>
+                        <span style="padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: rgba(56,189,248,0.15); color: #38bdf8;">{{ t.status }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="contact-grid" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--glass-border);">
                 <a href="https://wa.me/919677022115" class="contact-item" target="_blank">
                     <i class="fab fa-whatsapp"></i>
                     <span>WhatsApp</span>
@@ -232,8 +308,8 @@
                 style="background: rgba(0, 242, 254, 0.05); border: 1px solid rgba(0, 242, 254, 0.1); padding: 1.5rem; border-radius: 16px; text-align: left; margin-top: 1rem;">
                 <h4 style="color: var(--primary); margin-bottom: 0.5rem;"><i class="fas fa-info-circle"></i> Quick Tip
                 </h4>
-                <p style="color: #94a3b8; font-size: 0.9rem;">For faster resolution, please provide your **Booking
-                    Number** or **Trip Number** when contacting our support desk.</p>
+                <p style="color: #94a3b8; font-size: 0.9rem;">For faster resolution, please provide your <strong>Booking
+                    Number</strong> or <strong>Trip Number</strong> when contacting our support desk.</p>
             </div>
 
             <a href="{% url 'customer_dashboard' %}" class="back-btn">

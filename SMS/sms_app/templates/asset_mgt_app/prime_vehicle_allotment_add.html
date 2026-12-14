@@ -75,9 +75,11 @@
 						<div class="d-flex align-items-center justify-content-between flex-wrap">
 							<h2 class="mb-0 text-white"><i class="fas fa-truck-loading mr-2"></i> Add Prime Vehicle Allotment</h2>
 							<div class="d-flex align-items-center flex-wrap">
+							{% if not pev.is_allotment_complete %}
 							<a href="{% url 'prime_vehicle_allotment_insert' pev.id %}" class="btn-modern btn-highlight-cyan">
 								<i class="fas fa-plus"></i> Add
 							</a>
+							{% endif %}
 							{% if va %}
 								{% if va.pva_status_id == 2 %}
 								<button type="button" class="btn-modern btn-cancel" data-toggle="modal" data-target="#replaceVehicleModal">

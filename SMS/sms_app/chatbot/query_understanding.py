@@ -635,9 +635,46 @@ def build_count_plan(model_label, question):
     elif model_label == "sms_app.ConsignmentdetailInfo":
 
         # Date filters
-        filters.extend(
-            extract_consignment_date_filter(question)
-        )
+        date_filters = extract_consignment_date_filter(question)
+        filters.extend(date_filters)
+
+        # Fallback: month name (e.g. "for december month" or "this month")
+        if not date_filters:
+            from datetime import datetime
+            q_lower = question.lower()
+            month_map = {
+                "january": 1, "jan": 1, "february": 2, "feb": 2,
+                "march": 3, "mar": 3, "april": 4, "apr": 4,
+                "may": 5, "june": 6, "jun": 6, "july": 7, "jul": 7,
+                "august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
+                "october": 10, "oct": 10, "november": 11, "nov": 11,
+                "december": 12, "dec": 12,
+            }
+            matched_month = None
+            if "this month" in q_lower:
+                matched_month = datetime.now().month
+            else:
+                for m_name, m_num in month_map.items():
+                    if re.search(rf"\b{m_name}\b", q_lower):
+                        matched_month = m_num
+                        break
+            if matched_month:
+                import calendar
+                year_match = re.search(r"\b(20\d{2})\b", q_lower)
+                target_year = int(year_match.group(1)) if year_match else datetime.now().year
+                last_day = calendar.monthrange(target_year, matched_month)[1]
+                filters.append({
+                    "model": model_label,
+                    "field": "co_consignmentdate",
+                    "lookup": "gte",
+                    "value": f"{target_year}-{matched_month:02d}-01",
+                })
+                filters.append({
+                    "model": model_label,
+                    "field": "co_consignmentdate",
+                    "lookup": "lte",
+                    "value": f"{target_year}-{matched_month:02d}-{last_day:02d}",
+                })
 
         # Consignor name
         consignor_match = re.search(

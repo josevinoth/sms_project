@@ -14,6 +14,7 @@ class Loadingbay_Info(models.Model):
     lb_status = models.ForeignKey(StatusList, on_delete=models.CASCADE, default=6, null=True)
     lb_stock_unloading_start_time = models.DateTimeField(blank=True, null=True)
     lb_stock_unloading_end_time = models.DateTimeField(blank=True, null=True)
+    lb_dock_out_time = models.DateTimeField(blank=True, null=True)
     lb_stock_invoice_value = models.FloatField(null=True,default=0.0)
     lb_stock_amount_in = models.FloatField(null=True,default=0.0)
     lb_stock_invoice_currency = models.ForeignKey(Currency_type, on_delete=models.CASCADE, blank=True, null=True)

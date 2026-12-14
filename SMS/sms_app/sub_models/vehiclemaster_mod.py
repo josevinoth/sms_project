@@ -113,6 +113,10 @@ class VehiclemasterInfo(models.Model):
     vm_permit_attach = models.FileField(upload_to=permit_attach_path, null=True, blank=True)
     vm_pollution_attach = models.FileField(upload_to=pollution_attach_path, null=True, blank=True)
     vm_vendor = models.ForeignKey(Vendor_info,on_delete=models.CASCADE, default='',blank=True, null=True)
+    vm_created_by = models.CharField(max_length=150, null=True, blank=True)
+    vm_created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    vm_updated_by = models.CharField(max_length=150, null=True, blank=True)
+    vm_updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
 
     def __str__(self):

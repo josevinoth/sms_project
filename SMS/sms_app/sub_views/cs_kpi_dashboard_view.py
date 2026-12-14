@@ -1,8 +1,8 @@
 from django.shortcuts import render
 from django.http import JsonResponse
-from django.db.models import Count, Sum, Q, F
+from django.db.models import Count, Sum, Q, F, Min
 from django.utils import timezone
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, time
 
 from ..sub_models.tripdetail_mod import TripdetailInfo, TripAttachmentInfo, Trip_closure_files_Info
 from ..sub_models.enquirynote_mod import EnquirynoteInfo
@@ -19,6 +19,7 @@ from .trans_invoice_view import calculate_trip_invoice_total
 from .invoice_documents_view import get_enquiry_special_sell, get_enquiry_standard_sell
 from .tripclosure_add_view import get_allotment_sale_rate
 from ..sub_models.consignmentgoods_mod import ConsignmentgoodsInfo
+from ..sub_models.DmrInfo_report import DmrInfo
 from collections import defaultdict
 
 CS_DEPARTMENT_ID = 4
@@ -152,8 +153,7 @@ def get_cs_kpi_dashboard_data(request):
         enforce_user_filter = True
         employee_id = str(user_id)
     else:
-        if employee_id and employee_id != 'all':
-            employee_id = 'all'
+        pass
 
     if enforce_user_filter and (employee_id == 'all' or not employee_id):
         employee_id = str(user_id)
@@ -437,52 +437,56 @@ def get_cs_kpi_dashboard_data(request):
         sla_badge_text = f'⏳ SLA Due: {sla_due_date_str}<br><span style="font-size:0.63rem; opacity:0.9;">({days_text})</span>'
         sla_badge_color = '#38bdf8'
 
-    # KPI 3: POD SCAN
-    trip_numbers = list(trips_qs.values_list('tr_tripnumber', flat=True))
+    # KPI 3: POD SCAN (Based on Trip Closed and all subsequent statuses)
+    closed_and_further_trips_qs = trips_qs.filter(
+        Q(id__in=all_invoiced_ids) | Q(tc_financestatus_id__in=[2, 4, 7, 9])
+    ).exclude(tc_financestatus_id=11)
+    closed_trip_numbers = list(closed_and_further_trips_qs.values_list('tr_tripnumber', flat=True))
+
     pod_trip_nums_ta = set(TripAttachmentInfo.objects.filter(
-        ta_tripnumber__in=trip_numbers,
+        ta_tripnumber__in=closed_trip_numbers,
         ta_category='POD'
     ).exclude(ta_file='').values_list('ta_tripnumber', flat=True))
     pod_trip_nums_closure = set(Trip_closure_files_Info.objects.filter(
-        tcf_tripnumber__in=trip_numbers
+        tcf_tripnumber__in=closed_trip_numbers
     ).exclude(tcf_pod__isnull=True).exclude(tcf_pod='').values_list('tcf_tripnumber', flat=True))
-    pod_trip_nums_direct = set(trips_qs.filter(
+    pod_trip_nums_direct = set(closed_and_further_trips_qs.filter(
         Q(tc_pod_attachment__isnull=False, tc_pod_attachment__gt='') |
         Q(td_pod__isnull=False, td_pod__gt='')
     ).values_list('tr_tripnumber', flat=True))
     try:
         from ..sub_models.invoice_document_mod import InvoiceDocumentInfo
         pod_trip_nums_inv = set(InvoiceDocumentInfo.objects.filter(
-            id_tripnumber__in=trip_numbers
+            id_tripnumber__in=closed_trip_numbers
         ).exclude(id_pod_doc__isnull=True).exclude(id_pod_doc='').values_list('id_tripnumber', flat=True))
     except Exception:
         pod_trip_nums_inv = set()
     all_pod_trip_nums = pod_trip_nums_ta | pod_trip_nums_closure | pod_trip_nums_direct | pod_trip_nums_inv
-    pod_cnotes = set(trips_qs.filter(
-        tr_tripnumber__in=all_pod_trip_nums,
-        tr_consignmentnumber__isnull=False
-    ).values_list('tr_consignmentnumber_id', flat=True))
-    pod_scanned_count = len(pod_cnotes) if pod_cnotes else len(all_pod_trip_nums)
+    pod_scanned_count = closed_and_further_trips_qs.filter(
+        tr_tripnumber__in=all_pod_trip_nums
+    ).count()
+    pod_base_trips = (
+        trip_closed + awaiting_trip_settlement + trip_settled + ready_for_invoice + invoiced_trips
+    ) if is_sample_requested else closed_and_further_trips_qs.count()
     if is_sample_requested:
-        pod_scanned_count = 26
+        pod_scanned_count = min(pod_base_trips, 10)
 
-    pod_base_cnotes = cnotes_created if cnotes_created > 0 else current_day_total_trips
     pod_achieved_display = str(pod_scanned_count)
-    pod_pct = round((pod_scanned_count / pod_base_cnotes) * 100) if pod_base_cnotes > 0 else 0
+    pod_pct = round((pod_scanned_count / pod_base_trips) * 100) if pod_base_trips > 0 else 0
     pod_code_key, pod_code_color, pod_code_label = get_color_code(pod_pct)
 
-    pending_pods = max(pod_base_cnotes - pod_scanned_count, 0)
-    if pod_base_cnotes > 0 and pending_pods == 0:
+    pending_pods = max(pod_base_trips - pod_scanned_count, 0)
+    if pod_base_trips > 0 and pending_pods == 0:
         pod_status = 'met'
-        pod_badge_text = '✅ 100% PODs Scanned<br><span style="font-size:0.63rem; opacity:0.9;">(All C-Notes Scanned)</span>'
+        pod_badge_text = '✅ 100% PODs Scanned<br><span style="font-size:0.63rem; opacity:0.9;">(All Closed Trips Scanned)</span>'
         pod_badge_color = '#10b981'
     elif pending_pods > 0:
         pod_status = 'pending'
-        pod_badge_text = f'⚠️ Pending: {pending_pods} Awaiting POD<br><span style="font-size:0.63rem; opacity:0.9;">({pod_scanned_count} of {pod_base_cnotes} Scanned)</span>'
+        pod_badge_text = f'⚠️ Pending: {pending_pods} Awaiting POD<br><span style="font-size:0.63rem; opacity:0.9;">({pod_scanned_count} of {pod_base_trips} Closed)</span>'
         pod_badge_color = pod_code_color
     else:
         pod_status = 'none'
-        pod_badge_text = '📑 No C-Notes<br><span style="font-size:0.63rem; opacity:0.9;">(No PODs Required)</span>'
+        pod_badge_text = '📑 No Closed Trips<br><span style="font-size:0.63rem; opacity:0.9;">(No PODs Required)</span>'
         pod_badge_color = '#38bdf8'
 
     # KPI 4: SOW, SOP, Ratesheet
@@ -534,8 +538,9 @@ def get_cs_kpi_dashboard_data(request):
         },
         {
             'name': 'POD SCAN',
-            'target': str(pod_base_cnotes),
-            'cnotes_count': pod_base_cnotes,
+            'target': str(pod_base_trips),
+            'cnotes_count': pod_base_trips,
+            'closed_trips_count': pod_base_trips,
             'achieved': pod_achieved_display,
             'pct': f"{pod_pct}%",
             'code_color': pod_code_color,
@@ -606,7 +611,7 @@ def get_cs_kpi_dashboard_data(request):
     allotment_pct = round((veh_allotted / veh_requested) * 100, 1) if veh_requested > 0 else 0
     cnote_conv_pct = round((cnotes_created / veh_allotted) * 100, 1) if veh_allotted > 0 else 0
     trip_start_pct = round((trip_started / cnotes_created) * 100, 1) if cnotes_created > 0 else 0
-    pod_comp_pct = round((pod_scanned_count / pod_base_cnotes) * 100, 1) if pod_base_cnotes > 0 else 0
+    pod_comp_pct = round((pod_scanned_count / pod_base_trips) * 100, 1) if pod_base_trips > 0 else 0
 
     conversion_metrics = {
         'allotment_pct': f"{allotment_pct}%",
@@ -849,10 +854,25 @@ def get_cs_kpi_dashboard_data(request):
     if employee_id and employee_id != 'all':
         month_enquiries = month_enquiries.filter(en_assignedto_id=employee_id)
 
-    # Vehicles Allotted for those enquiries (grouped by enquiry creation date)
+    def score_sla_slab(pct_val):
+        if pct_val >= 100:
+            return 25
+        elif pct_val >= 81:
+            return 20
+        elif pct_val >= 61:
+            return 15
+        elif pct_val >= 41:
+            return 10
+        elif pct_val >= 21:
+            return 5
+        return 0
+
+    # Vehicles Allotted for those enquiries (grouped by enquiry creation date, valid vehicle assigned)
     month_allotments = Vehicle_allotmentInfo.objects.filter(
         va_enquirynumber__in=month_enquiries
-    ).exclude(va_status_id__in=[2, 4])
+    ).exclude(va_status_id__in=[2, 4]).filter(
+        Q(va_vehiclenumber__isnull=False) | (Q(va_vehiclenumber_mkt__isnull=False) & ~Q(va_vehiclenumber_mkt=''))
+    )
 
     allotment_by_date = dict(
         month_allotments.values('va_enquirynumber__en_created_at__date').annotate(cnt=Count('id')).values_list('va_enquirynumber__en_created_at__date', 'cnt')
@@ -861,12 +881,17 @@ def get_cs_kpi_dashboard_data(request):
     # C-Notes and Trips for those enquiries (grouped by enquiry creation date)
     month_cnotes = ConsignmentdetailInfo.objects.filter(
         co_enquirynumber__in=month_enquiries
-    )
+    ).distinct()
     if branch_code:
         month_cnotes = month_cnotes.filter(co_consignmentnumber__icontains=branch_code)
+
+    cnotes_by_date = dict(
+        month_cnotes.values('co_enquirynumber__en_created_at__date').annotate(cnt=Count('id')).values_list('co_enquirynumber__en_created_at__date', 'cnt')
+    )
+
     month_trips = TripdetailInfo.objects.filter(
         tr_consignmentnumber__in=month_cnotes
-    )
+    ).distinct()
 
     trips_by_date = dict(
         month_trips.values('tr_consignmentnumber__co_enquirynumber__en_created_at__date').annotate(cnt=Count('id')).values_list('tr_consignmentnumber__co_enquirynumber__en_created_at__date', 'cnt')
@@ -878,41 +903,300 @@ def get_cs_kpi_dashboard_data(request):
         month_trips.filter(transinvoiceinfo__isnull=False).values('tr_consignmentnumber__co_enquirynumber__en_created_at__date').annotate(cnt=Count('id')).values_list('tr_consignmentnumber__co_enquirynumber__en_created_at__date', 'cnt')
     )
 
+    # Daily SLA breakdown for the 4 consolidated metrics
+    month_closed_list = list(
+        month_trips.filter(
+            Q(tc_financestatus_id__in=[2, 4, 7, 9]) | Q(id__in=all_invoiced_ids)
+        ).select_related('tr_consignmentnumber__co_enquirynumber')
+    )
+    m_closed_nums = [t.tr_tripnumber for t in month_closed_list if t.tr_tripnumber]
+    m_pod_map = dict(
+        TripAttachmentInfo.objects.filter(ta_tripnumber__in=m_closed_nums, ta_category='POD')
+        .exclude(ta_file='')
+        .values('ta_tripnumber')
+        .annotate(first_pod=Min('ta_uploaded_at'))
+        .values_list('ta_tripnumber', 'first_pod')
+    )
+    m_cust_ids = set(
+        t.tr_consignmentnumber.co_enquirynumber.en_customername_id
+        for t in month_closed_list
+        if t.tr_consignmentnumber_id and t.tr_consignmentnumber.co_enquirynumber_id
+    )
+    m_dmr_by_cust = defaultdict(list)
+    if m_cust_ids:
+        for d_row in DmrInfo.objects.filter(dmr_customer_id__in=m_cust_ids).values('dmr_customer_id', 'dmr_sent_at'):
+            if d_row['dmr_sent_at']:
+                m_dmr_by_cust[d_row['dmr_customer_id']].append(d_row['dmr_sent_at'])
+
+    cal_tz = timezone.get_current_timezone()
+    now_dt = timezone.localtime(timezone.now(), cal_tz)
+    daily_sla_counts = defaultdict(lambda: {
+        'closed': 0,
+        'pod_target': 0, 'pod': 0,
+        'rfi_target': 0, 'rfi': 0,
+        'dmr_target': 0, 'dmr': 0,
+    })
+
+    for t in month_closed_list:
+        enq_obj = t.tr_consignmentnumber.co_enquirynumber if t.tr_consignmentnumber_id else None
+        if not enq_obj or not enq_obj.en_created_at:
+            continue
+        d_key = timezone.localtime(enq_obj.en_created_at, cal_tz).date() if timezone.is_aware(enq_obj.en_created_at) else enq_obj.en_created_at.date()
+        daily_sla_counts[d_key]['closed'] += 1
+
+        close_dt = t.tr_unloading_time or t.tr_reporteddate_delivery or t.tr_reporteddate or t.tr_updated_at
+        if close_dt and timezone.is_naive(close_dt):
+            close_dt = timezone.make_aware(close_dt, cal_tz)
+
+        # 1. POD (Within 6 hours) - Target counts only after 6h cooling period crosses; Actual counts all met within 6h
+        p_dt = m_pod_map.get(t.tr_tripnumber)
+        if p_dt and close_dt:
+            if timezone.is_naive(p_dt):
+                p_dt = timezone.make_aware(p_dt, cal_tz)
+            if (p_dt - close_dt) <= timedelta(hours=6):
+                daily_sla_counts[d_key]['pod'] += 1
+        if close_dt and now_dt > (close_dt + timedelta(hours=6)):
+            daily_sla_counts[d_key]['pod_target'] += 1
+
+        # 2. Ready for Invoice (Within 3 days) - Target counts only after 3d cooling period crosses
+        if t.tc_financestatus_id == 9 or t.id in all_invoiced_ids:
+            upd_dt = t.tr_updated_at
+            if upd_dt and close_dt:
+                if timezone.is_naive(upd_dt):
+                    upd_dt = timezone.make_aware(upd_dt, cal_tz)
+                if (upd_dt - close_dt) <= timedelta(days=3):
+                    daily_sla_counts[d_key]['rfi'] += 1
+        if close_dt and now_dt > (close_dt + timedelta(days=3)):
+            daily_sla_counts[d_key]['rfi_target'] += 1
+
+        # 3. DMR to Customer (Next Day Morning before 10:00 AM) - Target counts only after 10:00 AM deadline crosses
+        if close_dt and enq_obj.en_customername_id:
+            cid = enq_obj.en_customername_id
+            local_close = timezone.localtime(close_dt, cal_tz)
+            deadline = timezone.make_aware(
+                datetime.combine(local_close.date() + timedelta(days=1), time(10, 0)),
+                cal_tz
+            )
+            for sent_dt in m_dmr_by_cust.get(cid, []):
+                if timezone.is_naive(sent_dt):
+                    sent_dt = timezone.make_aware(sent_dt, cal_tz)
+                if close_dt <= sent_dt <= deadline:
+                    daily_sla_counts[d_key]['dmr'] += 1
+                    break
+            if now_dt > deadline:
+                daily_sla_counts[d_key]['dmr_target'] += 1
+
     calendar_map = {}
     for day in range(1, num_days + 1):
         d = date(cal_year, cal_month, day)
         d_str = d.strftime('%Y-%m-%d')
-        allotted = max(allotment_by_date.get(d, 0), trips_by_date.get(d, 0))
+        allotted = allotment_by_date.get(d, 0)
+        cnote_cnt = cnotes_by_date.get(d, 0)
         ready = ready_only_by_date.get(d, 0)
         invoiced = invoiced_by_date.get(d, 0)
+        sla_c = daily_sla_counts.get(d, {
+            'closed': 0, 'pod_target': 0, 'pod': 0,
+            'rfi_target': 0, 'rfi': 0, 'dmr_target': 0, 'dmr': 0,
+        })
+        closed_cnt = sla_c['closed']
 
-        # If zero trips in DB for this date and it's sample/demo date (e.g. 24th/28th Aug 2026), provide realistic reference
-        if allotted == 0 and is_sample_requested:
-            if day in [6, 12, 18, 21, 24]:
-                allotted = 34 if day == 24 else (20 + day % 7)
-                ready = 4 if day == 24 else (12 if day == 21 else 0)
-                invoiced = 30 if day == 24 else (15 if day in [21, 12] else 0)
+        has_activity = (allotted > 0 or cnote_cnt > 0 or trips_by_date.get(d, 0) > 0)
+        if has_activity:
+            pct_cnote = round((cnote_cnt / allotted) * 100) if allotted > 0 else 0
+            pct_pod = round((sla_c['pod'] / sla_c['pod_target']) * 100) if sla_c['pod_target'] > 0 else (100 if closed_cnt > 0 else 0)
+            pct_rfi = round((sla_c['rfi'] / sla_c['rfi_target']) * 100) if sla_c['rfi_target'] > 0 else (100 if closed_cnt > 0 else 0)
+            pct_dmr = round((sla_c['dmr'] / sla_c['dmr_target']) * 100) if sla_c['dmr_target'] > 0 else (100 if closed_cnt > 0 else 0)
 
-        total_done = ready + invoiced
-        if allotted > 0:
-            status = 'green' if total_done >= allotted else 'red'
+            s_cnote = score_sla_slab(pct_cnote)
+            s_pod = score_sla_slab(pct_pod)
+            s_rfi = score_sla_slab(pct_rfi)
+            s_dmr = score_sla_slab(pct_dmr)
+            consolidated_pct = s_cnote + s_pod + s_rfi + s_dmr
+
+            if consolidated_pct >= 100:
+                status = 'green'
+            elif consolidated_pct >= 36:
+                status = 'orange'
+            else:
+                status = 'red'
         else:
+            pct_cnote = pct_pod = pct_rfi = pct_dmr = 0
+            s_cnote = s_pod = s_rfi = s_dmr = 0
+            consolidated_pct = None
             status = 'none'
 
         calendar_map[d_str] = {
             'day': day,
-            'allotted': allotted,
+            'allotted': max(allotted, trips_by_date.get(d, 0)),
+            'cnotes': cnote_cnt,
             'ready': ready,
             'invoiced': invoiced,
+            'closed': closed_cnt,
+            'pct': consolidated_pct,
+            'scores': {
+                'cnote': {'pct': pct_cnote, 'pts': s_cnote},
+                'pod': {'pct': pct_pod, 'pts': s_pod},
+                'rfi': {'pct': pct_rfi, 'pts': s_rfi},
+                'dmr': {'pct': pct_dmr, 'pts': s_dmr},
+            },
             'status': status
         }
 
+
+    valid_allotted_qs = allotment_qs.filter(
+        Q(va_vehiclenumber__isnull=False) | (Q(va_vehiclenumber_mkt__isnull=False) & ~Q(va_vehiclenumber_mkt=''))
+    )
+    valid_allotted_count = valid_allotted_qs.count()
+    veh_cancelled_count = Vehicle_allotmentInfo.objects.filter(
+        va_enquirynumber__in=enquiries_qs, va_status_id=4
+    ).count()
+    cnote_allot_pct = round((cnotes_created / valid_allotted_count) * 100) if valid_allotted_count > 0 else 0
+
+    allot_by_user = {}
+    for row in valid_allotted_qs.values('va_enquirynumber__en_assignedto__first_name', 'va_enquirynumber__en_assignedto__username').annotate(cnt=Count('id')):
+        uname = row['va_enquirynumber__en_assignedto__first_name'] or row['va_enquirynumber__en_assignedto__username'] or 'Unassigned'
+        allot_by_user[uname] = allot_by_user.get(uname, 0) + row['cnt']
+    cnote_by_user = {}
+    for row in cnotes_qs.values('co_enquirynumber__en_assignedto__first_name', 'co_enquirynumber__en_assignedto__username').annotate(cnt=Count('id')):
+        uname = row['co_enquirynumber__en_assignedto__first_name'] or row['co_enquirynumber__en_assignedto__username'] or 'Unassigned'
+        cnote_by_user[uname] = cnote_by_user.get(uname, 0) + row['cnt']
+    cnote_user_breakdown = []
+    for uname in sorted(set(allot_by_user.keys()) | set(cnote_by_user.keys())):
+        t_cnt = allot_by_user.get(uname, 0)
+        a_cnt = cnote_by_user.get(uname, 0)
+        u_pct = round((a_cnt / t_cnt) * 100) if t_cnt > 0 else 0
+        cnote_user_breakdown.append({'user': uname, 'target': t_cnt, 'actual': a_cnt, 'pct': f"{u_pct}%"})
+
+    closed_trips_list = list(
+        trips_qs.filter(
+            Q(tc_financestatus_id__in=[2, 4, 7, 9]) | Q(id__in=all_invoiced_ids)
+        ).select_related('tr_enquirynumber', 'tr_enquirynumber__en_assignedto')
+    )
+    closed_trips_count = len(closed_trips_list)
+    closed_trip_nums = [t.tr_tripnumber for t in closed_trips_list if t.tr_tripnumber]
+    pod_upload_map = dict(
+        TripAttachmentInfo.objects.filter(ta_tripnumber__in=closed_trip_nums, ta_category='POD')
+        .exclude(ta_file='')
+        .values('ta_tripnumber')
+        .annotate(first_pod=Min('ta_uploaded_at'))
+        .values_list('ta_tripnumber', 'first_pod')
+    )
+    closed_cust_ids = set(t.tr_enquirynumber.en_customername_id for t in closed_trips_list if t.tr_enquirynumber_id)
+    dmr_by_cust = defaultdict(list)
+    if closed_cust_ids:
+        for d in DmrInfo.objects.filter(dmr_customer_id__in=closed_cust_ids).values('dmr_customer_id', 'dmr_sent_at'):
+            if d['dmr_sent_at']:
+                dmr_by_cust[d['dmr_customer_id']].append(d['dmr_sent_at'])
+
+    local_tz = timezone.get_current_timezone()
+    now_sla_dt = timezone.localtime(timezone.now(), local_tz)
+    pod_target_due = 0
+    pod_within_6h = 0
+    rfi_target_due = 0
+    rfi_within_3d = 0
+    dmr_target_due = 0
+    dmr_before_10am = 0
+    closed_user_stats = defaultdict(lambda: {'closed': 0, 'pod': 0, 'rfi': 0, 'dmr': 0})
+
+    for t in closed_trips_list:
+        rep_user = t.tr_enquirynumber.en_assignedto if t.tr_enquirynumber_id else None
+        uname = (rep_user.first_name or rep_user.username) if rep_user else 'Unassigned'
+        closed_user_stats[uname]['closed'] += 1
+
+        close_dt = t.tr_unloading_time or t.tr_reporteddate_delivery or t.tr_reporteddate or t.tr_updated_at
+        if close_dt and timezone.is_naive(close_dt):
+            close_dt = timezone.make_aware(close_dt, local_tz)
+
+        # 1. POD scanned within 6 hours of trip closure (Target counts only after 6h cooling period crosses)
+        p_dt = pod_upload_map.get(t.tr_tripnumber)
+        if p_dt and close_dt:
+            if timezone.is_naive(p_dt):
+                p_dt = timezone.make_aware(p_dt, local_tz)
+            if (p_dt - close_dt) <= timedelta(hours=6):
+                pod_within_6h += 1
+                closed_user_stats[uname]['pod'] += 1
+        if close_dt and now_sla_dt > (close_dt + timedelta(hours=6)):
+            pod_target_due += 1
+
+        # 2. Ready for Invoice / Invoiced within 3 days of trip closure (Target counts only after 3d cooling period crosses)
+        if t.tc_financestatus_id == 9 or t.id in all_invoiced_ids:
+            upd_dt = t.tr_updated_at
+            if upd_dt and close_dt:
+                if timezone.is_naive(upd_dt):
+                    upd_dt = timezone.make_aware(upd_dt, local_tz)
+                if (upd_dt - close_dt) <= timedelta(days=3):
+                    rfi_within_3d += 1
+                    closed_user_stats[uname]['rfi'] += 1
+        if close_dt and now_sla_dt > (close_dt + timedelta(days=3)):
+            rfi_target_due += 1
+
+        # 3. DMR sent before next day 10:00 AM after trip closure (Target counts only after 10:00 AM deadline crosses)
+        if close_dt and t.tr_enquirynumber_id:
+            cid = t.tr_enquirynumber.en_customername_id
+            local_close = timezone.localtime(close_dt, local_tz)
+            deadline = timezone.make_aware(
+                datetime.combine(local_close.date() + timedelta(days=1), time(10, 0)),
+                local_tz
+            )
+            for sent_dt in dmr_by_cust.get(cid, []):
+                if timezone.is_naive(sent_dt):
+                    sent_dt = timezone.make_aware(sent_dt, local_tz)
+                if close_dt <= sent_dt <= deadline:
+                    dmr_before_10am += 1
+                    closed_user_stats[uname]['dmr'] += 1
+                    break
+            if now_sla_dt > deadline:
+                dmr_target_due += 1
+
+    pod_user_breakdown = []
+    rfi_user_breakdown = []
+    dmr_user_breakdown = []
+    for uname in sorted(closed_user_stats.keys()):
+        st = closed_user_stats[uname]
+        c_cnt = st['closed']
+        pod_user_breakdown.append({'user': uname, 'target': c_cnt, 'actual': st['pod'], 'pct': f"{round((st['pod'] / c_cnt) * 100) if c_cnt > 0 else 0}%"})
+        rfi_user_breakdown.append({'user': uname, 'target': c_cnt, 'actual': st['rfi'], 'pct': f"{round((st['rfi'] / c_cnt) * 100) if c_cnt > 0 else 0}%"})
+        dmr_user_breakdown.append({'user': uname, 'target': c_cnt, 'actual': st['dmr'], 'pct': f"{round((st['dmr'] / c_cnt) * 100) if c_cnt > 0 else 0}%"})
+
+    pod_sla_pct = round((pod_within_6h / pod_target_due) * 100) if pod_target_due > 0 else (100 if closed_trips_count > 0 else 0)
+    rfi_sla_pct = round((rfi_within_3d / rfi_target_due) * 100) if rfi_target_due > 0 else (100 if closed_trips_count > 0 else 0)
+    dmr_pct = round((dmr_before_10am / dmr_target_due) * 100) if dmr_target_due > 0 else (100 if closed_trips_count > 0 else 0)
+
+    kpi_summary_table = {
+        'cnote_vs_allotted': {
+            'summary': f"{cnotes_created} vs {valid_allotted_count}",
+            'not_loaded': f"{veh_allotted_no_cnote} veh not loaded",
+            'cancelled': f"{veh_cancelled_count} veh cancelled",
+            'target': valid_allotted_count,
+            'actual': cnotes_created,
+            'pct': f"{cnote_allot_pct}%",
+        },
+        'trip_closed_vs_pod': {
+            'sla': 'Within 6 hours',
+            'target': pod_target_due,
+            'actual': pod_within_6h,
+            'pct': f"{pod_sla_pct}%",
+        },
+        'trip_closed_vs_rfi': {
+            'sla': 'Within 3 days',
+            'target': rfi_target_due,
+            'actual': rfi_within_3d,
+            'pct': f"{rfi_sla_pct}%",
+        },
+        'dmr_to_customer': {
+            'sla': 'Next Day Morning before 10:00',
+            'target': dmr_target_due,
+            'actual': dmr_before_10am,
+            'pct': f"{dmr_pct}%",
+        },
+    }
 
     return JsonResponse({
         'status': 'success',
         'funnel': funnel_metrics,
         'kpi_rows': kpi_rows,
         'revenue_metrics': revenue_metrics,
+        'kpi_summary_table': kpi_summary_table,
         'conversion': conversion_metrics,
         'calendar_data': calendar_map,
         'thresholds': {

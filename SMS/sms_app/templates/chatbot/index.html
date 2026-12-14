@@ -1,4 +1,7 @@
+
 {% load static %}
+<link rel="stylesheet" href="{% static 'chatbot/css/style.css' %}?v=2">
+
 
 <!-- BVM AI Agent Floating Button -->
 <button
@@ -8,83 +11,84 @@
     aria-label="Open BVM Assistant"
 >
     <span class="bvm-status-dot"></span>
-
-    <svg
+    <img
+        src="{% static 'images/bvm_robot.png' %}"
+        alt="BVM Assistant"
         class="bvm-launcher-icon"
-        width="38"
-        height="38"
-        viewBox="0 0 60 60"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
+        style="width: 44px; height: 44px; object-fit: contain;"
     >
-        <!-- Rounded speech bubble -->
-        <path
-            d="M30 9
-               C18.5 9 9 17 9 27
-               V30
-               C9 39 15 45 24 47
-               L19 54
-               L33 47
-               C43 46 51 39 51 29
-               V27
-               C51 17 42 9 30 9
-               Z"
-            stroke="white"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            fill="none"
-        />
-
-        <!-- Audio wave bars -->
-        <rect
-            class="wave-bar wave-1"
-            x="24" y="26"
-            width="3.5" height="7"
-            rx="1.75"
-            fill="white"
-        />
-
-        <rect
-            class="wave-bar wave-2"
-            x="31" y="22"
-            width="3.5" height="15"
-            rx="1.75"
-            fill="white"
-        />
-
-        <rect
-            class="wave-bar wave-3"
-            x="38" y="26"
-            width="3.5" height="7"
-            rx="1.75"
-            fill="white"
-        />
-
-        <!-- AI sparkle -->
-        <path
-            class="ai-spark"
-            d="M48 5L50 11L56 13L50 15L48 21L46 15L40 13L46 11Z"
-            fill="#FDE68A"
-        />
-    </svg>
 </button>
+<div class="bvm-ai-callout" id="bvmAiCallout" onclick="document.getElementById('bvmChatToggle').click();">
+    Ask BVM AI ✨
+</div>
+<script>
+(function() {
+    var win = document.getElementById('bvmChatWindow');
+    var callout = document.getElementById('bvmAiCallout');
+    if (win && callout) {
+        var syncCallout = function() {
+            var isOpen = win.classList.contains('open') || win.classList.contains('active') || getComputedStyle(win).display !== 'none';
+            callout.style.display = isOpen ? 'none' : 'block';
+        };
+        new MutationObserver(syncCallout).observe(win, { attributes: true, attributeFilter: ['class', 'style'] });
+        syncCallout();
+    }
+})();
+</script>
 
 <!-- Gemini-inspired Electric Cyan Glow -->
 <style>
+button#bvmChatToggle.bvm-chat-toggle::before {
+    content: none !important;
+    display: none !important;
+}
 button#bvmChatToggle.bvm-chat-launcher {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    animation: bvmFloatPulse 2.8s ease-in-out infinite !important;
     box-shadow:
         0 0 12px rgba(6, 182, 212, 0.9),
         0 0 25px rgba(6, 182, 212, 0.75),
         0 0 45px rgba(37, 99, 235, 0.55),
         0 0 65px rgba(79, 70, 229, 0.3) !important;
 }
+@keyframes bvmFloatPulse {
+    0%, 100% {
+        transform: translateY(0px) scale(1);
+    }
+    50% {
+        transform: translateY(-6px) scale(1.06);
+    }
+}
+.bvm-ai-callout {
+    position: fixed;
+    bottom: 36px;
+    right: 96px;
+    background: linear-gradient(135deg, #06b6d4, #2563eb);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 20px;
+    box-shadow: 0 4px 16px rgba(6, 182, 212, 0.45);
+    cursor: pointer;
+    z-index: 9998;
+    animation: bvmCalloutBob 2.8s ease-in-out infinite;
+    white-space: nowrap;
+}
+@keyframes bvmCalloutBob {
+    0%, 100% { transform: translateX(0px); opacity: 0.95; }
+    50% { transform: translateX(-4px); opacity: 1; }
+}
 </style>
 
 <!-- BVM Chatbot Window -->
+
 <div class="bvm-chat-window" id="bvmChatWindow">
 
     <!-- Chat Header -->
+
     <div class="bvm-chat-header">
 
         <div class="bvm-chat-brand">
@@ -111,7 +115,9 @@ button#bvmChatToggle.bvm-chat-launcher {
 
     </div>
 
+
     <!-- Chat Body -->
+
     <div class="bvm-chat-body" id="bvmChatBody">
 
         <div class="bvm-chat-welcome">
@@ -125,21 +131,47 @@ button#bvmChatToggle.bvm-chat-launcher {
             Choose your service
         </div>
 
-        <div class="bvm-chat-service-buttons">
+<div class="bvm-chat-service-buttons">
 
-            <button type="button" data-service="Employee Services">
-                💼 Employee Services
-            </button>
+    <button type="button" data-service="EMS">
+        💼 Employee Management (EMS)
+    </button>
 
-            <button type="button" data-service="Customer Services">
-                📦 Customer Services
-            </button>
+    <button type="button" data-service="FMS">
+        💰 Finance Management (FMS)
+    </button>
 
-        </div>
+    <button type="button" data-service="PMS">
+        📋 Packaging Management (PMS)
+    </button>
+
+    <button type="button" data-service="TMS">
+        🚚 Transport Management (TMS)
+    </button>
+
+    <button type="button" data-service="WMS">
+        🏭 Warehouse Management (WMS)
+    </button>
+
+    <button type="button" data-service="AMS">
+        💻 Asset Management (AMS)
+    </button>
+
+    <button type="button" data-service="SMS">
+        📦 Sales Management (SMS)
+    </button>
+
+    <button type="button" data-service="Reports">
+    📊 Reports
+    </button>
+
+</div>
 
     </div>
 
+
     <!-- Message Input -->
+
     <div class="bvm-chat-footer">
 
         <input
@@ -160,6 +192,7 @@ button#bvmChatToggle.bvm-chat-launcher {
     </div>
 
 </div>
+
 
 <!-- Chatbot JavaScript -->
 <script src="{% static 'chatbot/js/script.js' %}"></script>

@@ -48,3 +48,23 @@ class CustomerContactMaster(models.Model):
 
     def __str__(self):
         return f"{self.contact_name} ({self.mobile_no}) [{self.contact_type}]"
+
+
+class CustomerSupportTicket(models.Model):
+    """Support tickets raised by Customer Portal users."""
+    customer = models.ForeignKey(CustomerInfo, on_delete=models.CASCADE, related_name='support_tickets')
+    created_by = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True)
+    ticket_no = models.CharField(max_length=30, unique=True)
+    subject = models.CharField(max_length=200)
+    reference_no = models.CharField(max_length=80, blank=True, default='')
+    category = models.CharField(max_length=60, default='General')
+    priority = models.CharField(max_length=20, default='Normal')
+    description = models.TextField()
+    status = models.CharField(max_length=30, default='Open')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.ticket_no} - {self.subject}"

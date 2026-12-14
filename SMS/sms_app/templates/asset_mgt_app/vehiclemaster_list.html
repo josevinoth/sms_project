@@ -36,6 +36,8 @@
                         <th>Type</th>
                         <th>Ownership</th>
                         <th class="text-center">Status</th>
+                        <th>Created By</th>
+                        <th>Updated By</th>
                         <th class="text-center">Edit</th>
                         <th class="text-center">Delete</th>
                     </tr>
@@ -59,6 +61,18 @@
                                     <span class="badge badge-danger px-3 py-1" style="font-size: 0.8rem; border-radius: 6px;"><i class="fas fa-times-circle mr-1"></i> Inactive</span>
                                 {% else %}
                                     <span class="badge badge-success px-3 py-1" style="font-size: 0.8rem; border-radius: 6px; background-color: #10b981 !important;"><i class="fas fa-check-circle mr-1"></i> Active</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {{ vehiclemasterinfo.vm_created_by|default:"—" }}
+                                {% if vehiclemasterinfo.vm_created_by and vehiclemasterinfo.vm_created_at %}
+                                    <br><small class="text-muted">{{ vehiclemasterinfo.vm_created_at|date:"d-m-Y H:i" }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {{ vehiclemasterinfo.vm_updated_by|default:"—" }}
+                                {% if vehiclemasterinfo.vm_updated_by and vehiclemasterinfo.vm_updated_at %}
+                                    <br><small class="text-muted">{{ vehiclemasterinfo.vm_updated_at|date:"d-m-Y H:i" }}</small>
                                 {% endif %}
                             </td>
                             <td class="text-center">

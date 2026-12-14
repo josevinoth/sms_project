@@ -810,6 +810,49 @@ def get_tms_trips_by_date(request):
         
     return JsonResponse({'status': 'success', 'data': trip_data})
 
+def _backfill_missing_vehicle_sources(tpc_list):
+    """Populate tpc_vehicle_source from matching TripdetailInfo for saved records where it is missing."""
+    missing = [tpc for tpc in tpc_list if not tpc.tpc_vehicle_source_id and (tpc.tpc_job_no or "").strip()]
+    if not missing:
+        return
+
+    unique_jobs = list({tpc.tpc_job_no.strip() for tpc in missing})
+    source_by_job = {}
+
+    def _collect(qs, key_field):
+        for trip_id, key, src in qs.order_by('id').values_list('id', key_field, 'tr_vehiclesource_id'):
+            if key and src and key not in source_by_job:
+                source_by_job[key] = src
+
+    chunk_size = 1000
+    for i in range(0, len(unique_jobs), chunk_size):
+        chunk = unique_jobs[i:i + chunk_size]
+        base_qs = TripdetailInfo.objects.filter(tr_vehiclesource__isnull=False)
+        _collect(base_qs.filter(tr_tripnumber__in=chunk), 'tr_tripnumber')
+        _collect(base_qs.filter(tr_consignmentnumber__co_consignmentnumber__in=chunk), 'tr_consignmentnumber__co_consignmentnumber')
+
+    if not source_by_job:
+        return
+
+    rel_model = TMSPettyCashInfo._meta.get_field('tpc_vehicle_source').related_model
+    src_objs = {
+        obj.id: obj
+        for obj in rel_model.objects.filter(id__in=set(source_by_job.values()))
+    }
+
+    to_update = []
+    for tpc in missing:
+        src_id = source_by_job.get(tpc.tpc_job_no.strip())
+        if src_id:
+            tpc.tpc_vehicle_source_id = src_id
+            if src_id in src_objs:
+                tpc.tpc_vehicle_source = src_objs[src_id]
+            to_update.append(tpc)
+
+    if to_update:
+        TMSPettyCashInfo.objects.bulk_update(to_update, ['tpc_vehicle_source'])
+
+
 def _build_trip_route_map(job_nos):
     """Preload first-matching trip route strings ('from-to') keyed by job/consignment number."""
     unique_jobs = [j for j in set(job_nos) if j]
@@ -960,6 +1003,8 @@ def tms_petty_cash_export_tally(request):
                 if branch_code in name.upper():
                     return name
         return trans_petty_cash_ledgers[0] if trans_petty_cash_ledgers else ""
+
+    _backfill_missing_vehicle_sources(tpc_list)
 
     # Process and append data rows
     for tpc in tpc_list:

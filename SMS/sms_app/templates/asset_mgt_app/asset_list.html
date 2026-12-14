@@ -219,6 +219,7 @@
                         <th>Category</th>
                         <th>Model</th>
                         <th>Make</th>
+                        <th>Unique / Serial Number</th>
                         <th>Assigned To</th>
                         <th class="text-center" style="width: 70px;">QR Code</th>
                         <th>Updated On</th>
@@ -245,6 +246,7 @@
                         </td>
                         <td class="align-middle font-weight-bold text-dark">{{ assetinfo.asset_model|default:"-" }}</td>
                         <td class="align-middle font-weight-bold text-dark">{{ assetinfo.asset_make|default:"-" }}</td>
+                        <td class="align-middle font-weight-bold text-dark">{{ assetinfo.asset_serial_num1|default:"-" }}</td>
                         <td class="align-middle font-weight-bold text-dark">{{ assetinfo.asset_assignedto|default:"-" }}</td>
                         <td class="align-middle text-center">
                             <form action="{% url 'asset_qr_id' assetinfo.id %}" method="post" style="display:inline-block; margin:0;">

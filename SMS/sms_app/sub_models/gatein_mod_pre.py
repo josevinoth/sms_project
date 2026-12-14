@@ -1,5 +1,5 @@
 from django.db import models
-from ..models import StatusList,MyUser,Location_info
+from ..models import StatusList,MyUser,Location_info,CustomerInfo,TrbusinesstypeInfo
 
 def pre_checkin_directory_path(instance, filename):
     # file will be uploaded to MEDIA_ROOT/user_<id>/<filename>
@@ -7,6 +7,8 @@ def pre_checkin_directory_path(instance, filename):
 class Gatein_pre_info(models.Model):
     gatein_pre_number = models.CharField(blank=True, null=True, max_length=100)
     gatein_pre_branch = models.ForeignKey(Location_info, null=True,on_delete=models.CASCADE, default='')
+    gatein_pre_customer = models.ForeignKey(CustomerInfo, null=True, blank=True, on_delete=models.SET_NULL)
+    gatein_pre_customer_type = models.ForeignKey(TrbusinesstypeInfo, null=True, blank=True, on_delete=models.SET_NULL)
     gatein_pre_status = models.ForeignKey(StatusList, on_delete=models.CASCADE, default=6,null=True)
     gatein_pre_created_at = models.DateTimeField(null=True,auto_now_add=True)
     gatein_pre_updated_at = models.DateTimeField(null=True,auto_now=True)

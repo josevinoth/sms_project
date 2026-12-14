@@ -17,7 +17,9 @@ from ..models import (
     Location_info,
     User_extInfo,
     Vendor_info,
-    MyUser
+    MyUser,
+    MarketBillInfo,
+    AttachedBillInfo
 )
 from .general_utils import is_tms_manager
 
@@ -579,8 +581,288 @@ def get_ops_dashboard_data(request):
         'data': top_vendors_chart_counts
     }
 
+    # Operations SLA & Performance Matrix (4-Column Summary Table)
+    local_tz = timezone.get_current_timezone()
+
+    # 1. BOOKING NOTE vs VEHICLE ALLOTTED
+    cancelled_enqs = p_enquiries.filter(en_status_id__in=[8, 9, 10])
+    cust_cancelled_qty = Enquirynotevehicle.objects.filter(
+        env_enquirynumber__in=cancelled_enqs
+    ).aggregate(total=Sum('env_quantity'))['total']
+    if cust_cancelled_qty is None or cust_cancelled_qty == 0:
+        cust_cancelled_qty = cancelled_enqs.count()
+
+    bva_target = max(p_booking - cust_cancelled_qty, 0)
+    if bva_target == 0 and p_placed > 0:
+        bva_target = p_placed
+    bva_actual = p_placed
+    bva_unable = max(bva_target - bva_actual, 0)
+    bva_pct = round((bva_actual / bva_target) * 100) if bva_target > 0 else 0
+
+    # 2. TIME GAP BOOKING & ALLOTMENT (Local <= 2h, OS <= 6h)
+    tg_target = p_placed
+    tg_actual = 0
+    for a in p_allots.select_related('va_enquirynumber'):
+        enq = a.va_enquirynumber
+        if enq and enq.en_created_at and a.va_created_at:
+            va_dt = a.va_created_at
+            en_dt = enq.en_created_at
+            if timezone.is_naive(va_dt):
+                va_dt = timezone.make_aware(va_dt, local_tz)
+            if timezone.is_naive(en_dt):
+                en_dt = timezone.make_aware(en_dt, local_tz)
+            limit = timedelta(hours=2) if enq.en_trip_type_id == 1 else timedelta(hours=6)
+            if (va_dt - en_dt) <= limit:
+                tg_actual += 1
+    tg_pct = round((tg_actual / tg_target) * 100) if tg_target > 0 else 0
+
+    # 3. ONTIME PLACEMENT (VEH REQ. vs VEH PLACED)
+    otp_target = 0
+    otp_actual = 0
+    p_trips_list = list(TripdetailInfo.objects.filter(tr_enquirynumber__in=p_enquiries).select_related('tr_enquirynumber').distinct())
+    for t in p_trips_list:
+        enq = t.tr_enquirynumber
+        placed_dt = t.tr_reporteddate or t.tr_reporteddate_pickup
+        if enq and enq.en_pickupdatetime and placed_dt:
+            req_dt = enq.en_pickupdatetime
+            if timezone.is_naive(req_dt):
+                req_dt = timezone.make_aware(req_dt, local_tz)
+            if timezone.is_naive(placed_dt):
+                placed_dt = timezone.make_aware(placed_dt, local_tz)
+            otp_target += 1
+            if placed_dt <= req_dt:
+                otp_actual += 1
+    otp_pct = round((otp_actual / otp_target) * 100) if otp_target > 0 else 0
+
+    # 4. VENDOR BILL SUBMISSION (Within 3 days of trip closure)
+    mb_map = {}
+    for mb in MarketBillInfo.objects.values('mb_selected_trips', 'mb_bill_date', 'mb_created_at'):
+        if mb['mb_selected_trips']:
+            for tid in str(mb['mb_selected_trips']).split(','):
+                tid = tid.strip()
+                if tid and tid not in mb_map:
+                    mb_map[tid] = (mb['mb_bill_date'], mb['mb_created_at'])
+    ab_map = {}
+    for ab in AttachedBillInfo.objects.values('ab_selected_trips', 'ab_bill_date', 'ab_created_at'):
+        if ab['ab_selected_trips']:
+            for tno in str(ab['ab_selected_trips']).split(','):
+                tno = tno.strip()
+                if tno and tno not in ab_map:
+                    ab_map[tno] = (ab['ab_bill_date'], ab['ab_created_at'])
+
+    vbs_closed_cnt = 0
+    vbs_target = 0
+    vbs_actual = 0
+    now_ops_dt = timezone.localtime(timezone.now(), local_tz)
+    for t in p_trips_list:
+        if t.tr_vehiclesource_id not in (2, 3):
+            continue
+        close_dt = t.tr_unloading_time or t.tr_reporteddate_delivery or t.tr_reporteddate
+        if not close_dt:
+            continue
+        if timezone.is_naive(close_dt):
+            close_dt = timezone.make_aware(close_dt, local_tz)
+        vbs_closed_cnt += 1
+        if now_ops_dt > (close_dt + timedelta(days=3)):
+            vbs_target += 1
+        bill_pair = mb_map.get(str(t.id)) if t.tr_vehiclesource_id == 3 else ab_map.get(t.tr_tripnumber)
+        if bill_pair:
+            b_date, b_created = bill_pair
+            if b_date:
+                if (b_date - timezone.localtime(close_dt, local_tz).date()) <= timedelta(days=3):
+                    vbs_actual += 1
+            elif b_created:
+                if timezone.is_naive(b_created):
+                    b_created = timezone.make_aware(b_created, local_tz)
+                if (b_created - close_dt) <= timedelta(days=3):
+                    vbs_actual += 1
+    vbs_pct = round((vbs_actual / vbs_target) * 100) if vbs_target > 0 else (100 if vbs_closed_cnt > 0 else 0)
+
+    ops_sla_matrix = {
+        'booking_vs_allotted': {
+            'summary': f"{bva_actual} vs {p_booking}",
+            'cancelled': f"{cust_cancelled_qty} customer cancelled",
+            'unable': f"{bva_unable} unable to place",
+            'target': bva_target,
+            'actual': bva_actual,
+            'pct': f"{bva_pct}%",
+            'weightage': '25%'
+        },
+        'time_gap': {
+            'sla': 'Local (within 2 hours) OS (within 6 hours)',
+            'target': tg_target,
+            'actual': tg_actual,
+            'pct': f"{tg_pct}%",
+            'weightage': '25%'
+        },
+        'ontime_placement': {
+            'sla': 'Reported <= Req. Time',
+            'target': otp_target,
+            'actual': otp_actual,
+            'pct': f"{otp_pct}%",
+            'weightage': '25%'
+        },
+        'vendor_bill': {
+            'sla': 'Within 3 days',
+            'target': vbs_target,
+            'actual': vbs_actual,
+            'pct': f"{vbs_pct}%",
+            'weightage': '25%'
+        }
+    }
+
     period_hdr = f"Selected Period ({period_start.strftime('%d %b')} - {period_end.strftime('%d %b %Y')})"
     mtd_hdr = f"Month till Date ({mtd_start.strftime('%d %b')} - {mtd_end.strftime('%d %b %Y')})"
+
+    # Monthly Calendar Map (Ops Consolidated 4-SLA Scoring)
+    try:
+        cal_year = int(request.GET.get('cal_year') or period_end.year)
+        cal_month = int(request.GET.get('cal_month') or period_end.month)
+    except (TypeError, ValueError):
+        cal_year = period_end.year
+        cal_month = period_end.month
+
+    _, num_days = calendar.monthrange(cal_year, cal_month)
+    cal_month_start = date(cal_year, cal_month, 1)
+    cal_month_end = date(cal_year, cal_month, num_days)
+
+    cal_enquiries = filter_enquiries(cal_month_start, cal_month_end)
+    cal_allots = filter_allots(cal_enquiries)
+
+    def score_sla_slab(pct_val):
+        if pct_val >= 100:
+            return 25
+        elif pct_val >= 81:
+            return 20
+        elif pct_val >= 61:
+            return 15
+        elif pct_val >= 41:
+            return 10
+        elif pct_val >= 21:
+            return 5
+        return 0
+
+    from collections import defaultdict
+    cal_daily_demanded = defaultdict(int)
+    cal_daily_cancelled = defaultdict(int)
+    enq_qty_map = dict(
+        Enquirynotevehicle.objects.filter(env_enquirynumber__in=cal_enquiries)
+        .values('env_enquirynumber_id')
+        .annotate(q=Sum('env_quantity'))
+        .values_list('env_enquirynumber_id', 'q')
+    )
+    for enq in cal_enquiries:
+        if not enq.en_created_at:
+            continue
+        d_key = timezone.localtime(enq.en_created_at, local_tz).date() if timezone.is_aware(enq.en_created_at) else enq.en_created_at.date()
+        qty = enq_qty_map.get(enq.id) or 1
+        cal_daily_demanded[d_key] += qty
+        if enq.en_status_id in (8, 9, 10):
+            cal_daily_cancelled[d_key] += qty
+
+    cal_daily_placed = defaultdict(int)
+    cal_daily_tg_ok = defaultdict(int)
+    for a in cal_allots.select_related('va_enquirynumber'):
+        enq = a.va_enquirynumber
+        ref_dt = enq.en_created_at if (enq and enq.en_created_at) else a.va_created_at
+        if not ref_dt:
+            continue
+        d_key = timezone.localtime(ref_dt, local_tz).date() if timezone.is_aware(ref_dt) else ref_dt.date()
+        cal_daily_placed[d_key] += 1
+        if enq and enq.en_created_at and a.va_created_at:
+            va_dt = timezone.make_aware(a.va_created_at, local_tz) if timezone.is_naive(a.va_created_at) else a.va_created_at
+            en_dt = timezone.make_aware(enq.en_created_at, local_tz) if timezone.is_naive(enq.en_created_at) else enq.en_created_at
+            limit = timedelta(hours=2) if enq.en_trip_type_id == 1 else timedelta(hours=6)
+            if (va_dt - en_dt) <= limit:
+                cal_daily_tg_ok[d_key] += 1
+
+    cal_daily_otp_tot = defaultdict(int)
+    cal_daily_otp_ok = defaultdict(int)
+    cal_daily_vbs_closed = defaultdict(int)
+    cal_daily_vbs_tot = defaultdict(int)
+    cal_daily_vbs_ok = defaultdict(int)
+    for t in TripdetailInfo.objects.filter(tr_enquirynumber__in=cal_enquiries).select_related('tr_enquirynumber').distinct():
+        enq = t.tr_enquirynumber
+        if not enq or not enq.en_created_at:
+            continue
+        d_key = timezone.localtime(enq.en_created_at, local_tz).date() if timezone.is_aware(enq.en_created_at) else enq.en_created_at.date()
+        placed_dt = t.tr_reporteddate or t.tr_reporteddate_pickup
+        if enq.en_pickupdatetime and placed_dt:
+            req_dt = timezone.make_aware(enq.en_pickupdatetime, local_tz) if timezone.is_naive(enq.en_pickupdatetime) else enq.en_pickupdatetime
+            p_dt = timezone.make_aware(placed_dt, local_tz) if timezone.is_naive(placed_dt) else placed_dt
+            cal_daily_otp_tot[d_key] += 1
+            if p_dt <= req_dt:
+                cal_daily_otp_ok[d_key] += 1
+        if t.tr_vehiclesource_id in (2, 3):
+            close_dt = t.tr_unloading_time or t.tr_reporteddate_delivery or t.tr_reporteddate
+            if close_dt:
+                if timezone.is_naive(close_dt):
+                    close_dt = timezone.make_aware(close_dt, local_tz)
+                cal_daily_vbs_closed[d_key] += 1
+                if now_ops_dt > (close_dt + timedelta(days=3)):
+                    cal_daily_vbs_tot[d_key] += 1
+                bill_pair = mb_map.get(str(t.id)) if t.tr_vehiclesource_id == 3 else ab_map.get(t.tr_tripnumber)
+                if bill_pair:
+                    b_date, b_created = bill_pair
+                    if b_date:
+                        if (b_date - timezone.localtime(close_dt, local_tz).date()) <= timedelta(days=3):
+                            cal_daily_vbs_ok[d_key] += 1
+                    elif b_created:
+                        if timezone.is_naive(b_created):
+                            b_created = timezone.make_aware(b_created, local_tz)
+                        if (b_created - close_dt) <= timedelta(days=3):
+                            cal_daily_vbs_ok[d_key] += 1
+
+    calendar_map = {}
+    for day in range(1, num_days + 1):
+        d = date(cal_year, cal_month, day)
+        d_str = d.strftime('%Y-%m-%d')
+        demanded_d = cal_daily_demanded.get(d, 0)
+        cancelled_d = cal_daily_cancelled.get(d, 0)
+        placed_d = cal_daily_placed.get(d, 0)
+        net_demanded_d = max(demanded_d - cancelled_d, 0)
+        if net_demanded_d == 0 and placed_d > 0:
+            net_demanded_d = placed_d
+
+        has_activity = (demanded_d > 0 or placed_d > 0 or cal_daily_otp_tot.get(d, 0) > 0)
+        if has_activity:
+            pct_booking = round((placed_d / net_demanded_d) * 100) if net_demanded_d > 0 else 0
+            pct_tg = round((cal_daily_tg_ok.get(d, 0) / placed_d) * 100) if placed_d > 0 else 0
+            otp_t = cal_daily_otp_tot.get(d, 0)
+            pct_otp = round((cal_daily_otp_ok.get(d, 0) / otp_t) * 100) if otp_t > 0 else 0
+            vbs_t = cal_daily_vbs_tot.get(d, 0)
+            vbs_c = cal_daily_vbs_closed.get(d, 0)
+            pct_vbs = round((cal_daily_vbs_ok.get(d, 0) / vbs_t) * 100) if vbs_t > 0 else (100 if vbs_c > 0 else 0)
+
+            s_booking = score_sla_slab(pct_booking)
+            s_tg = score_sla_slab(pct_tg)
+            s_otp = score_sla_slab(pct_otp)
+            s_vbs = score_sla_slab(pct_vbs)
+            consolidated_pct = s_booking + s_tg + s_otp + s_vbs
+
+            if consolidated_pct >= 100:
+                status = 'green'
+            elif consolidated_pct >= 36:
+                status = 'orange'
+            else:
+                status = 'red'
+        else:
+            pct_booking = pct_tg = pct_otp = pct_vbs = 0
+            s_booking = s_tg = s_otp = s_vbs = 0
+            consolidated_pct = None
+            status = 'none'
+
+        calendar_map[d_str] = {
+            'day': day,
+            'status': status,
+            'pct': consolidated_pct,
+            'scores': {
+                'booking': {'pct': pct_booking, 'pts': s_booking},
+                'time_gap': {'pct': pct_tg, 'pts': s_tg},
+                'ontime': {'pct': pct_otp, 'pts': s_otp},
+                'vendor_bill': {'pct': pct_vbs, 'pts': s_vbs},
+            }
+        }
 
     return JsonResponse({
         'status': 'success',
@@ -589,6 +871,8 @@ def get_ops_dashboard_data(request):
         'week_number': iso_week,
         'top_cards': top_cards,
         'particulars_table': particulars_table,
+        'ops_sla_matrix': ops_sla_matrix,
+        'calendar_data': calendar_map,
         'chart_sourcing': chart_sourcing,
         'chart_funnel': chart_funnel,
         'chart_market_comp': chart_market_comp,

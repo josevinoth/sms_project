@@ -13,7 +13,8 @@ def loadingbay_add(request, loadingbay_id=0):
     first_name = request.session.get('first_name')
     ses_gatein_id_nam = request.session.get('ses_gatein_id_nam')
     wh_job_id = request.session.get('ses_gatein_id_nam')
-    shipper_invoice = Gatein_info.objects.get(gatein_job_no=wh_job_id).gatein_invoice
+    _gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
+    shipper_invoice = _gi.gatein_invoice if _gi else ''
     currency_EUR=Currency_type.objects.get(currency_type="EUR").converision_value
     currency_INR=Currency_type.objects.get(currency_type="INR").converision_value
     currency_USD=Currency_type.objects.get(currency_type="USD").converision_value
@@ -69,7 +70,7 @@ def loadingbay_add(request, loadingbay_id=0):
 
     # //Calculate Crane and Forklift cost
     wh_job_id = request.session.get('ses_gatein_id_nam')
-    customer_name = Gatein_info.objects.get(gatein_job_no=wh_job_id).gatein_customer
+    customer_name = _gi.gatein_customer if _gi else ''
     customer_info = CustomerInfo.objects.filter(cu_name=customer_name).first()
     customer_id = customer_info.id if customer_info else None
     crane_1st_2hr_obj = WhratemasterInfo.objects.filter(whrm_customer_name=customer_id, whrm_charge_type=5).first()
@@ -193,7 +194,9 @@ def loadingbay_add(request, loadingbay_id=0):
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay SubForm Saved")
-                    loadingbayimg_form.save()
+                    saved_img = loadingbayimg_form.save()
+                    if 'lbimg_inward_pod' in request.FILES and saved_img.lbimg_inward_pod:
+                        Gatein_info.objects.filter(id=wh_job_id).update(gatein_invoice_att=saved_img.lbimg_inward_pod)
             else:
                 print("Loadingbay Sub Form Not saved")
 
@@ -238,7 +241,9 @@ def loadingbay_add(request, loadingbay_id=0):
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay SubForm Saved")
-                    loadingbayimg_form.save()
+                    saved_img = loadingbayimg_form.save()
+                    if 'lbimg_inward_pod' in request.FILES and saved_img.lbimg_inward_pod:
+                        Gatein_info.objects.filter(id=wh_job_id).update(gatein_invoice_att=saved_img.lbimg_inward_pod)
             else:
                 print("Loadingbay Sub Form Not saved")
             return redirect(request.META['HTTP_REFERER'])
@@ -246,11 +251,25 @@ def loadingbay_add(request, loadingbay_id=0):
 
 @login_required(login_url='login_page')
 def load_currency_value(request):
+    import urllib.request
     currency_type = request.GET.get('currency_type')
-    # Fetch Currency Value
-    currency_value = Currency_type.objects.get(id=currency_type).converision_value
+    curr_obj = Currency_type.objects.filter(id=currency_type).first()
+    currency_value = curr_obj.converision_value if curr_obj else 1.0
+    code = (curr_obj.currency_type or '').strip().upper() if curr_obj else ''
+    if code == 'INR':
+        currency_value = 1.0
+    elif code:
+        try:
+            url = f'https://open.er-api.com/v6/latest/{code}'
+            with urllib.request.urlopen(url, timeout=3) as resp:
+                payload = json.loads(resp.read().decode('utf-8'))
+                inr_rate = payload.get('rates', {}).get('INR')
+                if inr_rate:
+                    currency_value = round(float(inr_rate), 4)
+        except Exception:
+            pass
     data = {
         'currency_value': currency_value,
     }
-    return HttpResponse(json.dumps(data))
+    return HttpResponse(json.dumps(data), content_type='application/json')
 

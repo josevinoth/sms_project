@@ -160,6 +160,8 @@ def execute_query_plan(query_plan, user=None):
         if model_label == "sms_app.User_extInfo" and not filters:
             User = get_user_model()
             result = User.objects.all().count()
+        elif model_label == "sms_app.ConsignmentdetailInfo":
+            result = queryset.values("co_consignmentnumber").distinct().count()
         else:
             result = queryset.count()
 

@@ -36,6 +36,9 @@ class GoodsaddForm(forms.ModelForm):
         self.fields['wh_customer_name'].empty_label = "--Select--"
         self.fields['wh_customer_type'].empty_label = "--Select--"
         self.fields['wh_damage_check'].empty_label = "--Select--"
+        for f_name in ('wh_branch', 'wh_unit', 'wh_bay', 'wh_stack_layer', 'wh_available_area', 'wh_available_volume'):
+            if f_name in self.fields:
+                self.fields[f_name].required = False
 
 
 

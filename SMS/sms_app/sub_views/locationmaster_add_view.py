@@ -150,7 +150,7 @@ def warehousevolme_area_calc(request=None):
     # Bulk aggregate occupied area for all locations
     area_stats = Warehouse_goods_info.objects.filter(
         wh_check_in_out=1,
-        wh_stack_layer__in=[1, 2]
+        wh_stack_layer=1
     ).values('wh_branch_id', 'wh_unit_id', 'wh_bay_id').annotate(
         total_area=Sum('wh_goods_area')
     )

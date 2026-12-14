@@ -1361,7 +1361,9 @@
                     <i class="fas fa-clock"></i> Pending Approvals ({{ pending_approvals_count }})
                 </a>
                 {% endif %}
+                {% if not portal_ctx.is_readonly %}
                 <a href="{% url 'customer_enquiry_add' %}" class="btn-primary"><i class="fas fa-plus"></i> {% if portal_ctx.is_factory %}Request Movement{% else %}Book Shipment{% endif %}</a>
+                {% endif %}
             </div>
         </header>
 
@@ -1467,7 +1469,7 @@
 
                         <div class="sc-right">
                             <div class="sc-actions">
-                                {% if item.enq.en_status_id != 8 %}
+                                {% if item.enq.en_status_id != 8 and not portal_ctx.is_readonly %}
                                     {% if not item.enq.en_is_approved and portal_ctx.is_logistics %}
                                     <a href="{% url 'customer_enquiry_approve' item.enq.id %}" class="sc-action-btn sc-btn-approve" title="Approve &amp; Assign Vehicle">
                                         <i class="fas fa-check"></i> Approve &amp; Size

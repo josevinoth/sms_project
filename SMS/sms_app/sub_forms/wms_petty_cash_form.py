@@ -42,8 +42,10 @@ class WMSPettyCashForm(forms.ModelForm):
             self.fields['wpc_expense_type'].queryset = WMSExpenseTypeInfo.objects.filter(wms_exp_type_status=True)
 
         if 'wpc_credit_ledger' in self.fields:
+            from django.db.models import Q
             self.fields['wpc_credit_ledger'].queryset = self.fields['wpc_credit_ledger'].queryset.filter(
-                ledger_name__icontains='WH'
+                Q(ledger_name__icontains='WH')
+                | Q(ledger_name__iexact='Petty Cash Bank(Vivek)')
             ).exclude(ledger_name__icontains='Admin')
 
         if 'wpc_customer' in self.fields:
