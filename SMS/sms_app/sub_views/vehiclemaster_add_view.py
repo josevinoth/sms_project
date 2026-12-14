@@ -20,7 +20,12 @@ def vehiclemaster_add(request,vehiclemaster_id=0):
             vehiclemaster = VehiclemasterInfo.objects.get(pk=vehiclemaster_id)
             form = VehiclemasteraddForm(request.POST,request.FILES,instance=vehiclemaster)
         if form.is_valid():
-            form.save()
+            obj = form.save(commit=False)
+            user_name = first_name or (request.user.get_full_name() or request.user.username if request.user.is_authenticated else None)
+            if vehiclemaster_id == 0:
+                obj.vm_created_by = user_name
+            obj.vm_updated_by = user_name
+            obj.save()
         return redirect('/SMS/vehiclemaster_list')
 
 # List vehiclemaster

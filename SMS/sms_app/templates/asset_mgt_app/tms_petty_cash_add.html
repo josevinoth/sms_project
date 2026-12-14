@@ -393,6 +393,7 @@
                             data-cnote="${trip.cnote_no}" 
                             data-customer="${trip.customer_id}" 
                             data-source="${trip.vehicle_source_id}" 
+                            data-source-name="${trip.vehicle_source_name}" 
                             data-vehicle="${trip.vehicle_number}" 
                             data-driver="${trip.driver_name}"
                             data-from="${trip.from_location}"
@@ -407,6 +408,9 @@
                         <td>${trip.driver_name}</td>
                     </tr>`;
                     tbody.append(row);
+                    if (isSelected && !$('#tpc_vehicle_source').val() && (trip.vehicle_source_id || trip.vehicle_source_name)) {
+                        setVehicleSource(trip.vehicle_source_id, trip.vehicle_source_name);
+                    }
                 });
             } else if (showOnlySelected && currentJob) {
                 var customerName = $('#tpc_customer option:selected').text();
@@ -498,11 +502,29 @@
             loadTripsForDate();
         }
         
+        function setVehicleSource(source, sourceName) {
+            if (source) {
+                $('#tpc_vehicle_source').val(source).trigger('change');
+            }
+            if (!$('#tpc_vehicle_source').val() && sourceName) {
+                var s_opt = $('#tpc_vehicle_source option').filter(function() {
+                    return $(this).text().trim().toUpperCase() === String(sourceName).trim().toUpperCase();
+                });
+                if (s_opt.length > 0) {
+                    $('#tpc_vehicle_source').val(s_opt.val()).trigger('change');
+                }
+            }
+            if (!$('#tpc_vehicle_source').val()) {
+                $('#tpc_vehicle_source').val('').trigger('change');
+            }
+        }
+
         // Handle trip selection
         $(document).on('click', '.select-trip-btn', function() {
             var cnote = $(this).data('cnote');
             var customer = $(this).data('customer');
             var source = $(this).data('source');
+            var sourceName = $(this).data('source-name');
             var vehicle = $(this).data('vehicle');
             var driver = $(this).data('driver');
             var from_loc = $(this).data('from');
@@ -531,11 +553,7 @@
                 $('#tpc_customer').val('').trigger('change');
             }
             
-            if (source) {
-                $('#tpc_vehicle_source').val(source).trigger('change');
-            } else {
-                $('#tpc_vehicle_source').val('').trigger('change');
-            }
+            setVehicleSource(source, sourceName);
             
             if (vehicle) {
                 var v_opt = $('#tpc_vehicle_number option').filter(function() { 
