@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 
 # Employee Management Handler
-from .domain_handlers.ems_handler import (
+from .domain_handlers.employee_handler import (
     get_employee_count_reply,
     is_employee_count_question,
     is_employee_search_question,
@@ -251,7 +251,14 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
 
 
     # REPORTS - PRIORITY ROUTING
-    # Must execute before AMS because "customer" is also an AMS keyword.
+    # Must execute before AMS/TMS because report queries can be asked from any tab.
+    if domain != "reports" and is_report_query(message):
+        return handle_report_query(
+            message,
+            request,
+            is_admin=is_staff
+        )
+
     if domain == "reports":
         print("REPORTS PRIORITY HIT:", message)
 
