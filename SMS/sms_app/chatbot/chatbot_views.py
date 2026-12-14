@@ -562,7 +562,14 @@ def chatbot_response(request):
                     "loc_status__active_inactive": "Location Status",
                 }
 
-                for index, record in enumerate(result[:10], start=1):
+                # Display all consignment records; retain the 10-record
+                # limit for all other chatbot modules.
+                if model_name == "ConsignmentdetailInfo":
+                    display_results = result
+                else:
+                    display_results = result[:10]
+
+                for index, record in enumerate(display_results, start=1):
                     details = ", ".join(
                         f"{friendly_labels.get(key, key.replace('__', ' ').replace('_', ' ').title())}: {format_display_value(key, value)}"
                         for key, value in record.items()
@@ -572,7 +579,7 @@ def chatbot_response(request):
                     answer += f"• {details}\n"
 
                 total_count = database_result.get("count", len(result))
-                returned_count = min(len(result), 10)
+                returned_count = len(display_results)
 
                 if total_count > returned_count:
                     answer += (

@@ -225,15 +225,22 @@ def execute_query_plan(query_plan, user=None):
         # Get total matching records before applying the limit
         total_count = queryset.count()
 
-        # Apply the display limit
-        limit = min(
-            plan.get("limit", 20),
-            MAX_RESULTS
-        )
+        # Consignment shipments: display all matching records
+        if model_label == "sms_app.ConsignmentdetailInfo":
+            records = list(
+                queryset.values(*requested_fields)
+            )
 
-        records = list(
-            queryset.values(*requested_fields)[:limit]
-        )
+        else:
+            # Other models retain their existing display limit
+            limit = min(
+                plan.get("limit", 20),
+                MAX_RESULTS
+            )
+
+            records = list(
+                queryset.values(*requested_fields)[:limit]
+            )
 
         # Convert dates and special values to JSON-safe values
         records = json.loads(
