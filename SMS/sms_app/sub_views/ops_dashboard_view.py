@@ -586,18 +586,53 @@ def get_ops_dashboard_data(request):
 
     # 1. BOOKING NOTE vs VEHICLE ALLOTTED
     cancelled_enqs = p_enquiries.filter(en_status_id__in=[8, 9, 10])
-    cust_cancelled_qty = Enquirynotevehicle.objects.filter(
+    cust_cancelled_in_booking = Enquirynotevehicle.objects.filter(
         env_enquirynumber__in=cancelled_enqs
-    ).aggregate(total=Sum('env_quantity'))['total']
-    if cust_cancelled_qty is None or cust_cancelled_qty == 0:
-        cust_cancelled_qty = cancelled_enqs.count()
+    ).aggregate(total=Sum('env_quantity'))['total'] or 0
+    cust_cancelled_qty = cust_cancelled_in_booking or cancelled_enqs.count()
 
-    bva_target = max(p_booking - cust_cancelled_qty, 0)
+    bva_target = max(p_booking - cust_cancelled_in_booking, 0)
     if bva_target == 0 and p_placed > 0:
         bva_target = p_placed
     bva_actual = p_placed
     bva_unable = max(bva_target - bva_actual, 0)
     bva_pct = round((bva_actual / bva_target) * 100) if bva_target > 0 else 0
+
+    # Detailed list of Unable-to-Place Enquiries for dashboard display & modal
+    p_enq_qty_map = dict(
+        Enquirynotevehicle.objects.filter(env_enquirynumber__in=p_enquiries)
+        .values('env_enquirynumber_id')
+        .annotate(total=Sum('env_quantity'))
+        .values_list('env_enquirynumber_id', 'total')
+    )
+    p_va_cnt_map = dict(
+        p_allots.values('va_enquirynumber_id')
+        .annotate(cnt=Count('id'))
+        .values_list('va_enquirynumber_id', 'cnt')
+    )
+    unplaced_enquiries = []
+    for e in p_enquiries.exclude(en_status_id__in=[8, 9, 10]).select_related(
+        'en_customername', 'en_status', 'en_assignedto', 'en_fromlocaion', 'en_tolocation'
+    ).order_by('-en_created_at'):
+        dem_q = p_enq_qty_map.get(e.id) or 0
+        plc_q = p_va_cnt_map.get(e.id) or 0
+        if dem_q > plc_q:
+            cust_name = e.en_customername.cu_name if e.en_customername else (e.en_customer_new_name or 'N/A')
+            from_loc = e.en_fromlocaion.place_name if e.en_fromlocaion else '-'
+            to_loc = e.en_tolocation.place_name if e.en_tolocation else '-'
+            assigned_name = (e.en_assignedto.get_full_name() or e.en_assignedto.username) if e.en_assignedto else 'Unassigned'
+            created_str = timezone.localtime(e.en_created_at, local_tz).strftime('%d-%m-%Y %H:%M') if e.en_created_at else '-'
+            unplaced_enquiries.append({
+                'enquiry_no': e.en_enquirynumber or f'ENQ-{e.id}',
+                'customer': cust_name,
+                'route': f"{from_loc} -> {to_loc}",
+                'demanded': dem_q,
+                'placed': plc_q,
+                'pending': dem_q - plc_q,
+                'status': e.en_status.status_title if e.en_status else 'Open',
+                'assigned_to': assigned_name,
+                'created_at': created_str,
+            })
 
     # 2. TIME GAP BOOKING & ALLOTMENT (Local <= 2h, OS <= 6h)
     tg_target = p_placed
@@ -686,7 +721,8 @@ def get_ops_dashboard_data(request):
             'target': bva_target,
             'actual': bva_actual,
             'pct': f"{bva_pct}%",
-            'weightage': '25%'
+            'weightage': '25%',
+            'unplaced_enquiries': unplaced_enquiries
         },
         'time_gap': {
             'sla': 'Local (within 2 hours) OS (within 6 hours)',
