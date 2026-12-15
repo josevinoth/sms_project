@@ -1035,6 +1035,34 @@
         border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
+    .btn-preset-filter {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(54, 209, 255, 0.25);
+        color: #94a3b8;
+        border-radius: 5px;
+        padding: 0 0.50rem;
+        font-size: 0.65rem;
+        font-weight: 600;
+        cursor: pointer;
+        height: 26px;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
+
+    .btn-preset-filter:hover {
+        background: rgba(30, 58, 138, 0.5);
+        color: #38bdf8;
+        border-color: #38bdf8;
+    }
+
+    .btn-preset-filter.active {
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.4) 0%, rgba(56, 189, 248, 0.4) 100%);
+        color: #ffffff;
+        border-color: #38bdf8;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+        font-weight: 700;
+    }
+
     .btn-preset {
         background: rgba(14, 25, 71, 0.8);
         border: 1px solid rgba(54, 209, 255, 0.25);
@@ -1238,6 +1266,12 @@
                 <label><i class="fas fa-calendar-alt"></i> To:</label>
                 <input type="date" id="filter-to-date" value="{{ today_date }}">
             </div>
+
+            <!-- Quick Presets (Matching Ops Dashboard) -->
+            <button type="button" class="btn-preset-filter" data-preset="30d">Last 30 Days</button>
+            <button type="button" class="btn-preset-filter" data-preset="month">MTD</button>
+            <button type="button" class="btn-preset-filter" data-preset="week">This Week</button>
+            <button type="button" class="btn-preset-filter active" data-preset="today">Today</button>
         </div>
 
         <!-- KPI Scale Legend -->
@@ -2434,7 +2468,38 @@ $(document).ready(function() {
         updateDashboardData();
     });
 
+    // Quick Preset Filter Handlers (Top Bar, matching Ops Dashboard)
+    $('.btn-preset-filter').on('click', function() {
+        $('.btn-preset-filter').removeClass('active');
+        $(this).addClass('active');
+
+        const preset = $(this).data('preset');
+        const today = new Date();
+        let fromDate = new Date();
+        let toDate = new Date();
+
+        if (preset === 'today') {
+            // fromDate and toDate = today
+        } else if (preset === 'week') {
+            const dayOfWeek = today.getDay();
+            const distToMon = (dayOfWeek + 6) % 7;
+            fromDate.setDate(today.getDate() - distToMon);
+            toDate.setDate(fromDate.getDate() + 6);
+        } else if (preset === 'month') {
+            fromDate.setDate(1);
+        } else if (preset === '30d') {
+            fromDate.setDate(today.getDate() - 30);
+        }
+
+        selectedDate = new Date(toDate);
+        currentDate = new Date(toDate);
+        $('#filter-from-date').val(formatDateForInput(fromDate));
+        $('#filter-to-date').val(formatDateForInput(toDate));
+        updateDashboardData();
+    });
+
     $('#filter-from-date, #filter-to-date').on('change', function() {
+        $('.btn-preset-filter').removeClass('active');
         const fromVal = $(this).val();
         if (fromVal) {
             const parts = fromVal.split('-');
