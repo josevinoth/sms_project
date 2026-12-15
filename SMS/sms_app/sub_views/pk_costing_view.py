@@ -505,6 +505,8 @@ def load_pk_wood_description(request):
         pk_wood_description_objs = Pkwooddescription.objects.all().order_by('pk_wood_type_id', 'pk_wood_description')
     else:
         pk_wood_description_objs = Pkwooddescription.objects.filter(pk_wood_type_id__in=valid_ids).order_by('pk_wood_type_id', 'pk_wood_description')
+        if not pk_wood_description_objs.exists():
+            pk_wood_description_objs = Pkwooddescription.objects.all().order_by('pk_wood_type_id', 'pk_wood_description')
 
     wood_description = []
     wood_description_id = []

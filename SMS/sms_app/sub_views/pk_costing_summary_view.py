@@ -530,7 +530,7 @@ def pk_bvm_invoice_excel(request, invoice_id=0):
             return redirect(request.META.get('HTTP_REFERER', '/'))
             
         # For Excel, we also show the PO Dimensions specifically assigned to this job
-        job_dimensions = POdimension.objects.filter(ct_po_id=cs_po_num.id)
+        job_dimensions = POdimension.objects.filter(pod_po_num_id=cs_po_num.id)
         pod_ids = PkcostingInfo.objects.filter(**base_filter).values_list('ct_po_dimension_id', flat=True).distinct()
         invoices = POdimension.objects.filter(id__in=pod_ids)
     else:
