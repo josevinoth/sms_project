@@ -1,5 +1,6 @@
 console.log("MY BVM SCRIPT CHECK 123");
-console.log("BVM UPDATED SCRIPT LOADED - VERSION 2");
+console.log("BVM UPDATED SCRIPT LOADED - VERSION 3");
+
 document.addEventListener("DOMContentLoaded", function () {
 
     const chatbot = document.getElementById("bvmChatWindow");
@@ -21,73 +22,245 @@ document.addEventListener("DOMContentLoaded", function () {
     let selectedDomain = "ems";
 
     // Open chatbot
-chatToggle.addEventListener("click", function () {
-    chatbot.classList.add("active");
-    chatToggle.classList.add("is-hidden");
-
-    // Hide launcher
-    chatToggle.style.setProperty("display", "none", "important");
-});
+    chatToggle.addEventListener("click", function () {
+        chatbot.classList.add("active");
+        chatToggle.classList.add("is-hidden");
+        chatToggle.style.setProperty("display", "none", "important");
+    });
 
     // Close chatbot
-closeChat.addEventListener("click", function () {
-    chatbot.classList.remove("active");
-    chatToggle.classList.remove("is-hidden");
+    closeChat.addEventListener("click", function () {
+        chatbot.classList.remove("active");
+        chatToggle.classList.remove("is-hidden");
+        chatToggle.style.removeProperty("display");
+    });
 
-    // Show launcher again
-    chatToggle.style.removeProperty("display");
+
+    // ==========================================
+    // DISPLAY CHATBOT MESSAGES AND TABLES
+    // ==========================================
+
+    function addMessage(message, type) {
+
+        const div = document.createElement("div");
+
+        console.log("BVM addMessage CALLED:", message);
+
+        div.className = "message " + type;
+
+        // Display normal text and download links.
+        function appendTextWithLinks(text) {
+
+            const urlRegex =
+                /(Excel|PDF) URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)|URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)/gi;
+
+            let lastIndex = 0;
+            let match;
+
+            while ((match = urlRegex.exec(text)) !== null) {
+
+                div.appendChild(
+                    document.createTextNode(
+                        text.substring(lastIndex, match.index)
+                    )
+                );
+
+                const link = document.createElement("a");
+
+                const reportType = match[1] || "POD";
+                const reportUrl = match[2] || match[3];
+
+                link.href = reportUrl;
+                link.textContent = "⬇ Download " + reportType;
+                link.className = "report-download-btn";
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+
+                div.appendChild(link);
+
+                lastIndex = urlRegex.lastIndex;
+            }
+
+            div.appendChild(
+                document.createTextNode(text.substring(lastIndex))
+            );
+        }
+
+
+        // Convert Markdown table rows into HTML tables.
+        function createTable(rows) {
+
+            const table = document.createElement("table");
+            table.className = "chatbot-response-table";
+
+            const thead = document.createElement("thead");
+            const tbody = document.createElement("tbody");
+
+            // Create table headings.
+            const headers = rows[0]
+                .trim()
+                .replace(/^\|/, "")
+                .replace(/\|$/, "")
+                .split("|");
+
+            const headerRow = document.createElement("tr");
+
+            headers.forEach(function (cell) {
+
+                const th = document.createElement("th");
+
+                th.textContent = cell.trim();
+
+                headerRow.appendChild(th);
+
+            });
+
+            thead.appendChild(headerRow);
+
+            // Skip Markdown separator row.
+            rows.slice(2).forEach(function (row) {
+
+                const tr = document.createElement("tr");
+
+                const cells = row
+                    .trim()
+                    .replace(/^\|/, "")
+                    .replace(/\|$/, "")
+                    .split("|");
+
+                cells.forEach(function (cell) {
+
+                    const td = document.createElement("td");
+
+                    td.textContent = cell.trim().replace(/\\\|/g, "|");
+
+                    tr.appendChild(td);
+
+                });
+
+                tbody.appendChild(tr);
+
+            });
+
+            table.appendChild(thead);
+            table.appendChild(tbody);
+
+            const wrapper = document.createElement("div");
+
+            wrapper.className = "chatbot-table-wrapper";
+
+            wrapper.appendChild(table);
+
+            div.appendChild(wrapper);
+        }
+
+
+        // Separate normal text from Markdown tables.
+        const lines = String(message).split(/\r?\n/);
+
+let normalText = [];
+let tableRows = [];
+
+function flushText() {
+    if (normalText.length) {
+        appendTextWithLinks(normalText.join("\n"));
+        normalText = [];
+    }
+}
+
+function flushTable() {
+
+    if (tableRows.length >= 2) {
+
+        const headers = tableRows[0]
+            .replace(/^\|/, "")
+            .replace(/\|$/, "")
+            .split("|")
+            .map(cell => cell.trim());
+
+        const dataRows = tableRows.slice(2);
+
+        const table = document.createElement("table");
+        table.className = "chatbot-response-table";
+
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+
+        headers.forEach(function (header) {
+            const th = document.createElement("th");
+            th.textContent = header;
+            headerRow.appendChild(th);
+        });
+
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+
+        dataRows.forEach(function (row) {
+
+            const values = row
+                .replace(/^\|/, "")
+                .replace(/\|$/, "")
+                .split("|")
+                .map(cell => cell.trim().replace(/\\\|/g, "|"));
+
+            const tr = document.createElement("tr");
+
+            values.forEach(function (value) {
+                const td = document.createElement("td");
+                td.textContent = value;
+                tr.appendChild(td);
+            });
+
+            tbody.appendChild(tr);
+        });
+
+        table.appendChild(tbody);
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "chatbot-table-wrapper";
+        wrapper.appendChild(table);
+
+        flushText();
+        div.appendChild(wrapper);
+
+    } else {
+        normalText.push(...tableRows);
+    }
+
+    tableRows = [];
+}
+
+lines.forEach(function (line) {
+
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+        tableRows.push(trimmed);
+    } else {
+        if (tableRows.length) {
+            flushTable();
+        }
+
+        normalText.push(line);
+    }
+
 });
 
+flushTable();
+flushText();
 
+        chatBody.appendChild(div);
 
-function addMessage(message, type) {
-
-    const div = document.createElement("div");
-
-    console.log("BVM addMessage CALLED:", message);
-
-    div.className = "message " + type;
-
-    const urlRegex = /(Excel|PDF) URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)|URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)/gi;
-
-    let lastIndex = 0;
-    let match;
-
-    while ((match = urlRegex.exec(message)) !== null) {
-
-        div.appendChild(
-            document.createTextNode(
-                message.substring(lastIndex, match.index)
-            )
-        );
-
-        const link = document.createElement("a");
-
-        const reportType = match[1] || "POD";
-        const reportUrl = match[2] || match[3];
-
-        link.href = reportUrl;
-        link.textContent = "⬇ Download " + reportType;
-        link.className = "report-download-btn";
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-
-        div.appendChild(link);
-
-        lastIndex = urlRegex.lastIndex;
+        chatBody.scrollTop = chatBody.scrollHeight;
     }
 
-    div.appendChild(
-        document.createTextNode(
-            message.substring(lastIndex)
-        )
-    );
 
-    chatBody.appendChild(div);
-    chatBody.scrollTop = chatBody.scrollHeight;
-    }
+    // ==========================================
+    // SERVICE SELECTION
+    // ==========================================
 
-    // Service selection
     const serviceDomains = {
         "EMS": "ems",
         "FMS": "fms",
@@ -98,6 +271,7 @@ function addMessage(message, type) {
         "SMS": "sms",
         "Reports": "reports"
     };
+
 
     // Service welcome messages
     const serviceMessages = {
@@ -125,7 +299,9 @@ function addMessage(message, type) {
 
         "Reports":
             "Welcome to the Reports Management section! You can request and access POD Reports, Customer Invoice Reports, and Goods Movement / DMR Reports."
+
     };
+
 
     // Service selection event
     document.querySelectorAll("[data-service]").forEach(function (button) {
@@ -155,7 +331,11 @@ function addMessage(message, type) {
 
     });
 
-    // Send message to Django Backend
+
+    // ==========================================
+    // SEND MESSAGE TO DJANGO BACKEND
+    // ==========================================
+
     async function sendMessage() {
 
         console.log("SEND MESSAGE FUNCTION STARTED");
@@ -189,9 +369,11 @@ function addMessage(message, type) {
             });
 
             const data = await response.json();
+
             console.log("API RESPONSE DATA:", data);
             console.log("API REPLY:", data.reply);
             console.log("CHATBOT RAW REPLY:", data.reply);
+
             if (!response.ok) {
 
                 addMessage(
@@ -224,18 +406,26 @@ function addMessage(message, type) {
 
     }
 
+
     // Send button
     sendButton.addEventListener("click", function () {
-    console.log("SEND BUTTON CLICKED");
-    sendMessage();
+
+        console.log("SEND BUTTON CLICKED");
+
+        sendMessage();
+
     });
+
 
     // Enter key
     userInput.addEventListener("keydown", function (event) {
 
         if (event.key === "Enter") {
+
             event.preventDefault();
+
             sendMessage();
+
         }
 
     });

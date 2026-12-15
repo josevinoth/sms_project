@@ -1,27 +1,52 @@
-
 import re
-
 from django.urls import reverse
 from sms_app.models import TripdetailInfo
 from sms_app.sub_views.customer_enquiry_view import get_customer_context
 
-
-
 def is_report_query(message):
     message = message.lower()
+
+    # Let POD pending/missing queries reach the database chatbot
+    pod_pending_terms = [
+        "pending",
+        "missing",
+        "without",
+        "not uploaded",
+        "not available",
+        "no pod",
+        "not recorded",
+    ]
+
+    if (
+        ("pod" in message or "proof of delivery" in message)
+        and any(term in message for term in pod_pending_terms)
+    ):
+        return False
 
     report_keywords = [
         "report",
         "pod",
         "proof of delivery",
         "customer invoice",
-        "invoice",
+        "invoice document",
+        "invoice pdf",
+        "invoice excel",
+        "download invoice",
         "goods movement",
         "dmr",
     ]
 
-    return any(keyword in message for keyword in report_keywords)
+    if any(keyword in message for keyword in report_keywords):
+        return True
 
+    # Invoice request containing a trip number
+    trip_match = re.search(
+        r"\b[A-Z0-9]+(?:[-_][A-Z0-9]+)+\b",
+        message,
+        re.IGNORECASE
+    )
+
+    return "invoice" in message and bool(trip_match)
 
 def get_customer_trip(request, trip_number, is_admin=False):
 
@@ -88,7 +113,17 @@ def handle_report_query(message, request, is_admin=False):
 
 
     # Customer Invoice Documents
-    if "invoice" in message:
+    # Customer Invoice Documents
+    if (
+            any(term in message for term in [
+                "customer invoice",
+                "invoice document",
+                "invoice pdf",
+                "invoice excel",
+                "download invoice",
+            ])
+            or ("invoice" in message and trip_number)
+    ):
 
         if not trip_number:
             return "Please provide the trip number for the invoice documents."

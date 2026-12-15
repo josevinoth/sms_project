@@ -524,16 +524,15 @@ button#bvmChatToggle.bvm-chat-launcher {
 
     background: linear-gradient(135deg, #06b6d4, #2563eb, #4f46e5) !important;
 
-    box-shadow:
-        0 0 15px rgba(6, 182, 212, 0.6),
-        0 0 30px rgba(37, 99, 235, 0.4) !important;
+    box-shadow: 0 0 15px rgba(6, 182, 212, 0.6),
+    0 0 30px rgba(37, 99, 235, 0.4) !important;
+}
 
     cursor: pointer !important;
     z-index: 10000 !important;
 
     animation: bvmLauncherPulse 2.5s ease-in-out infinite !important;
 }
-
 /* Launcher icon */
 .bvm-launcher-icon {
     display: block;
@@ -682,19 +681,15 @@ button#bvmChatToggle .bvm-status-dot {
 
 button#bvmChatToggle.bvm-chat-toggle.bvm-chat-launcher {
     position: fixed !important;
-
     right: 25px !important;
     bottom: 25px !important;
-
     width: 64px !important;
     height: 64px !important;
     min-width: 64px !important;
     min-height: 64px !important;
-
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-
     padding: 0 !important;
 
     background: linear-gradient(
@@ -710,6 +705,11 @@ button#bvmChatToggle.bvm-chat-toggle.bvm-chat-launcher {
     box-shadow:
         0 0 15px rgba(6, 182, 212, 0.65),
         0 0 30px rgba(37, 99, 235, 0.45) !important;
+
+    overflow: visible !important;
+    z-index: 10000 !important;
+}
+
 /* Report Download Buttons */
 .report-download-btn {
     display: inline-flex;
@@ -736,11 +736,6 @@ button#bvmChatToggle.bvm-chat-toggle.bvm-chat-launcher {
     box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
 }
 
-
-    overflow: visible !important;
-    z-index: 10000 !important;
-}
-
 /* Speech bubble icon */
 button#bvmChatToggle .bvm-launcher-icon {
     display: block !important;
@@ -749,7 +744,6 @@ button#bvmChatToggle .bvm-launcher-icon {
     position: relative !important;
     z-index: 2 !important;
 }
-
 /* Online indicator */
 button#bvmChatToggle .bvm-status-dot {
     display: block !important;
@@ -834,5 +828,123 @@ button#bvmChatToggle.bvm-chat-launcher.is-hidden {
 
         right: 15px !important;
         bottom: 15px !important;
+    }
+}
+
+/* =========================================
+   BVM CHATBOT - TABLE READABILITY
+========================================= */
+
+/* Give chatbot more space on desktop */
+/* Chatbot window width override */
+.bvm-chat-window#bvmChatWindow {
+    width: 500px !important;
+    max-width: calc(100vw - 30px) !important;
+}
+/* Improve bot message space */
+#bvmChatBody .bot-message {
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Table scrolling area */
+.chatbot-table-wrapper {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    margin-top: 10px;
+    border-radius: 8px;
+    scrollbar-width: thin;
+}
+
+/* Table layout */
+.chatbot-response-table {
+    width: 100%;
+    min-width: 420px;
+    border-collapse: collapse;
+    table-layout: auto;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* Table headings */
+.chatbot-response-table th {
+    background: #1769e0;
+    color: #ffffff;
+    padding: 11px 9px;
+    text-align: left;
+    font-weight: 700;
+    white-space: normal;
+    min-width: 75px;
+}
+
+/* Table values */
+.chatbot-response-table td {
+    padding: 10px 9px;
+    border-bottom: 1px solid #405574;
+    color: #ffffff;
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+    min-width: 75px;
+}
+
+/* Alternate row backgrounds */
+.chatbot-response-table tbody tr:nth-child(even) {
+    background: #304763;
+}
+
+.chatbot-response-table tbody tr:nth-child(odd) {
+    background: #263955;
+}
+
+/* Highlight rows on hover */
+.chatbot-response-table tbody tr:hover {
+    background: #36577d;
+}
+
+/* Keep chatbot responsive */
+@media (max-width: 600px) {
+    #bvmChatWindow {
+        width: calc(100vw - 24px);
+        right: 12px;
+    }
+
+    #bvmChatBody .bot-message {
+        padding: 9px;
+    }
+
+    .chatbot-response-table {
+        font-size: 11px;
+    }
+}
+/* BVM Assistant - Improved Chatbot Width */
+
+.bvm-chat-window#bvmChatWindow {
+    width: 500px !important;
+    max-width: calc(100vw - 30px) !important;
+}
+
+/* Responsive width for smaller screens */
+@media (max-width: 600px) {
+    .bvm-chat-window#bvmChatWindow {
+        width: calc(100vw - 24px) !important;
+        right: 12px !important;
+    }
+}
+/* Permanent BVM chatbot width fix */
+
+#bvmChatWindow {
+    width: 500px !important;
+    max-width: calc(100vw - 30px) !important;
+    flex-shrink: 0 !important;
+}
+
+@media (max-width: 600px) {
+    #bvmChatWindow {
+        width: calc(100vw - 24px) !important;
+        max-width: calc(100vw - 24px) !important;
+        right: 12px !important;
     }
 }
