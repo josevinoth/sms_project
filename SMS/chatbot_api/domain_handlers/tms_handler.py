@@ -13,7 +13,7 @@ from sms_app.models import (
     driver_settlement_info,
     EnquirynoteInfo,
 )
-
+from datetime import datetime
 
 # --------------------------------------------------
 # COMMON QUERYSETS
@@ -88,8 +88,7 @@ def get_tms_general_info():
         "consignment tracking, trip approvals and driver settlements."
     )
 
-
-# --------------------------------------------------
+ # --------------------------------------------------
 # COUNT FUNCTIONS
 # --------------------------------------------------
 
@@ -150,13 +149,13 @@ def get_tms_count_reply(message):
         count = driver_settlement_info.objects.count()
         return f"Total driver settlement records: {count}."
 
-    # Trip count
-    if re.search(r"\btrips?\b", message):
+    # Simple total trip count only
+    if re.search(
+            r"^\s*(what is the )?(total|overall)\s+trips?\s*(count|records)?[?.!]*\s*$",
+            message
+    ):
         count = TripdetailInfo.objects.count()
         return f"Total trip records: {count}."
-
-    return None
-
 
 # --------------------------------------------------
 # TRIP STATUS SUMMARY
@@ -179,6 +178,35 @@ def get_trip_status_summary():
 
     return "\n".join(result)
 
+# --------------------------------------------------
+# LATEST TRIPS
+# --------------------------------------------------
+
+def get_latest_trips_reply(limit=10):
+
+    trips = get_trip_queryset().order_by(
+        "-tr_created_at",
+        "-id"
+    )[:limit]
+
+    if not trips:
+        return "No trip records found."
+
+    result = [
+        f"Latest {len(trips)} trips from database:"
+    ]
+
+    for index, trip in enumerate(trips, start=1):
+        result.append(
+            f"\n{index}. Trip Number: {trip.tr_tripnumber or 'N/A'}\n"
+            f"   Driver: {trip.tr_drivername or 'N/A'}\n"
+            f"   Vehicle: {trip.tr_vehiclenumber or 'N/A'}\n"
+            f"   Departure Date: {trip.tr_departeddate or 'N/A'}\n"
+            f"   From: {trip.tr_departedlocation or 'N/A'}\n"
+            f"   To: {trip.tr_reportedlocation or 'N/A'}"
+        )
+
+    return "\n".join(result)
 
 # --------------------------------------------------
 # TRIP DETAILS SEARCH
@@ -621,6 +649,74 @@ def handle_tms_query(message, is_staff=False):
                 "individual TMS records."
             )
 
+    # Trips between date range
+    date_match = re.search(
+        r"trips?\s+from\s+([a-z]+\s+\d{1,2})"
+        r"(?:,?\s*(\d{4}))?\s+to\s+"
+        r"([a-z]+\s+\d{1,2})(?:,?\s*(\d{4}))?",
+        message_lower
+    )
+
+    if date_match:
+        if not is_staff:
+            return (
+                "Sorry, you do not have permission to view "
+                "individual trip records."
+            )
+
+        from datetime import datetime
+
+        start_text = date_match.group(1)
+        start_year = date_match.group(2)
+
+        end_text = date_match.group(3)
+        end_year = date_match.group(4)
+
+        if not start_year or not end_year:
+            return "Which year would you like to check?"
+
+        try:
+            start_date = datetime.strptime(
+                f"{start_text} {start_year}",
+                "%B %d %Y"
+            ).date()
+
+            end_date = datetime.strptime(
+                f"{end_text} {end_year}",
+                "%B %d %Y"
+            ).date()
+
+        except ValueError:
+            return "Please provide valid dates."
+
+        if start_date > end_date:
+            return "Start date should not be after end date."
+
+        trips = get_trip_queryset().filter(
+            tr_departeddate__date__range=(start_date, end_date)
+        ).order_by("-tr_departeddate")
+
+        total = trips.count()
+
+        if total == 0:
+            return "No trips found for the given date range."
+
+        result = [
+            f"Trips from {start_date} to {end_date}:"
+        ]
+
+        for index, trip in enumerate(trips[:50], start=1):
+            result.append(
+                f"\n{index}. Trip Number: {trip.tr_tripnumber or 'N/A'}"
+                f"\n   Departure Date: {trip.tr_departeddate or 'N/A'}"
+            )
+
+        result.append(
+            f"\nFound {total} matching records. "
+            f"Showing up to 50 records."
+        )
+
+        return "\n".join(result)
     # Individual trip search - BEFORE counts
     if any(word in message_lower for word in [
         "trip details",
@@ -662,6 +758,22 @@ def handle_tms_query(message, is_staff=False):
             return reply
 
 
+    # Latest trips list
+    if re.search(
+        r"\b(last|latest|recent)\s+\d*\s*trips?\b",
+        message_lower
+    ):
+        if not is_staff:
+            return (
+                "Sorry, you do not have permission to view "
+                "individual trip records."
+            )
+
+        match = re.search(r"\b(\d+)\s+trips?\b", message_lower)
+        limit = int(match.group(1)) if match else 10
+        limit = min(limit, 50)
+
+        return get_latest_trips_reply(limit)
     # Individual vehicle allocation search
     if any(word in message_lower for word in [
         "vehicle allocation",

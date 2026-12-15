@@ -4,8 +4,14 @@ import re
 from django.urls import reverse
 from sms_app.models import TripdetailInfo
 from sms_app.sub_views.customer_enquiry_view import get_customer_context
-
-
+from urllib.parse import urlencode
+from sms_app.models import CustomerInfo
+from sms_app.sub_views.dmr_report_view import (
+    BASE_DMR_Q,
+    apply_dmr_date_filter,
+)
+from sms_app.models import TransInvoiceInfo
+from datetime import datetime
 
 def is_report_query(message):
     message = message.lower()
@@ -102,6 +108,31 @@ def handle_report_query(message, request, is_admin=False):
         if not trip:
             return "Trip not found or you don't have access to this trip."
 
+        customer_id = (
+            trip.tr_enquirynumber.en_customername_id
+            if trip.tr_enquirynumber else None
+        )
+
+        invoice_numbers = TransInvoiceInfo.objects.filter(
+            ti_trip_id=trip.id,
+            ti_customer_id=customer_id,
+            is_woh=True
+        ).exclude(
+            ti_inv_no__isnull=True
+        ).exclude(
+            ti_inv_no=""
+        ).values_list(
+            "ti_inv_no", flat=True
+        ).distinct()
+
+        has_invoice = TransInvoiceInfo.objects.filter(
+            ti_inv_no__in=invoice_numbers,
+            ti_customer_id=customer_id,
+            is_woh=False
+        ).exists()
+
+        if not has_invoice:
+            return f"No customer invoice found for {trip.tr_tripnumber}."
         invoice_pdf_url = reverse(
             "chatbot_download_invoice_pdf",
             kwargs={"trip_num": trip.tr_tripnumber}
@@ -123,40 +154,119 @@ def handle_report_query(message, request, is_admin=False):
         )
 
 
-
     # Goods Movement / DMR Report
 
     if "goods movement" in message or "dmr" in message:
 
-        if not trip_number:
-            return "Please provide the trip number to view the DMR report."
-
-        trip = get_customer_trip(
-            request,
-            trip_number,
-            is_admin=is_admin
+        # Check for date-range DMR first
+        dates = re.findall(
+            r"\b\d{4}-\d{2}-\d{2}\b",
+            original_message
         )
 
-        if not trip:
-            return "Trip not found or you don't have access to this trip."
-        dmr_excel_url = reverse(
-            "chatbot_download_dmr",
-            kwargs={"trip_id": trip.id}
-        )
-        return (
-            f"DMR Excel report found for {trip_number}.\n"
-            f"Excel URL: {dmr_excel_url}"
-        )
-        print("NEW DMR HANDLER EXECUTED")
-        print("EXCEL URL:", dmr_excel_url)
-        print("PDF URL:", dmr_pdf_url)
-        return (
-            f"DMR report found for {trip_number}.\n"
-            f"Excel URL: {dmr_excel_url}\n"
-            f"PDF URL: {dmr_pdf_url}"
-        )
-    return (
-        "Reports Service supports POD Reports, "
-        "Customer Invoice Documents and Goods Movement / DMR Reports. "
-        "Please specify which report you need."
-    )
+
+        if len(dates) >= 2:
+
+            from_date = dates[0]
+            to_date = dates[1]
+
+            # Validate dates
+            try:
+                start_date = datetime.strptime(
+                    from_date, "%Y-%m-%d"
+                ).date()
+
+                end_date = datetime.strptime(
+                    to_date, "%Y-%m-%d"
+                ).date()
+
+            except ValueError:
+                return "Invalid date format. Please use YYYY-MM-DD."
+
+            if start_date > end_date:
+                return "From date cannot be later than To date."
+
+            params = {
+                "from_date": from_date,
+                "to_date": to_date,
+            }
+
+            # Identify customer
+            if is_admin:
+
+                customer_match = re.search(
+                    r"\bfor\s+(.+?)\s+from\s+\d{4}-\d{2}-\d{2}",
+                    original_message,
+                    re.IGNORECASE
+                )
+
+                if not customer_match:
+                    return (
+                        "Please specify the customer name. "
+                        "Example: Show DMR for ABC Customer "
+                        "from 2026-12-01 to 2026-12-10."
+                    )
+
+                customer_name = customer_match.group(1).strip()
+
+                customers = CustomerInfo.objects.filter(
+                    cu_name__iexact=customer_name
+                )
+
+                if not customers.exists():
+                    return f"Customer '{customer_name}' not found."
+
+                if customers.count() > 1:
+                    return "Multiple customers found. Please specify the exact customer name."
+
+                customer_obj = customers.first()
+                dept_id = None
+
+                params["customer_id"] = customer_obj.id
+
+            else:
+                customer_obj, department, is_lp, agent_name = (
+                    get_customer_context(request)
+                )
+
+                if not customer_obj:
+                    return "Customer account not found."
+
+                dept_id = department.id if department else None
+
+            # Check whether DMR records exist
+            trips = TripdetailInfo.objects.filter(
+                BASE_DMR_Q,
+                tr_enquirynumber__en_customername_id=customer_obj.id
+            )
+
+            if dept_id:
+                trips = trips.filter(
+                    tr_enquirynumber__en_customerdepartment_id=dept_id
+                )
+
+            trips = apply_dmr_date_filter(
+                trips,
+                from_date_str=from_date,
+                to_date_str=to_date
+            )
+
+            if not trips.exists():
+                return (
+                    f"No DMR records found for {customer_obj.cu_name} "
+                    f"between {from_date} and {to_date}. "
+                    "Please try another date range."
+                )
+
+            # Records exist - create download URL
+            dmr_url = (
+                reverse("chatbot_download_dmr_by_date")
+                + "?"
+                + urlencode(params)
+            )
+
+            return (
+                f"DMR Excel report for {customer_obj.cu_name} "
+                f"from {from_date} to {to_date} is ready.\n"
+                f"Excel URL: {dmr_url}"
+            )

@@ -23,4 +23,21 @@ urlpatterns = [
     views.chatbot_download_invoice_excel,
     name="chatbot_download_invoice_excel"
     ),
+    path(
+    "reports/dmr/<int:trip_id>/",
+    views.chatbot_download_dmr,
+    name="chatbot_download_dmr"
+    ),
+    path(
+    "reports/dmr/date-range/",
+    views.chatbot_download_dmr_by_date,
+    name="chatbot_download_dmr_by_date"
+    ),
+    path(
+    "history/",
+    views.chatbot_chat_history,
+    name="chatbot_chat_history"
+    ),
+
+
 ]
