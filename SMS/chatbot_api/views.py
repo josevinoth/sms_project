@@ -46,6 +46,19 @@ from openpyxl.styles import Font
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
 
+from sms_app.models import CustomerInfo
+from sms_app.sub_views.customer_enquiry_view import get_customer_context
+
+from sms_app.sub_views.dmr_report_view import (
+    BASE_DMR_Q,
+    DMR_EFFECTIVE_DATE_EXPR,
+    apply_dmr_date_filter,
+    build_dmr_excel_workbook,
+)
+from chatbot_api.models import ChatHistory
+from django.views.decorators.http import require_GET
+from .models import ChatHistory, ChatConversation
+
 # All supported domains
 DOMAIN_NAMES = {
     "ams": "Asset Management System",
@@ -353,6 +366,22 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
         if tms_reply is not None:
             return tms_reply
 
+    # Explicit TMS enquiry queries should not be handled by SMS
+    message_lower = message.lower()
+
+    is_tms_enquiry = (
+            "tms" in message_lower
+            and any(word in message_lower for word in ["enquiry", "enquiries"])
+    )
+
+    is_tms_enquiry_followup = (
+            request.session.get("chatbot_last_model") == "sms_app.EnquirynoteInfo"
+            and any(
+        word in message_lower.split()
+        for word in ["their", "them", "those", "these"]
+    )
+    )
+
     # 6. SMS - Shipment Management System
     sms_keywords = [
         "consignment goods",
@@ -376,8 +405,10 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
         "how many consignment goods",
     ]
 
-    if domain == "sms" or any(
+    if not (is_tms_enquiry or is_tms_enquiry_followup) and (
+            domain == "sms" or any(
         keyword in message for keyword in sms_keywords
+    )
     ):
         sms_reply = handle_sms_query(message, is_staff=is_staff)
 
@@ -514,39 +545,55 @@ def get_user_admin_permission(user):
 
 
 # Chatbot API
+
 @csrf_exempt
 @require_POST
 def chatbot_response(request):
-
     try:
-
-        # Authentication check
         if not request.user.is_authenticated:
-
-            return JsonResponse({
-                "reply": "Please log in to use the chatbot."
-            }, status=401)
+            return JsonResponse(
+                {"reply": "Please log in to use the chatbot."},
+                status=401
+            )
 
         data = json.loads(request.body)
 
         message = data.get("message", "").strip()
         domain = data.get("domain", "").strip()
+        conversation_id = data.get("conversation_id")
 
         domain = normalize_domain(domain)
 
         if not message:
-
-            return JsonResponse({
-                "reply": "Please enter a message."
-            }, status=400)
+            return JsonResponse(
+                {"reply": "Please enter a message."},
+                status=400
+            )
 
         if domain not in DOMAIN_NAMES:
+            return JsonResponse(
+                {"reply": "Invalid domain. Please select a valid domain."},
+                status=400
+            )
 
-            return JsonResponse({
-                "reply": "Invalid domain. Please select a valid domain."
-            }, status=400)
+        # Get existing conversation, if provided
+        conversation = None
 
-        # Django + BVM Admin permission
+        if conversation_id not in (None, ""):
+            try:
+                conversation = ChatConversation.objects.filter(
+                    id=conversation_id,
+                    user=request.user
+                ).first()
+            except (ValueError, TypeError):
+                conversation = None
+
+            if not conversation:
+                return JsonResponse(
+                    {"reply": "Conversation not found."},
+                    status=404
+                )
+
         is_staff = get_user_admin_permission(request.user)
 
         reply = get_domain_reply(
@@ -555,29 +602,35 @@ def chatbot_response(request):
             is_staff=is_staff,
             request=request
         )
-        # Layer 2: Dynamic AI Text-to-ORM pipeline (Nomic + Gemma + query_validator)
+
+        # Layer 2: Dynamic AI pipeline fallback
         if reply is None and is_staff:
             try:
-                from sms_app.chatbot.chatbot_views import chatbot_response as ai_chatbot_response
+                from sms_app.chatbot.chatbot_views import (
+                    chatbot_response as ai_chatbot_response
+                )
+
                 ai_http_resp = ai_chatbot_response(request)
+
                 if ai_http_resp.status_code == 200:
-                    ai_payload = json.loads(ai_http_resp.content.decode("utf-8"))
+                    ai_payload = json.loads(
+                        ai_http_resp.content.decode("utf-8")
+                    )
+
                     ai_answer = ai_payload.get("answer", "")
+
                     if ai_answer and not ai_answer.startswith((
                         "I'm sorry, I couldn't understand",
                         "Something went wrong.",
                     )):
                         reply = ai_answer
+
             except Exception as ai_error:
                 print("AI Query Pipeline Fallback Error:", ai_error)
 
-        # Layer 3: General Ollama response with session conversation memory
+        # Layer 3: Ollama fallback with session memory
         if reply is None:
-
-            history = request.session.get(
-                "bvm_chat_history",
-                []
-            )
+            history = request.session.get("bvm_chat_history", [])
 
             if not isinstance(history, list):
                 history = []
@@ -588,15 +641,12 @@ def chatbot_response(request):
                 history
             )
 
-            if not reply.startswith(
-                (
-                    "I'm unable to connect",
-                    "Unable to connect",
-                    "The AI assistant is taking longer",
-                    "The AI assistant encountered"
-                )
-            ):
-
+            if not reply.startswith((
+                "I'm unable to connect",
+                "Unable to connect",
+                "The AI assistant is taking longer",
+                "The AI assistant encountered"
+            )):
                 history.append({
                     "role": "user",
                     "content": message
@@ -608,33 +658,50 @@ def chatbot_response(request):
                 })
 
                 request.session["bvm_chat_history"] = history[-10:]
-
                 request.session.modified = True
-
 
         print("========== FINAL CHATBOT REPLY ==========")
         print(reply)
         print("==========================================")
 
+        # Create a new conversation if no existing conversation
+        if conversation is None:
+            conversation = ChatConversation.objects.create(
+                user=request.user,
+                title=message[:60] or "New Chat"
+            )
+
+        # Save the message pair under the conversation
+        ChatHistory.objects.create(
+            conversation=conversation,
+            user=request.user,
+            user_message=message,
+            bot_reply=reply
+        )
+
+        # Update conversation's latest activity time
+        conversation.save()
+
         return JsonResponse({
             "reply": reply,
             "domain": domain,
-            "domain_name": DOMAIN_NAMES[domain]
+            "domain_name": DOMAIN_NAMES[domain],
+            "conversation_id": conversation.id
         })
 
     except json.JSONDecodeError:
-
-        return JsonResponse({
-            "reply": "Invalid JSON request."
-        }, status=400)
+        return JsonResponse(
+            {"reply": "Invalid JSON request."},
+            status=400
+        )
 
     except Exception as error:
-
         print("Chatbot Error:", error)
 
-        return JsonResponse({
-            "reply": "Something went wrong. Please try again."
-        }, status=500)
+        return JsonResponse(
+            {"reply": "Something went wrong. Please try again."},
+            status=500
+        )
 
 
 
@@ -776,6 +843,165 @@ def chatbot_download_dmr(request, trip_id):
     )
     response["Content-Disposition"] = (
         f'attachment; filename="DMR_{filename}.xlsx"'
+    )
+
+    return response
+
+@login_required
+def chatbot_download_dmr_by_date(request):
+
+    from datetime import datetime
+    from sms_app.models import CustomerdepartmentInfo
+    from sms_app.sub_views.customer_enquiry_view import get_customer_context
+    from sms_app.sub_views.dmr_report_view import (
+        BASE_DMR_Q,
+        DMR_EFFECTIVE_DATE_EXPR,
+        apply_dmr_date_filter,
+        build_dmr_excel_workbook,
+    )
+
+    # Get date range
+    from_date = request.GET.get("from_date", "").strip()
+    to_date = request.GET.get("to_date", "").strip()
+
+    if not from_date or not to_date:
+        return HttpResponse(
+            "Please provide both from_date and to_date.",
+            status=400
+        )
+
+    try:
+        start_date = datetime.strptime(from_date, "%Y-%m-%d").date()
+        end_date = datetime.strptime(to_date, "%Y-%m-%d").date()
+    except ValueError:
+        return HttpResponse(
+            "Invalid date format. Use YYYY-MM-DD.",
+            status=400
+        )
+
+    if start_date > end_date:
+        return HttpResponse(
+            "From date cannot be later than To date.",
+            status=400
+        )
+
+    # Identify customer
+    is_admin = get_user_admin_permission(request.user)
+
+    if is_admin:
+        customer_id = request.GET.get("customer_id")
+
+        if not customer_id:
+            return HttpResponse(
+                "Customer selection is required for admin.",
+                status=400
+            )
+
+        customer_obj = CustomerInfo.objects.filter(
+            id=customer_id
+        ).first()
+
+    else:
+        customer_obj, department, is_lp, agent_name = (
+            get_customer_context(request)
+        )
+
+    if not customer_obj:
+        return HttpResponse(
+            "Customer not found or you don't have access.",
+            status=403
+        )
+
+    # Optional department filter
+    dept_id = None
+    dept_name = "Transport"
+
+    if not is_admin:
+        dept_id = department.id if department else None
+    else:
+        dept_id = request.GET.get("dept_id") or None
+
+    if dept_id:
+        dept_obj = CustomerdepartmentInfo.objects.filter(
+            id=dept_id
+        ).first()
+
+        if not dept_obj:
+            return HttpResponse(
+                "Invalid customer department.",
+                status=400
+            )
+
+        dept_id = dept_obj.id
+        dept_name = dept_obj.ct_customerdepartment
+    # Build the same base queryset as website DMR
+    trips = TripdetailInfo.objects.filter(
+        BASE_DMR_Q,
+        tr_enquirynumber__en_customername_id=customer_obj.id
+    ).select_related(
+        "tr_enquirynumber",
+        "tr_enquirynumber__en_customername",
+        "tr_enquirynumber__en_customerdepartment",
+        "tr_enquirynumber__en_fromlocaion",
+        "tr_enquirynumber__en_tolocation",
+        "tr_consignmentnumber",
+        "tr_departedlocation",
+        "tr_reportedlocation",
+        "tc_financestatus"
+    ).order_by(
+        DMR_EFFECTIVE_DATE_EXPR.asc(nulls_last=True)
+    )
+
+    if dept_id:
+        trips = trips.filter(
+            tr_enquirynumber__en_customerdepartment_id=dept_id
+        )
+
+    # Apply existing DMR effective-date logic
+    trips = apply_dmr_date_filter(
+        trips,
+        from_date_str=from_date,
+        to_date_str=to_date
+    )
+
+    # No pagination: fetch every matching record
+    trips = list(trips)
+
+    if not trips:
+        return HttpResponse(
+            "No DMR records found for the selected customer and date range.",
+            status=404
+        )
+
+    # Generate Excel using the existing workbook builder
+    wb, template_key = build_dmr_excel_workbook(
+        customer_obj=customer_obj,
+        dept_id=dept_id,
+        dept_name=dept_name,
+        from_loc=None,
+        to_loc=None,
+        trips=trips
+    )
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    filename = (
+        f"DMR_{customer_obj.cu_nameshort or customer_obj.cu_name}_"
+        f"{from_date}_to_{to_date}.xlsx"
+    ).replace("/", "_").replace(" ", "_")
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        )
+    )
+
+    response["Content-Disposition"] = (
+        f'attachment; filename="{filename}"'
     )
 
     return response
@@ -1116,3 +1342,67 @@ def chatbot_download_invoice_excel(request, trip_num):
     )
 
     return response
+
+
+# Chat History API
+@require_GET
+def chatbot_chat_history(request):
+
+    if not request.user.is_authenticated:
+        return JsonResponse({
+            "reply": "Please log in to view chat history."
+        }, status=401)
+
+    conversation_id = request.GET.get("conversation_id")
+
+    # Mode 1: Load messages from one selected conversation
+    if conversation_id:
+
+        try:
+            conversation = ChatConversation.objects.get(
+                id=conversation_id,
+                user=request.user
+            )
+        except (ChatConversation.DoesNotExist, ValueError, TypeError):
+            return JsonResponse({
+                "reply": "Conversation not found."
+            }, status=404)
+
+        chats = ChatHistory.objects.filter(
+            user=request.user,
+            conversation=conversation
+        ).order_by("created_at")
+
+        history = [
+            {
+                "user_message": chat.user_message,
+                "bot_reply": chat.bot_reply,
+                "created_at": chat.created_at.isoformat()
+            }
+            for chat in chats
+        ]
+
+        return JsonResponse({
+            "conversation_id": conversation.id,
+            "title": conversation.title,
+            "history": history
+        })
+
+    # Mode 2: Load conversation list
+    conversations = ChatConversation.objects.filter(
+        user=request.user
+    ).order_by("-updated_at")
+
+    conversation_list = [
+        {
+            "id": conversation.id,
+            "title": conversation.title,
+            "created_at": conversation.created_at.isoformat(),
+            "updated_at": conversation.updated_at.isoformat()
+        }
+        for conversation in conversations
+    ]
+
+    return JsonResponse({
+        "conversations": conversation_list
+    })
