@@ -534,11 +534,7 @@ button#bvmChatToggle.bvm-chat-launcher {
     0 0 30px rgba(37, 99, 235, 0.4) !important;
 }
 
-    cursor: pointer !important;
-    z-index: 10000 !important;
 
-    animation: bvmLauncherPulse 2.5s ease-in-out infinite !important;
-}
 
 /* Launcher icon */
 .bvm-launcher-icon {
@@ -748,9 +744,6 @@ button#bvmChatToggle.bvm-chat-toggle.bvm-chat-launcher {
 }
 
 
-    overflow: visible !important;
-    z-index: 10000 !important;
-}
 
 /* Speech bubble icon */
 button#bvmChatToggle .bvm-launcher-icon {
