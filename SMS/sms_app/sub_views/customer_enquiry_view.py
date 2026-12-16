@@ -1888,7 +1888,7 @@ def customer_enquiry_list(request):
             if trip and (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or (trip.tr_tripnumber and trip.tr_tripnumber in _closed_trip_numbers)):
                 is_delivered = True
 
-            track_link = ''
+            track_link = (trip.tr_track_link or '').strip() if trip else ''
 
             pod_trip_id = None
             if trip and is_delivered:

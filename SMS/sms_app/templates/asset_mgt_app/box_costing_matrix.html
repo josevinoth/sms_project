@@ -1455,7 +1455,7 @@
         if (codeUpper.startsWith('AF') || codeUpper.startsWith('AL') || nameUpper.includes('ALU') || nameUpper.includes('BARRIER FOIL') ||
             codeUpper.startsWith('VCA') || codeUpper.startsWith('VCI') || nameUpper.includes('VCI') ||
             codeUpper.startsWith('AB') || nameUpper.includes('AIR BUBBLE') ||
-            codeUpper.startsWith('F10') || nameUpper.includes('FOAM 10') || nameUpper.includes('EPE FOAM 10')) {
+            /^F\d+/.test(codeUpper) || codeUpper.startsWith('EF') || nameUpper.includes('FOAM')) {
             return parseFloat(surfaceAreaSqft.toFixed(5));
         }
 
