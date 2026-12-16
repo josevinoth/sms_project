@@ -134,8 +134,14 @@ def get_tms_count_reply(message):
         count = Vehicle_allotmentInfo.objects.count()
         return f"Total vehicle allocation records: {count}."
 
-    # Consignment count
-    if re.search(r"\bconsignments?\b", message):
+    # Consignment count - only for explicit count questions
+    if (
+            re.search(r"\bconsignments?\b", message)
+            and re.search(
+        r"\b(how many|count|total|number of)\b",
+        message
+    )
+    ):
         count = ConsignmentdetailInfo.objects.count()
         return f"Total consignment records: {count}."
 
@@ -411,6 +417,23 @@ def search_enquiry(message):
 def handle_tms_query(message, is_staff=False):
 
     message_lower = message.lower().strip()
+    # Allow POD pending/missing queries to reach the database chatbot
+    pod_pending_terms = [
+        "pending",
+        "missing",
+        "without",
+        "not uploaded",
+        "not available",
+        "no pod",
+        "not recorded",
+    ]
+
+    if (
+        ("pod" in message_lower or "proof of delivery" in message_lower)
+        and any(term in message_lower for term in pod_pending_terms)
+    ):
+        print("POD PENDING QUERY: Bypassing TMS handler")
+        return None
 
     # General TMS information
     if any(word in message_lower for word in [
@@ -806,8 +829,6 @@ def handle_tms_query(message, is_staff=False):
         return count_reply
 
     return None
-
-
 
 def get_vehicle_availability_counts():
 

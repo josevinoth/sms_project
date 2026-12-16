@@ -366,6 +366,22 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
         if tms_reply is not None:
             return tms_reply
 
+    # Explicit TMS enquiry queries should not be handled by SMS
+    message_lower = message.lower()
+
+    is_tms_enquiry = (
+            "tms" in message_lower
+            and any(word in message_lower for word in ["enquiry", "enquiries"])
+    )
+
+    is_tms_enquiry_followup = (
+            request.session.get("chatbot_last_model") == "sms_app.EnquirynoteInfo"
+            and any(
+        word in message_lower.split()
+        for word in ["their", "them", "those", "these"]
+    )
+    )
+
     # 6. SMS - Shipment Management System
     sms_keywords = [
         "consignment goods",
@@ -389,8 +405,10 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
         "how many consignment goods",
     ]
 
-    if domain == "sms" or any(
+    if not (is_tms_enquiry or is_tms_enquiry_followup) and (
+            domain == "sms" or any(
         keyword in message for keyword in sms_keywords
+    )
     ):
         sms_reply = handle_sms_query(message, is_staff=is_staff)
 

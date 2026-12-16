@@ -8,7 +8,9 @@ from .relationship_resolver import build_relationship_graph
 ALLOWED_OPERATIONS = {
     "list",
     "count",
-    "aggregate"
+    "aggregate",
+    "pod_pending",
+    "invoice_pending"
 }
 
 # Allowed filter lookups

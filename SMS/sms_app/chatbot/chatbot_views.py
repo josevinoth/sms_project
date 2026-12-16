@@ -1,3 +1,4 @@
+import re
 import json
 from datetime import datetime
 from django.http import JsonResponse
@@ -24,6 +25,7 @@ CONTEXT_NAMES = {
     "sms_app.EnquirynoteInfo": "TMS enquiries",
     "sms_app.Vehicle_allotmentInfo": "vehicle allotments",
     "sms_app.Enquirynotevehicle": "enquiry vehicles",
+    "sms_app.ConsignmentdetailInfo": "consignments",
 }
 
 
@@ -47,7 +49,11 @@ MODEL_KEYWORDS = [
     "fleet",
     "allotment", "allotments",
     "transport",
-    "driver"
+    "driver",
+    # Consignment keywords
+    "consignment", "consignments",
+    "consignor", "consignors",
+    "shipment", "shipments",
 ]
 
 
@@ -101,6 +107,13 @@ def resolve_followup_question(request, question):
     ):
         return "unassigned assets " + question
 
+    # Case 2: Follow-up referring to previous TMS enquiries.
+    if (
+        last_model == "sms_app.EnquirynoteInfo"
+        and has_reference
+    ):
+        return "TMS enquiries " + question
+
     # Case 2: Follow-up does not mention the previous model.
     # Example: How many are unassigned?
     if last_model and not has_model_keyword:
@@ -137,23 +150,96 @@ def format_count_answer(model_name, count, question):
     return f"There are {count} {name}."
 
 
-def format_list_answer(results):
+def format_table_answer(results, friendly_labels=None):
     if not results:
         return "No matching records were found."
 
-    lines = []
+    friendly_labels = friendly_labels or {}
+
+    fields = list(results[0].keys())
+
+    headers = ["S.No."] + [
+        format_field_label(field, friendly_labels)
+        for field in fields
+    ]
+
+    table = [
+        "| " + " | ".join(headers) + " |",
+        "| " + " | ".join(["---"] * len(headers)) + " |"
+    ]
 
     for index, record in enumerate(results, start=1):
-        values = [
-            str(value)
-            for value in record.values()
-            if value is not None and str(value).strip()
-        ]
 
-        if values:
-            lines.append(f"{index}. " + " | ".join(values))
+        values = [str(index)]
 
-    return "\n".join(lines)
+        for field in fields:
+            value = record.get(field)
+
+            if value is None or str(value).strip() == "":
+                value = "N/A"
+            else:
+                value = format_display_value(field, value)
+
+            value = str(value).replace("|", "\\|").replace("\n", " ")
+
+            values.append(value)
+
+        table.append("| " + " | ".join(values) + " |")
+
+    return "\n".join(table)
+
+def format_consignor_name(name):
+    if not name:
+        return ""
+
+    name = str(name).strip()
+
+    # Shorten Brandix company names
+    if "brandix" in name.lower():
+        unit_match = re.search(
+            r"\bUnit\s*[-–]?\s*([IVX]+|\d+)\b",
+            name,
+            re.IGNORECASE
+        )
+
+        if unit_match:
+            unit = unit_match.group(1).upper()
+            return f"Brandix (Unit-{unit})"
+
+        return "Brandix"
+
+    return name
+
+def format_field_label(key, friendly_labels):
+    """
+    Convert database field names into clean, readable labels.
+    """
+
+    # Use predefined friendly labels whenever available.
+    if key in friendly_labels:
+        return friendly_labels[key]
+
+    # Remove common database prefixes from individual field segments.
+    prefixes = [
+        "tr_", "vm_", "en_", "env_", "va_",
+        "asset_", "vend_", "prod_", "cu_",
+        "user_", "s_", "loc_", "co_", "cg_"
+    ]
+
+    parts = key.split("__")
+    cleaned_parts = []
+
+    for part in parts:
+        for prefix in prefixes:
+            if part.startswith(prefix):
+                part = part[len(prefix):]
+                break
+
+        cleaned_parts.append(
+            part.replace("_", " ").title()
+        )
+
+    return " ".join(cleaned_parts)
 
 def format_display_value(key, value):
 
@@ -365,16 +451,66 @@ def chatbot_response(request):
 
             print("FOLLOW-UP CONTEXT APPLIED:", query_plan)
 
+        # Handle count follow-ups on the previously displayed list.
+        if (
+            has_reference
+            and isinstance(previous_plan, dict)
+            and previous_plan.get("operation") == "list"
+            and query_plan.get("operation") == "count"
+            and previous_plan.get("models") == query_plan.get("models")
+        ):
+            previous_result = execute_query_plan(
+                previous_plan,
+                user=request.user
+            )
+
+            if previous_result.get("success"):
+                previous_records = previous_result.get("results", [])
+
+                followup_filters = query_plan.get("filters", [])
+
+                matching_records = previous_records
+
+                for condition in followup_filters:
+                    field = condition.get("field")
+                    lookup = condition.get("lookup", "exact")
+                    value = condition.get("value")
+
+                    if lookup == "exact":
+                        matching_records = [
+                            record for record in matching_records
+                            if str(record.get(field, "")).strip().lower()
+                            == str(value).strip().lower()
+                        ]
+
+                query_plan["_followup_count"] = len(matching_records)
+
+                print(
+                    "FOLLOW-UP COUNT APPLIED:",
+                    query_plan["_followup_count"]
+                )
+
         print("GENERATED QUERY PLAN:", query_plan)
 
         # -------------------------------------------------
         # 5. Execute database query
         # -------------------------------------------------
 
-        database_result = execute_query_plan(
-            query_plan,
-            user=request.user
-        )
+        if "_followup_count" in query_plan:
+            database_result = {
+                "success": True,
+                "operation": "count",
+                "model": query_plan["models"][0],
+                "result": query_plan["_followup_count"]
+            }
+
+            query_plan.pop("_followup_count", None)
+
+        else:
+            database_result = execute_query_plan(
+                query_plan,
+                user=request.user
+            )
 
         print("DATABASE RESULT:", database_result)
 
@@ -391,12 +527,19 @@ def chatbot_response(request):
         # 6. Save conversation context
         # -------------------------------------------------
 
-        # Save only after successful database execution.
-        request.session["chatbot_last_model"] = (
-            database_result.get("model")
-        )
+        # Preserve the previous list context after a count follow-up.
+        if not (
+                has_reference
+                and isinstance(previous_plan, dict)
+                and previous_plan.get("operation") == "list"
+                and query_plan.get("operation") == "count"
+                and previous_plan.get("models") == query_plan.get("models")
+        ):
+            request.session["chatbot_last_model"] = (
+                database_result.get("model")
+            )
 
-        request.session["chatbot_last_plan"] = query_plan
+            request.session["chatbot_last_plan"] = query_plan
 
         request.session.modified = True
 
@@ -409,7 +552,6 @@ def chatbot_response(request):
             "SAVED PLAN:",
             request.session.get("chatbot_last_plan")
         )
-
         # -------------------------------------------------
         # 7. Prepare response
         # -------------------------------------------------
@@ -426,13 +568,115 @@ def chatbot_response(request):
             result = database_result.get("result")
 
         # -------------------------------------------------
-        # 8. Format count response
+        # POD pending response
         # -------------------------------------------------
 
-        if operation == "count":
+        if operation == "pod_pending":
 
+            total_count = database_result.get("count", 0)
+            pod_results = database_result.get("results", [])
+
+            if any(term in question.lower() for term in [
+                "how many", "count", "number of", "total number"
+            ]):
+
+                answer = (
+                    f"There are {total_count:,} trips "
+                    "without a POD file recorded."
+                )
+
+            elif not pod_results:
+
+                answer = "No trips without recorded POD files were found."
+
+            else:
+
+                answer = (
+                    f"Found {total_count:,} trips without recorded POD files.\n\n"
+                    "Here are the matching trips:\n\n"
+                )
+
+                for index, trip in enumerate(pod_results, start=1):
+                    answer += (
+                        f"{index}. Trip Number: "
+                        f"{trip.get('tr_tripnumber', '')} | "
+                        f"Driver: {trip.get('tr_drivername') or 'N/A'} | "
+                        f"Financial Status: "
+                        f"{trip.get('tc_financestatus__status') or 'N/A'}\n"
+                    )
+
+                if total_count > len(pod_results):
+                    answer += (
+                        f"\nShowing {len(pod_results)} of "
+                        f"{total_count:,} matching trips."
+                    )
+
+        # -------------------------------------------------
+        # Invoice pending response
+        # -------------------------------------------------
+
+        elif operation == "invoice_pending":
+
+            total_count = database_result.get("count", 0)
+            invoice_results = database_result.get("results", [])
+
+            if any(term in question.lower() for term in [
+                "how many", "count", "number of", "total number"
+            ]):
+
+                answer = (
+                    f"There are {total_count:,} trips with "
+                    "Ready for Invoice status but no corresponding "
+                    "invoice records."
+                )
+
+            elif not invoice_results:
+
+                answer = (
+                    "No trips awaiting potential invoice generation were found."
+                )
+
+            else:
+
+                answer = (
+                    f"Found {total_count:,} trips with Ready for Invoice "
+                    "status but no corresponding invoice records.\n\n"
+                    "Here are the matching trips:\n\n"
+                )
+
+                for index, trip in enumerate(invoice_results, start=1):
+                    answer += (
+                        f"{index}. Trip Number: "
+                        f"{trip.get('tr_tripnumber', '')} | "
+                        f"Driver: {trip.get('tr_drivername') or 'N/A'} | "
+                        f"Financial Status: "
+                        f"{trip.get('tc_financestatus__status') or 'N/A'}\n"
+                    )
+
+                if total_count > len(invoice_results):
+                    answer += (
+                        f"\nShowing {len(invoice_results)} of "
+                        f"{total_count:,} matching trips."
+                    )
+        # -------------------------------------------------
+        # 8. Format aggregate response
+        # -------------------------------------------------
+
+        if operation == "aggregate":
+
+            if model_name == "TransInvoiceInfo":
+                answer = (
+                    f"Total invoiced this month: ₹{result:,.2f}."
+                )
+            else:
+                answer = f"Aggregate result: {result}"
+
+        # -------------------------------------------------
+        # 9. Format count response
+        # -------------------------------------------------
+
+        elif operation == "count":
             count = result
-
             readable_names = {
                 "AssetInfo": "assets",
                 "Vendor_info": "vendors",
@@ -459,8 +703,18 @@ def chatbot_response(request):
                 model_name.replace("_", " ").lower()
             )
 
-            # Special wording for different query types
             if (
+                    model_name == "EnquirynoteInfo"
+                    and has_reference
+                    and previous_plan.get("operation") == "list"
+            ):
+                displayed_count = previous_plan.get("limit", 10)
+                answer = (
+                    f"Among the {displayed_count} displayed TMS enquiries, "
+                    f"{count} are completed."
+                )
+
+            elif (
                     model_name == "ConsignmentdetailInfo"
                     and "consignor" in question.lower()
             ):
@@ -483,12 +737,10 @@ def chatbot_response(request):
                     and "active" in question.lower()
             ):
                 answer = f"There are {count} active vehicles."
-
             else:
                 answer = f"There are {count} {readable_name} in the database."
-
         # -------------------------------------------------
-        # 9. Format list response
+        # 10. Format list response
         # -------------------------------------------------
 
         elif operation == "list":
@@ -562,25 +814,56 @@ def chatbot_response(request):
                     "loc_status__active_inactive": "Location Status",
                 }
 
-                for index, record in enumerate(result[:10], start=1):
-                    details = ", ".join(
-                        f"{friendly_labels.get(key, key.replace('__', ' ').replace('_', ' ').title())}: {format_display_value(key, value)}"
-                        for key, value in record.items()
-                        if value is not None
+                # Display all consignment records; retain the 10-record
+                # limit for all other chatbot modules.
+                if model_name == "ConsignmentdetailInfo":
+                    display_results = result
+                else:
+                    display_results = result[:10]
+
+                if model_name == "ConsignmentdetailInfo":
+
+                    consignor_field = (
+                        "cg_consignmentnumber__cg_consigner__consigner_name"
                     )
 
-                    answer += f"• {details}\n"
+                    table_results = []
+
+                    for record in display_results:
+                        formatted_record = record.copy()
+
+                        formatted_record[consignor_field] = format_consignor_name(
+                            formatted_record.get(consignor_field)
+                        )
+
+                        table_results.append(formatted_record)
+
+                    answer += format_table_answer(
+                        table_results,
+                        friendly_labels
+                    )
+
+                    answer += "\n"
+
+                else:
+
+                    answer += format_table_answer(
+                        display_results,
+                        friendly_labels
+                    )
+
+                    answer += "\n"
 
                 total_count = database_result.get("count", len(result))
-                returned_count = min(len(result), 10)
+                returned_count = len(display_results)
 
                 if total_count > returned_count:
                     answer += (
-                        f"\n\nFound {total_count} matching records. "
+                        f"\nFound {total_count} matching records. "
                         f"Showing the first {returned_count} records."
                     )
                 else:
-                    answer += f"\n\nTotal records found: {total_count}."
+                    answer += f"\nTotal records found: {total_count}."
         # -------------------------------------------------
         # 10. Return chatbot response
         # -------------------------------------------------
