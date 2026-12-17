@@ -43,7 +43,16 @@ def extract_consignment_date_filter(question):
 
     filters = []
 
-    # Match dates such as December 1, 2026 or Dec 1, 2026
+    dates = []
+
+    # 1. Match ISO dates such as 2026-12-01
+    for iso_match in re.findall(r"\b(\d{4}-\d{2}-\d{2})\b", question):
+        try:
+            dates.append(datetime.strptime(iso_match, "%Y-%m-%d").date())
+        except ValueError:
+            continue
+
+    # 2. Match dates such as December 1, 2026 or Dec 1, 2026
     date_pattern = (
         r"\b("
         r"January|February|March|April|May|June|July|August|"
@@ -57,8 +66,6 @@ def extract_consignment_date_filter(question):
         question,
         re.IGNORECASE
     )
-
-    dates = []
 
     for month, day, year in matches:
         try:
@@ -76,6 +83,25 @@ def extract_consignment_date_filter(question):
                 continue
 
         dates.append(parsed_date.date())
+
+    # 3. Match day-first dates such as 01st dec, 5th December 2026, 1 dec
+    if not dates:
+        day_first_pattern = (
+            r"\b(\d{1,2})(?:st|nd|rd|th)?\s+("
+            r"January|February|March|April|May|June|July|August|"
+            r"September|October|November|December|"
+            r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
+            r")(?:\s+(\d{4}))?\b"
+        )
+        current_year = datetime.now().year
+        for day, month, year in re.findall(day_first_pattern, question, re.IGNORECASE):
+            yr = year or str(current_year)
+            for fmt in ("%d %B %Y", "%d %b %Y"):
+                try:
+                    dates.append(datetime.strptime(f"{day} {month} {yr}", fmt).date())
+                    break
+                except ValueError:
+                    continue
 
     if not dates:
         return filters
