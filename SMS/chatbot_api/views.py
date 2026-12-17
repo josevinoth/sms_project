@@ -159,7 +159,7 @@ def get_ollama_reply(message, domain, history=None):
             "http://localhost:11434/api/chat",
 
             json={
-                "model": "qwen2.5:1.5b",
+                "model": "gemma3:1b",
                 "messages": messages,
                 "stream": False,
                 "keep_alive": "10m",
