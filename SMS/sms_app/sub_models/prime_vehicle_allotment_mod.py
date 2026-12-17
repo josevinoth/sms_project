@@ -3,10 +3,14 @@ from django.db import models
 from .driver_master_mod import DrivermasterInfo
 from .vehicle_replacement_status_mod import Replacementstatus
 from .prime_enquirynote_mod import PrimeEnquirynoteInfo
+from .prime_customer_master_mod import PrimeCustomerMaster
+from .prime_vendor_master_mod import PrimeVendorMaster
 from ..models import MyUser, VehiclemasterInfo, VehicletypeInfo, OwnershipInfo, Vendor_info, StatusList
 
 class PrimeVehicleAllotmentInfo(models.Model):
-    pva_enquirynumber = models.ForeignKey(PrimeEnquirynoteInfo, on_delete=models.PROTECT)
+    pva_enquirynumber = models.ForeignKey(PrimeEnquirynoteInfo, on_delete=models.PROTECT, null=True, blank=True)
+    pva_customer_master = models.ForeignKey(PrimeCustomerMaster, on_delete=models.PROTECT, null=True, blank=True, related_name='customer_allotments')
+    pva_vendor_master = models.ForeignKey(PrimeVendorMaster, on_delete=models.PROTECT, null=True, blank=True, related_name='vendor_allotments')
     pva_vehiclesource = models.ForeignKey(OwnershipInfo, on_delete=models.CASCADE)
     pva_vehicletype = models.ForeignKey(VehicletypeInfo, on_delete=models.CASCADE, related_name='pva_vehicletype', db_column='pva_vehicletype')
     pva_vehicletype_placed = models.ForeignKey(VehicletypeInfo, on_delete=models.CASCADE, related_name='pva_vehicletype_placed', db_column='pva_vehicletype_placed')
@@ -47,6 +51,19 @@ class PrimeVehicleAllotmentInfo(models.Model):
     pva_prime_from_date = models.DateField(null=True, blank=True)
     pva_prime_from_time = models.TimeField(null=True, blank=True)
     pva_prime_from_km = models.FloatField(null=True, blank=True)
+
+    # Auto-populated contract rate snapshots from PrimeCustomerMaster / PrimeVendorMaster
+    pva_customer_agreed_km = models.FloatField(null=True, blank=True)
+    pva_customer_agreed_rate = models.FloatField(null=True, blank=True)
+    pva_customer_extra_km_rate = models.FloatField(null=True, blank=True)
+    pva_customer_agreed_hrs = models.FloatField(null=True, blank=True)
+    pva_customer_extra_hrs_rate = models.FloatField(null=True, blank=True)
+
+    pva_vendor_agreed_km = models.FloatField(null=True, blank=True)
+    pva_vendor_agreed_rate = models.FloatField(null=True, blank=True)
+    pva_vendor_extra_km_rate = models.FloatField(null=True, blank=True)
+    pva_vendor_agreed_hrs = models.FloatField(null=True, blank=True)
+    pva_vendor_extra_hrs_rate = models.FloatField(null=True, blank=True)
 
     def __str__(self):
         if self.pva_vehiclenumber and str(self.pva_vehiclenumber):
