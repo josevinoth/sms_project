@@ -647,7 +647,7 @@ def chatbot_response(request):
                 print("AI Query Pipeline Fallback Error:", ai_error)
 
         # Layer 3: Ollama fallback with session memory (skip for filtered/data queries to avoid hallucinated numbers)
-        if reply is None and is_filtered_query:
+        if reply is None and (is_filtered_query or request.session.get("chatbot_last_model")):
             reply = (
                 "I couldn't find matching database records for that filter or date range. "
                 "Please try rephrasing with the record type and date format (e.g. 'consignments from 2026-12-01 to 2026-12-05')."
