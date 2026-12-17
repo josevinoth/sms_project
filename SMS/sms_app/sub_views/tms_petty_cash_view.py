@@ -981,6 +981,11 @@ def tms_petty_cash_export_tally(request):
         'supervisor': 'Handling',
         'handling cost': 'Handling',
         'handling': 'Handling',
+        'parking cost': 'Parking',
+        'parking': 'Parking',
+        'batta expense': 'Driver Betta',
+        'driver betta': 'Driver Betta',
+        'driver bata': 'Driver Betta',
     }
 
     trans_petty_cash_ledgers = list(

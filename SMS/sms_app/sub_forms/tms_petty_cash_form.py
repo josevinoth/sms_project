@@ -29,7 +29,14 @@ class TMSPettyCashForm(forms.ModelForm):
             self.fields['tpc_category'].queryset = self.fields['tpc_category'].queryset.filter(exp_category_name__icontains='Cash')
 
         if 'tpc_expense_type' in self.fields:
-            self.fields['tpc_expense_type'].queryset = TMSExpenseTypeInfo.objects.filter(tms_exp_type_status=True)
+            from django.db.models import Q
+            self.fields['tpc_expense_type'].queryset = TMSExpenseTypeInfo.objects.filter(
+                tms_exp_type_status=True
+            ).exclude(
+                Q(tms_exp_type_name__iexact='Parking Cost')
+                | Q(tms_exp_type_name__iexact='Handling Cost')
+                | Q(tms_exp_type_name__iexact='Batta Expense')
+            )
 
         if 'tpc_to' in self.fields:
             self.fields['tpc_to'].queryset = self.fields['tpc_to'].queryset.filter(drivermasterinfo__isnull=False)
