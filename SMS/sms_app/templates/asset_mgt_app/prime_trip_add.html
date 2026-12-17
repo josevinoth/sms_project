@@ -39,7 +39,7 @@
         </div>
 
         <div>
-            <a href="{% url 'prime_enquiry_list' %}" class="btn-modern btn-cancel py-2 px-4"
+            <a href="{% url 'prime_vehicle_allotment_list' %}" class="btn-modern btn-cancel py-2 px-4"
                style="font-size: 0.9rem; text-decoration: none; border-radius: 10px;
                       border: 1px solid var(--border-light); display: inline-flex; align-items: center; gap: 8px; background: var(--bg-card); color: var(--accent-blue);">
                 <i class="fas fa-arrow-left"></i> Back to List
@@ -83,8 +83,8 @@
                             <input type="text" class="form-control form-control-modern" value="{{ allotment.pva_vehiclenumber.vm_registrationnumber|default:allotment.pva_vehiclenumber_mkt|default:'-' }}" readonly>
                         </div>
                         <div class="form-group-modern">
-                            <label class="form-label-modern">Enquiry No</label>
-                            <input type="text" class="form-control form-control-modern" value="{{ enquiry.pen_enquirynumber|default:'-' }}" readonly>
+                            <label class="form-label-modern">{% if allotment.pva_customer_master %}Customer Contract{% else %}Enquiry No{% endif %}</label>
+                            <input type="text" class="form-control form-control-modern" value="{% if allotment.pva_customer_master %}CM #{{ allotment.pva_customer_master.id }} - {{ allotment.pva_customer_master.pcm_customer.cu_name }}{% else %}{{ enquiry.pen_enquirynumber|default:'-' }}{% endif %}" readonly>
                         </div>
                         <div class="form-group-modern">
                             <label class="form-label-modern">Trip Status</label>

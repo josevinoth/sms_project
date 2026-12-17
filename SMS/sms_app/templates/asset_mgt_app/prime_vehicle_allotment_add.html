@@ -1,6 +1,6 @@
 {% extends "asset_mgt_app/base_modern.html" %}
 {% load widget_tweaks %}
-{% block title %}Vehicle Allotment{% endblock %}
+{% block title %}Prime Booking &amp; Allotment{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
 <style>
@@ -73,10 +73,23 @@
 		<div class="modern-card legacy-form-card mb-3">
 					<div class="modern-header mb-0">
 						<div class="d-flex align-items-center justify-content-between flex-wrap">
-							<h2 class="mb-0 text-white"><i class="fas fa-truck-loading mr-2"></i> Add Prime Vehicle Allotment</h2>
+							<h2 class="mb-0 text-white"><i class="fas fa-truck-loading mr-2"></i> {% if va %}Edit{% else %}Add{% endif %} Prime Booking &amp; Allotment</h2>
 							<div class="d-flex align-items-center flex-wrap">
-							{% if not pev.is_allotment_complete %}
+							{% if va %}
+							<a href="{% url 'prime_trip_add' va.id %}" class="btn-modern btn-submit mr-2" style="text-decoration: none;">
+								<i class="fas fa-route"></i> Start / Add Trip
+							</a>
+							{% endif %}
+							{% if pev and not pev.is_allotment_complete %}
 							<a href="{% url 'prime_vehicle_allotment_insert' pev.id %}" class="btn-modern btn-highlight-cyan">
+								<i class="fas fa-plus"></i> Add
+							</a>
+							{% elif customer_master and not customer_master.is_vehicle_limit_reached %}
+							<a href="{% url 'prime_vehicle_allotment_insert_cm' customer_master.id %}" class="btn-modern btn-highlight-cyan">
+								<i class="fas fa-plus"></i> Add
+							</a>
+							{% elif not pev %}
+							<a href="{% url 'prime_vehicle_allotment_insert_standalone' %}" class="btn-modern btn-highlight-cyan">
 								<i class="fas fa-plus"></i> Add
 							</a>
 							{% endif %}
@@ -106,10 +119,11 @@
 					<div class="form-grid-body">
 					<div class="row row-compact" id="vehicle_allotment_id">
 
-						<!-- ===== COL 1: ENQUIRY & CUSTOMER ===== -->
+						<!-- ===== COL 1: CUSTOMER CONTRACT / ENQUIRY ===== -->
 						<div class="col-12 col-md-6 col-xl-3 col-compact">
 							<div class="form-section h-100">
-								<div class="form-section-title"><i class="fas fa-file-alt"></i> Enquiry & Customer</div>
+								<div class="form-section-title"><i class="fas fa-file-alt"></i> Customer Contract</div>
+								{% if enquiry %}
 								<div class="form-group-modern">
 									<label class="form-label-modern">Enquiry Number</label>
 									<input type="text" class="form-control form-control-modern" value="{{ enquiry.pen_enquirynumber }}" readonly>
@@ -119,6 +133,53 @@
 									<label class="form-label-modern">Customer</label>
 									<input type="text" class="form-control form-control-modern" value="{{ customer_name }}" readonly>
 								</div>
+								{% else %}
+								<div style="display:none">{% render_field vehicle_allotment_form.pva_enquirynumber id="pva_enquirynumber" %}</div>
+								<div class="form-group-modern">
+									<label class="form-label-modern">Customer Master <span class="text-danger">*</span></label>
+									{% render_field vehicle_allotment_form.pva_customer_master id="pva_customer_master" class="form-control form-control-modern" onchange="loadPrimeCustomerMasterDetails()" %}
+								</div>
+								<div class="row">
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Customer</label>
+										<input type="text" id="cm_field_customer" class="form-control form-control-modern" value="{{ customer_master.pcm_customer.cu_name|default:'' }}" readonly>
+									</div>
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Department</label>
+										<input type="text" id="cm_field_dept" class="form-control form-control-modern" value="{{ customer_master.pcm_department.ct_customerdepartment|default:'' }}" readonly>
+									</div>
+								</div>
+								<div class="row">
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Agreed KM</label>
+										<input type="text" id="cm_field_agreed_km" class="form-control form-control-modern" value="{% if va.pva_customer_agreed_km != None %}{{ va.pva_customer_agreed_km }}{% elif customer_master %}{{ customer_master.pcm_agreed_km }}{% endif %}" readonly>
+									</div>
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Agreed Rate (₹)</label>
+										<input type="text" id="cm_field_agreed_rate" class="form-control form-control-modern" value="{% if va.pva_customer_agreed_rate != None %}{{ va.pva_customer_agreed_rate }}{% elif customer_master %}{{ customer_master.pcm_agreed_rate }}{% endif %}" readonly>
+									</div>
+								</div>
+								<div class="row">
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Extra KM Rate (₹)</label>
+										<input type="text" id="cm_field_extra_km_rate" class="form-control form-control-modern" value="{% if va.pva_customer_extra_km_rate != None %}{{ va.pva_customer_extra_km_rate }}{% elif customer_master %}{{ customer_master.pcm_extra_km_rate }}{% endif %}" readonly>
+									</div>
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Agreed Hrs</label>
+										<input type="text" id="cm_field_agreed_hrs" class="form-control form-control-modern" value="{% if va.pva_customer_agreed_hrs != None %}{{ va.pva_customer_agreed_hrs }}{% elif customer_master %}{{ customer_master.pcm_agreed_hrs }}{% endif %}" readonly>
+									</div>
+								</div>
+								<div class="row">
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Agreed Hrs Rate (₹)</label>
+										<input type="text" id="cm_field_extra_hrs_rate" class="form-control form-control-modern" value="{% if va.pva_customer_extra_hrs_rate != None %}{{ va.pva_customer_extra_hrs_rate }}{% elif customer_master %}{{ customer_master.pcm_extra_hrs_rate }}{% endif %}" readonly>
+									</div>
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Vehicles (Used/Max)</label>
+										<input type="text" id="cm_field_quota" class="form-control form-control-modern" value="{% if customer_master %}{{ customer_master.allotted_count }}/{{ customer_master.pcm_no_of_vehicles }}{% endif %}" readonly>
+									</div>
+								</div>
+								{% endif %}
 								<div class="form-group-modern">
 									<label class="form-label-modern">Job Number</label>
 									<input type="text" class="form-control form-control-modern"
@@ -136,6 +197,7 @@
 									{% render_field vehicle_allotment_form.pva_driver_lic_expiry id="pva_driver_lic_expiry" %}
 									{% render_field vehicle_allotment_form.pva_vehiclenumber_mkt id="pva_vehiclenumber_mkt" %}
 									{% render_field vehicle_allotment_form.pva_updated_by id="pva_updated_by" %}
+									{% render_field vehicle_allotment_form.pva_vehicletype_placed id="pva_vehicletype_placed" %}
 									<input type="hidden" name="pva_prime_trip_no" value="{{ va.pva_prime_trip_no|default:'' }}">
 									<input type="hidden" name="pva_prime_from_date" value="{{ va.pva_prime_from_date|date:'Y-m-d'|default:'' }}">
 									<input type="hidden" name="pva_prime_from_time" value="{{ va.pva_prime_from_time|default:'' }}">
@@ -145,16 +207,13 @@
 						</div>
 
 						<!-- ===== COL 2: VEHICLE DETAILS ===== -->
+						<!-- ===== COL 2: VEHICLE & DRIVER DETAILS ===== -->
 						<div class="col-12 col-md-6 col-xl-3 col-compact">
 							<div class="form-section h-100">
-								<div class="form-section-title"><i class="fas fa-truck"></i> Vehicle Details</div>
+								<div class="form-section-title"><i class="fas fa-truck"></i> Vehicle &amp; Driver Details</div>
 								<div class="form-group-modern">
-									<label class="form-label-modern">Vehicle Type Requested <span class="ml-2 text-muted">Qty: <span>{{ pev.pev_quantity }}</span></span></label>
-									{% render_field vehicle_allotment_form.pva_vehicletype id="pva_vehicletype" onfocus="vehicle_requested()" class="form-control form-control-modern" %}
-								</div>
-								<div class="form-group-modern">
-									<label class="form-label-modern">Vehicle Type Placed</label>
-									{% render_field vehicle_allotment_form.pva_vehicletype_placed id="pva_vehicletype_placed" class="form-control form-control-modern" onchange="loadAvailableVehicleNumbers()" %}
+									<label class="form-label-modern">Vehicle Type Requested <span class="ml-2 text-muted">Qty: <span id="cm_qty_badge">{% if pev %}{{ pev.pev_quantity }}{% elif customer_master %}{{ customer_master.pcm_no_of_vehicles }}{% endif %}</span></span></label>
+									{% render_field vehicle_allotment_form.pva_vehicletype id="pva_vehicletype" onfocus="vehicle_requested()" onchange="syncVehicleTypeAndLoad()" class="form-control form-control-modern" %}
 								</div>
 								<div class="form-group-modern">
 									<label class="form-label-modern">Vehicle Source</label>
@@ -163,17 +222,6 @@
 								<div class="form-group-modern">
 									<label class="form-label-modern">Vehicle Number</label>
 									{% render_field vehicle_allotment_form.pva_vehiclenumber id="pva_vehiclenumber" class="form-control form-control-modern" %}
-								</div>
-							</div>
-						</div>
-
-						<!-- ===== COL 3: VENDOR & DRIVER ===== -->
-						<div class="col-12 col-md-6 col-xl-3 col-compact">
-							<div class="form-section h-100">
-								<div class="form-section-title"><i class="fas fa-id-card"></i> Vendor &amp; Driver</div>
-								<div class="form-group-modern">
-									<label class="form-label-modern">Vendor Name <span id="vendor_required_star" style="color:red;display:none">*</span></label>
-									{% render_field vehicle_allotment_form.pva_vendor class="form-control form-control-modern" id="pva_vendor" onchange="loadVendorBuyRate()" data-selected=vehicle_allotment_form.pva_vendor.value %}
 								</div>
 								<div class="form-group-modern">
 									<label class="form-label-modern">Driver Name <span id="driver_required_star" style="color:red;display:none">*</span></label>
@@ -187,6 +235,52 @@
 								<div class="form-group-modern">
 									<label class="form-label-modern">Driver License</label>
 									{% render_field vehicle_allotment_form.pva_driver_lic id="pva_driver_lic" class="form-control form-control-modern" %}
+								</div>
+							</div>
+						</div>
+
+						<!-- ===== COL 3: VENDOR DETAILS ===== -->
+						<div class="col-12 col-md-6 col-xl-3 col-compact">
+							<div class="form-section h-100">
+								<div class="form-section-title"><i class="fas fa-id-card"></i> Vendor Details</div>
+								<div class="form-group-modern">
+									<label class="form-label-modern">Vendor Master (Contract) <span id="vendor_required_star" style="color:red;display:none">*</span></label>
+									{% render_field vehicle_allotment_form.pva_vendor_master class="form-control form-control-modern" id="pva_vendor_master" onchange="loadPrimeVendorMasterDetails()" %}
+								</div>
+								<div class="form-group-modern">
+									<label class="form-label-modern">Vendor Name</label>
+									<input type="text" id="vm_field_vendor" class="form-control form-control-modern" value="{% if va and va.pva_vendor_master %}{{ va.pva_vendor_master.pvm_vendor.vend_name|default:'' }}{% elif va and va.pva_vendor %}{{ va.pva_vendor.vend_name|default:'' }}{% endif %}" readonly>
+									<div style="display:none">{% render_field vehicle_allotment_form.pva_vendor class="form-control form-control-modern" id="pva_vendor" onchange="loadVendorBuyRate()" data-selected=vehicle_allotment_form.pva_vendor.value %}</div>
+								</div>
+								<div class="row">
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Vend Agreed KM</label>
+										<input type="text" id="vm_field_agreed_km" class="form-control form-control-modern" value="{% if va.pva_vendor_agreed_km != None %}{{ va.pva_vendor_agreed_km }}{% elif va.pva_vendor_master %}{{ va.pva_vendor_master.pvm_agreed_km }}{% endif %}" readonly>
+									</div>
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Vend Agreed Rate (₹)</label>
+										<input type="text" id="vm_field_agreed_rate" class="form-control form-control-modern" value="{% if va.pva_vendor_agreed_rate != None %}{{ va.pva_vendor_agreed_rate }}{% elif va.pva_vendor_master %}{{ va.pva_vendor_master.pvm_agreed_rate }}{% endif %}" readonly>
+									</div>
+								</div>
+								<div class="row">
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Vend Extra KM (₹)</label>
+										<input type="text" id="vm_field_extra_km_rate" class="form-control form-control-modern" value="{% if va.pva_vendor_extra_km_rate != None %}{{ va.pva_vendor_extra_km_rate }}{% elif va.pva_vendor_master %}{{ va.pva_vendor_master.pvm_extra_km_rate }}{% endif %}" readonly>
+									</div>
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Vend Agreed Hrs</label>
+										<input type="text" id="vm_field_agreed_hrs" class="form-control form-control-modern" value="{% if va.pva_vendor_agreed_hrs != None %}{{ va.pva_vendor_agreed_hrs }}{% elif va.pva_vendor_master %}{{ va.pva_vendor_master.pvm_agreed_hrs }}{% endif %}" readonly>
+									</div>
+								</div>
+								<div class="row">
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Vend Hrs Rate (₹)</label>
+										<input type="text" id="vm_field_extra_hrs_rate" class="form-control form-control-modern" value="{% if va.pva_vendor_extra_hrs_rate != None %}{{ va.pva_vendor_extra_hrs_rate }}{% elif va.pva_vendor_master %}{{ va.pva_vendor_master.pvm_extra_hrs_rate }}{% endif %}" readonly>
+									</div>
+									<div class="col-6 form-group-modern">
+										<label class="form-label-modern">Vend Vehicles</label>
+										<input type="text" id="vm_field_quota" class="form-control form-control-modern" value="{% if va.pva_vendor_master %}{{ va.pva_vendor_master.allotted_count }}/{{ va.pva_vendor_master.pvm_no_of_vehicles }}{% endif %}" readonly>
+									</div>
 								</div>
 							</div>
 						</div>
@@ -241,8 +335,8 @@
 								</button>
 								{% endcomment %}
 							</div>
-							<a href="{% url 'prime_enquiry_update' enquiry_num_id %}" class="btn-modern btn-cancel px-5" style="text-decoration: none;">
-								<i class="fas fa-times mr-2"></i> Cancel
+							<a href="{% url 'prime_vehicle_allotment_list' %}" class="btn-modern btn-cancel px-5" style="text-decoration: none;">
+								<i class="fas fa-times mr-2"></i> Back to List
 							</a>
 						</div>
 					</div>
@@ -317,7 +411,7 @@ function setDateFieldValue(selector, value) {
 
 	$(document).ready(function () {
 		document.getElementById("pva_updated_by").value = '{{user_id}}';
-		document.getElementById("pva_enquirynumber").value = '{{enquiry_num_id}}';
+		document.getElementById("pva_enquirynumber").value = '{{enquiry_num_id|default:""}}';
 		
 		var vehicle_type = document.getElementById("pva_vehicletype").value;
 		if (vehicle_type == "") {
@@ -437,38 +531,47 @@ function setDateFieldValue(selector, value) {
 	{
 		var vehicle_source = document.getElementById("pva_vehiclesource").value;
 		var isUpdateMode = "{% if va %}true{% else %}false{% endif %}";
-		if (vehicle_source == 3)
+		$('#pva_vehiclenumber').closest('.input-group').show();
+		$('#pva_vehiclenumber_mkt').addClass('disable_a_href').prop('disabled', true);
+
+		if (vehicle_source == 2)
 		{
-			 $('#pva_vehiclenumber').closest('.input-group').hide();
-			// ✅ MARKET fields enable (keep vendor and vehicle number disabled in update mode)
-			if (isUpdateMode === "true") {
-				$('#pva_vehiclenumber_mkt').addClass('disable_a_href').prop('disabled', true);
-				$('#pva_vendor').addClass('disable_a_href').prop('disabled', true);
-			} else {
-				$('#pva_vehiclenumber_mkt').removeClass('disable_a_href').prop('disabled', false);
-				$('#pva_vendor').removeClass('disable_a_href').prop('disabled', false);
-			}
+			// ATTACHED: Vendor Master is open
+			$('#pva_vendor').addClass('disable_a_href').prop('disabled', true);
 			$('#pva_specialbuy').removeClass('disable_a_href').prop('disabled', false);
 			$('#pva_sale').removeClass('disable_a_href').prop('disabled', false);
-			$('#pva_standardbuy').addClass('disable_a_href'); //  Restore Green
+			$('#pva_standardbuy').addClass('disable_a_href');
 			$('#vendor_required_star').show();
+			if (isUpdateMode === "true") {
+				$('#pva_vendor_master').addClass('disable_a_href').prop('disabled', true);
+			} else {
+				$('#pva_vendor_master').removeClass('disable_a_href').prop('disabled', false);
+			}
 		}
 		else
 		{
-			 $('#pva_vehiclenumber').closest('.input-group').show();
-			// ✅ Own/Attached
-			$('#pva_vehiclenumber_mkt').addClass('disable_a_href').prop('disabled', true);
-			$('#pva_vendor').addClass('disable_a_href').prop('disabled', true);
+			// OWN (or unselected): Vendor Master is blocked
+			$('#pva_vendor').addClass('disable_a_href').prop('disabled', true).val('');
 			$('#pva_specialbuy').removeClass('disable_a_href').prop('disabled', false);
 			$('#pva_sale').addClass('disable_a_href').prop('disabled', true);
-			$('#pva_standardbuy').addClass('disable_a_href'); //  Restore Green
+			$('#pva_standardbuy').addClass('disable_a_href');
 			$('#vendor_required_star').hide();
+			$('#pva_vendor_master').addClass('disable_a_href').prop('disabled', true).val('');
+			$('#vm_field_vendor, #vm_field_agreed_km, #vm_field_agreed_rate, #vm_field_extra_km_rate, #vm_field_agreed_hrs, #vm_field_extra_hrs_rate, #vm_field_quota').val('');
 		}
 	}
 </script>
 <script>
+	function syncVehicleTypeAndLoad() {
+		const vt = $("#pva_vehicletype").val();
+		if (vt) {
+			$("#pva_vehicletype_placed").val(vt);
+		}
+		loadAvailableVehicleNumbers();
+	}
+
 	function loadAvailableVehicleNumbers() {
-		const placed = $("#pva_vehicletype_placed").val();
+		const placed = $("#pva_vehicletype_placed").val() || $("#pva_vehicletype").val();
 		const source = $("#pva_vehiclesource").val();
 		const currentVehicleId = "{{ vehicle_allotment_form.instance.pva_vehiclenumber_id|default:'' }}";
 
@@ -492,18 +595,12 @@ function setDateFieldValue(selector, value) {
 						const isSelected = (currentVehicleId && currentVehicleId == ids[i]) ? 'selected' : '';
 						dropdown.append(`<option value="${ids[i]}" ${isSelected}>${numbers[i]}</option>`);
 					}
-
-					// Update UI state
-					if (source == 3) {
-						$('#pva_vehiclenumber').addClass('disable_a_href');
-					} else {
-						$('#pva_vehiclenumber').removeClass('disable_a_href');
-					}
+					$('#pva_vehiclenumber').removeClass('disable_a_href');
 				}
 			});
 		}
 	}
-	$("#pva_vehicletype_placed, #pva_vehiclesource").on('change', loadAvailableVehicleNumbers);
+	$("#pva_vehicletype, #pva_vehiclesource").on('change', syncVehicleTypeAndLoad);
 </script>
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
@@ -1305,6 +1402,58 @@ $("#pva_vehiclesource").on("change", function () {
             }
         });
     });
+
+    function loadPrimeCustomerMasterDetails() {
+        var pcmId = $("#pva_customer_master").val();
+        if (!pcmId) {
+            $("#cm_field_customer, #cm_field_dept, #cm_field_agreed_km, #cm_field_agreed_rate, #cm_field_extra_km_rate, #cm_field_agreed_hrs, #cm_field_extra_hrs_rate, #cm_field_quota").val("");
+            $("#cm_qty_badge").text("");
+            return;
+        }
+        $.get("{% url 'prime_get_customer_master_details' %}", { pcm_id: pcmId }, function(res) {
+            if (res.success) {
+                $("#cm_field_customer").val(res.customer_name || "-");
+                $("#cm_field_dept").val(res.department_name || "-");
+                $("#cm_field_agreed_km").val(res.agreed_km);
+                $("#cm_field_agreed_rate").val(res.agreed_rate);
+                $("#cm_field_extra_km_rate").val(res.extra_km_rate);
+                $("#cm_field_agreed_hrs").val(res.agreed_hrs);
+                $("#cm_field_extra_hrs_rate").val(res.extra_hrs_rate);
+                $("#cm_field_quota").val(res.allotted_count + "/" + res.no_of_vehicles);
+                $("#cm_qty_badge").text(res.no_of_vehicles);
+                if (res.vehicletype_id) {
+                    $("#pva_vehicletype").val(res.vehicletype_id);
+                    $("#pva_vehicletype_placed").val(res.vehicletype_id);
+                    loadAvailableVehicleNumbers();
+                }
+                $("#pva_sale").val(res.agreed_rate);
+            }
+        });
+    }
+
+    function loadPrimeVendorMasterDetails() {
+        var pvmId = $("#pva_vendor_master").val();
+        if (!pvmId) {
+            $("#vm_field_vendor, #vm_field_agreed_km, #vm_field_agreed_rate, #vm_field_extra_km_rate, #vm_field_agreed_hrs, #vm_field_extra_hrs_rate, #vm_field_quota").val("");
+            $("#pva_vendor").val("");
+            return;
+        }
+        $.get("{% url 'prime_get_vendor_master_details' %}", { pvm_id: pvmId }, function(res) {
+            if (res.success) {
+                $("#vm_field_vendor").val(res.vendor_name || "-");
+                $("#vm_field_agreed_km").val(res.agreed_km);
+                $("#vm_field_agreed_rate").val(res.agreed_rate);
+                $("#vm_field_extra_km_rate").val(res.extra_km_rate);
+                $("#vm_field_agreed_hrs").val(res.agreed_hrs);
+                $("#vm_field_extra_hrs_rate").val(res.extra_hrs_rate);
+                $("#vm_field_quota").val(res.allotted_count + "/" + res.no_of_vehicles);
+                if (res.vendor_id) {
+                    $("#pva_vendor").val(res.vendor_id);
+                }
+                $("#pva_standardbuy").val(res.agreed_rate);
+            }
+        });
+    }
 
     // Auto-open modals based on query parameters (from list page)
     var urlParams = new URLSearchParams(window.location.search);

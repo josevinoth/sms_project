@@ -219,12 +219,42 @@ def prime_trip_add(request, allotment_id):
 from collections import defaultdict
 from django.utils import timezone
 
+
+def _calculate_prime_charges(distance_km, duration_hrs, agreed_km, agreed_rate, extra_km_rate, agreed_hrs, extra_hrs_rate):
+    """Calculate base + extra KM + extra Hrs charges for a Prime trip summary."""
+    if agreed_rate is None and extra_km_rate is None and extra_hrs_rate is None:
+        return None
+    base = float(agreed_rate or 0.0)
+    a_km = float(agreed_km or 0.0)
+    a_hrs = float(agreed_hrs or 0.0)
+    ekm_rate = float(extra_km_rate or 0.0)
+    ehrs_rate = float(extra_hrs_rate or 0.0)
+
+    extra_km = max(0.0, float(distance_km or 0.0) - a_km) if a_km > 0 else 0.0
+    extra_hrs = max(0.0, float(duration_hrs or 0.0) - a_hrs) if a_hrs > 0 else 0.0
+    extra_km_amt = extra_km * ekm_rate
+    extra_hrs_amt = extra_hrs * ehrs_rate
+    total = base + extra_km_amt + extra_hrs_amt
+    return {
+        'base': base,
+        'extra_km': extra_km,
+        'extra_km_amt': extra_km_amt,
+        'extra_hrs': extra_hrs,
+        'extra_hrs_amt': extra_hrs_amt,
+        'total': total,
+    }
+
+
 @login_required(login_url='login_page')
 def prime_trip_list(request):
     trips = PrimeTripInfo.objects.all().select_related(
         'pt_allotment',
         'pt_allotment__pva_vehiclenumber',
-        'pt_allotment__pva_enquirynumber'
+        'pt_allotment__pva_enquirynumber',
+        'pt_allotment__pva_customer_master',
+        'pt_allotment__pva_customer_master__pcm_customer',
+        'pt_allotment__pva_vendor_master',
+        'pt_allotment__pva_vendor_master__pvm_vendor',
     ).order_by('-pt_from_date', '-pt_from_time')
     
     # Filter by search terms if present
@@ -352,12 +382,13 @@ def prime_trip_list(request):
         end_time = max(to_times) if to_times else None
         
         active_hours = None
+        duration_hours = 0.0
         is_outside_window = False
         if start_time and end_time:
             dt_start = datetime.combine(datetime.min, start_time)
             dt_end = datetime.combine(datetime.min, end_time)
             duration = dt_end - dt_start
-            duration_hours = duration.total_seconds() / 3600.0
+            duration_hours = max(0.0, duration.total_seconds() / 3600.0)
             active_hours = f"{duration_hours:.1f} Hrs"
             
             # Check 9AM - 9PM window (9:00 to 21:00)
@@ -366,8 +397,46 @@ def prime_trip_list(request):
         
         allotment = first_trip.pt_allotment
 
-        # Fetch Agreed Monthly Km from the Booking Note
-        agreed_km = allotment.pva_enquirynumber.pen_agreed_km or 0.0
+        # Resolve Customer Master rates (fallback to legacy Booking Note agreed_km)
+        cm = allotment.pva_customer_master
+        if allotment.pva_customer_agreed_km is not None or cm:
+            agreed_km = allotment.pva_customer_agreed_km if allotment.pva_customer_agreed_km is not None else (cm.pcm_agreed_km if cm else 0.0)
+            cust_agreed_rate = allotment.pva_customer_agreed_rate if allotment.pva_customer_agreed_rate is not None else (cm.pcm_agreed_rate if cm else None)
+            cust_ekm_rate = allotment.pva_customer_extra_km_rate if allotment.pva_customer_extra_km_rate is not None else (cm.pcm_extra_km_rate if cm else None)
+            cust_agreed_hrs = allotment.pva_customer_agreed_hrs if allotment.pva_customer_agreed_hrs is not None else (cm.pcm_agreed_hrs if cm else None)
+            cust_ehrs_rate = allotment.pva_customer_extra_hrs_rate if allotment.pva_customer_extra_hrs_rate is not None else (cm.pcm_extra_hrs_rate if cm else None)
+        elif allotment.pva_enquirynumber:
+            agreed_km = allotment.pva_enquirynumber.pen_agreed_km or 0.0
+            cust_agreed_rate = allotment.pva_sale
+            cust_ekm_rate = allotment.pva_enquirynumber.pen_extra_km_charge
+            cust_agreed_hrs = None
+            cust_ehrs_rate = allotment.pva_enquirynumber.pen_extra_hours_charge
+        else:
+            agreed_km = 0.0
+            cust_agreed_rate = allotment.pva_sale
+            cust_ekm_rate = None
+            cust_agreed_hrs = None
+            cust_ehrs_rate = None
+
+        customer_billing = _calculate_prime_charges(
+            distance_run, duration_hours, agreed_km, cust_agreed_rate, cust_ekm_rate, cust_agreed_hrs, cust_ehrs_rate
+        )
+
+        # Resolve Vendor Master rates
+        vm = allotment.pva_vendor_master
+        if allotment.pva_vendor_agreed_rate is not None or vm:
+            v_km = allotment.pva_vendor_agreed_km if allotment.pva_vendor_agreed_km is not None else (vm.pvm_agreed_km if vm else 0.0)
+            v_rate = allotment.pva_vendor_agreed_rate if allotment.pva_vendor_agreed_rate is not None else (vm.pvm_agreed_rate if vm else None)
+            v_ekm = allotment.pva_vendor_extra_km_rate if allotment.pva_vendor_extra_km_rate is not None else (vm.pvm_extra_km_rate if vm else None)
+            v_hrs = allotment.pva_vendor_agreed_hrs if allotment.pva_vendor_agreed_hrs is not None else (vm.pvm_agreed_hrs if vm else None)
+            v_ehrs = allotment.pva_vendor_extra_hrs_rate if allotment.pva_vendor_extra_hrs_rate is not None else (vm.pvm_extra_hrs_rate if vm else None)
+            vendor_billing = _calculate_prime_charges(distance_run, duration_hours, v_km, v_rate, v_ekm, v_hrs, v_ehrs)
+        else:
+            vendor_billing = None
+
+        margin = None
+        if customer_billing and vendor_billing:
+            margin = customer_billing['total'] - vendor_billing['total']
             
         cum_km = allotment_cumulatives.get(allotment_id, 0.0)
         
@@ -382,6 +451,9 @@ def prime_trip_list(request):
             'trips_count': len(day_trips),
             'agreed_km': agreed_km,
             'cumulative_km': cum_km,
+            'customer_billing': customer_billing,
+            'vendor_billing': vendor_billing,
+            'margin': margin,
             'trips': day_trips_sorted
         })
         

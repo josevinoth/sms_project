@@ -121,7 +121,7 @@
                     <td class="align-middle" style="white-space: nowrap;">{{ expenseinfo.exp_service_start_date|date:"M. d, Y"|default:expenseinfo.exp_service_start_date }}</td>
                     <td class="align-middle" style="white-space: nowrap;">{{ expenseinfo.exp_service_end_date|date:"M. d, Y"|default:expenseinfo.exp_service_end_date }}</td>
                     <td class="align-middle">{{ expenseinfo.exp_expense_type|default:"-" }}</td>
-                    <td class="align-middle text-right font-weight-bold text-success">{{ expenseinfo.exp_amount_payable|default:"0.0" }}</td>
+                    <td class="align-middle text-right font-weight-bold text-success">{{ expenseinfo.exp_amount|default:"0.0" }}</td>
                     <td class="align-middle" style="white-space: nowrap;">{{ expenseinfo.exp_updated_by|default:"-" }}</td>
                     <td class="align-middle" style="white-space: nowrap;">
                         <div>{{ expenseinfo.exp_updated_at|date:"M. d, Y"|default:expenseinfo.exp_updated_at }}</div>

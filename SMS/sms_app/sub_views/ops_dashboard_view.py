@@ -60,7 +60,9 @@ def ops_dashboard(request):
             department__dept_name='Operations',
             emp_organisation__bvm_business__icontains='Trans',
             user__is_active=True,
-            is_approved=True
+            is_approved=True,
+            linked_customer__isnull=True,
+            is_lp_customer=False
         ).exclude(
             emp_designation__des_designation_name='Driver'
         ).select_related('user', 'emp_branch').order_by('user__first_name')
@@ -128,6 +130,7 @@ def get_ops_dashboard_data(request):
     to_date_str = request.GET.get('to_date')
     scale = request.GET.get('scale', 'branch')
     ops_user_id = request.GET.get('ops_user_id', 'all')
+    trip_type = request.GET.get('trip_type', 'all').lower()
 
     target_ops_id = None
     if ops_user_id and ops_user_id != 'all':
@@ -581,37 +584,54 @@ def get_ops_dashboard_data(request):
         'data': top_vendors_chart_counts
     }
 
-    # Operations SLA & Performance Matrix (4-Column Summary Table)
+    # Operations SLA & Performance Meters (8-Meter Grid, filtered by Local / Outstation toggle)
     local_tz = timezone.get_current_timezone()
+    if trip_type == 'local':
+        m_enquiries = p_enquiries.filter(en_trip_type_id=1)
+        m_allots = p_allots.filter(va_enquirynumber__en_trip_type_id=1)
+        m_booking = Enquirynotevehicle.objects.filter(
+            env_enquirynumber__in=m_enquiries
+        ).aggregate(total=Sum('env_quantity'))['total']
+        if m_booking is None or m_booking == 0:
+            m_booking = m_enquiries.count()
+        m_placed = m_allots.count()
+    elif trip_type == 'outstation':
+        m_enquiries = p_enquiries.filter(en_trip_type_id=2)
+        m_allots = p_allots.filter(va_enquirynumber__en_trip_type_id=2)
+        m_booking = Enquirynotevehicle.objects.filter(
+            env_enquirynumber__in=m_enquiries
+        ).aggregate(total=Sum('env_quantity'))['total']
+        if m_booking is None or m_booking == 0:
+            m_booking = m_enquiries.count()
+        m_placed = m_allots.count()
+    else:
+        m_enquiries = p_enquiries
+        m_allots = p_allots
+        m_booking = p_booking
+        m_placed = p_placed
 
-    # 1. BOOKING NOTE vs VEHICLE ALLOTTED
-    cancelled_enqs = p_enquiries.filter(en_status_id__in=[8, 9, 10])
-    cust_cancelled_in_booking = Enquirynotevehicle.objects.filter(
-        env_enquirynumber__in=cancelled_enqs
-    ).aggregate(total=Sum('env_quantity'))['total'] or 0
-    cust_cancelled_qty = cust_cancelled_in_booking or cancelled_enqs.count()
-
-    bva_target = max(p_booking - cust_cancelled_in_booking, 0)
-    if bva_target == 0 and p_placed > 0:
-        bva_target = p_placed
-    bva_actual = p_placed
+    # 1. BOOKING NOTE vs VEHICLE ALLOTTED (Direct Demanded vs Allotted)
+    bva_target = m_booking
+    if bva_target == 0 and m_placed > 0:
+        bva_target = m_placed
+    bva_actual = m_placed
     bva_unable = max(bva_target - bva_actual, 0)
     bva_pct = round((bva_actual / bva_target) * 100) if bva_target > 0 else 0
 
     # Detailed list of Unable-to-Place Enquiries for dashboard display & modal
     p_enq_qty_map = dict(
-        Enquirynotevehicle.objects.filter(env_enquirynumber__in=p_enquiries)
+        Enquirynotevehicle.objects.filter(env_enquirynumber__in=m_enquiries)
         .values('env_enquirynumber_id')
         .annotate(total=Sum('env_quantity'))
         .values_list('env_enquirynumber_id', 'total')
     )
     p_va_cnt_map = dict(
-        p_allots.values('va_enquirynumber_id')
+        m_allots.values('va_enquirynumber_id')
         .annotate(cnt=Count('id'))
         .values_list('va_enquirynumber_id', 'cnt')
     )
     unplaced_enquiries = []
-    for e in p_enquiries.exclude(en_status_id__in=[8, 9, 10]).select_related(
+    for e in m_enquiries.exclude(en_status_id__in=[5, 8, 9, 10]).select_related(
         'en_customername', 'en_status', 'en_assignedto', 'en_fromlocaion', 'en_tolocation'
     ).order_by('-en_created_at'):
         dem_q = p_enq_qty_map.get(e.id) or 0
@@ -634,40 +654,26 @@ def get_ops_dashboard_data(request):
                 'created_at': created_str,
             })
 
-    # 2. TIME GAP BOOKING & ALLOTMENT (Local <= 2h, OS <= 6h)
-    tg_target = p_placed
-    tg_actual = 0
-    for a in p_allots.select_related('va_enquirynumber'):
+    # 2. ONTIME PLACEMENT (VEH REQ. vs VEH PLACED - Count of enquiries where vehicle was allotted <= requested date & time)
+    otp_enq_tot = set()
+    otp_enq_ok = set()
+    for a in m_allots.select_related('va_enquirynumber'):
         enq = a.va_enquirynumber
-        if enq and enq.en_created_at and a.va_created_at:
-            va_dt = a.va_created_at
-            en_dt = enq.en_created_at
-            if timezone.is_naive(va_dt):
-                va_dt = timezone.make_aware(va_dt, local_tz)
-            if timezone.is_naive(en_dt):
-                en_dt = timezone.make_aware(en_dt, local_tz)
-            limit = timedelta(hours=2) if enq.en_trip_type_id == 1 else timedelta(hours=6)
-            if (va_dt - en_dt) <= limit:
-                tg_actual += 1
-    tg_pct = round((tg_actual / tg_target) * 100) if tg_target > 0 else 0
-
-    # 3. ONTIME PLACEMENT (VEH REQ. vs VEH PLACED)
-    otp_target = 0
-    otp_actual = 0
-    p_trips_list = list(TripdetailInfo.objects.filter(tr_enquirynumber__in=p_enquiries).select_related('tr_enquirynumber').distinct())
-    for t in p_trips_list:
-        enq = t.tr_enquirynumber
-        placed_dt = t.tr_reporteddate or t.tr_reporteddate_pickup
-        if enq and enq.en_pickupdatetime and placed_dt:
-            req_dt = enq.en_pickupdatetime
-            if timezone.is_naive(req_dt):
-                req_dt = timezone.make_aware(req_dt, local_tz)
-            if timezone.is_naive(placed_dt):
-                placed_dt = timezone.make_aware(placed_dt, local_tz)
-            otp_target += 1
-            if placed_dt <= req_dt:
-                otp_actual += 1
+        if not enq:
+            continue
+        req_dt = enq.en_pickupdatetime or enq.en_requested_arrival_time
+        if req_dt and a.va_created_at:
+            va_dt = timezone.make_aware(a.va_created_at, local_tz) if timezone.is_naive(a.va_created_at) else a.va_created_at
+            r_dt = timezone.make_aware(req_dt, local_tz) if timezone.is_naive(req_dt) else req_dt
+            otp_enq_tot.add(enq.id)
+            if va_dt <= r_dt:
+                otp_enq_ok.add(enq.id)
+    otp_target = len(otp_enq_tot)
+    otp_actual = len(otp_enq_ok)
     otp_pct = round((otp_actual / otp_target) * 100) if otp_target > 0 else 0
+
+    # 3. DEPARTURE vs ARRIVAL (On-time/Delay) - Pending logic update (N/A)
+    p_trips_list = list(TripdetailInfo.objects.filter(tr_enquirynumber__in=m_enquiries).select_related('tr_enquirynumber').distinct())
 
     # 4. VENDOR BILL SUBMISSION (Within 3 days of trip closure)
     mb_map = {}
@@ -713,29 +719,145 @@ def get_ops_dashboard_data(request):
                     vbs_actual += 1
     vbs_pct = round((vbs_actual / vbs_target) * 100) if vbs_target > 0 else (100 if vbs_closed_cnt > 0 else 0)
 
+    # 5-8. OWN & ATTC VEHICLE UTILIZATION (KM >= 2375 Vehicle Count & Working-Days/Trips Index)
+    working_days = sum(
+        1 for i in range((period_end - period_start).days + 1)
+        if (period_start + timedelta(days=i)).weekday() != 6
+    )
+
+    # 5-8. OWN & ATTC VEHICLE UTILIZATION
+    # KM Utilization (>= 2375 KM) is ALWAYS overall (unfiltered by Local/Outstation toggle) with per-vehicle Local/OS splitup
+    p_all_trips_for_km = list(
+        TripdetailInfo.objects.filter(
+            tr_enquirynumber__in=p_enquiries,
+            tr_vehiclesource_id__in=[1, 2]
+        ).select_related('tr_enquirynumber').distinct()
+    )
+
+    def calc_veh_km_overall(src_id, km_threshold):
+        sub_trips = [t for t in p_all_trips_for_km if t.tr_vehiclesource_id == src_id]
+        veh_stats = {}
+        total_km = 0
+        for t in sub_trips:
+            v = (t.tr_vehiclenumber or '').strip()
+            if v and v not in veh_stats:
+                veh_stats[v] = {
+                    'vehicle_no': v,
+                    'local_km': 0,
+                    'outstation_km': 0,
+                    'total_km': 0,
+                    'local_trips': 0,
+                    'outstation_trips': 0,
+                    'total_trips': 0,
+                }
+            pu_km = t.tr_reportedkm_pickup or 0
+            del_km = t.tr_reportedkm_delivery or 0
+            dep_km = t.tr_departedkm or 0
+            rep_km = t.tr_reportedkm or 0
+
+            if t.tr_category_id in (2, 3) and pu_km and rep_km and rep_km >= pu_km:
+                trip_km = rep_km - pu_km
+            elif pu_km and del_km and del_km >= pu_km:
+                trip_km = del_km - pu_km
+            elif dep_km and rep_km and rep_km >= dep_km:
+                trip_km = rep_km - dep_km
+            elif pu_km and rep_km and rep_km >= pu_km:
+                trip_km = rep_km - pu_km
+            else:
+                trip_km = 0
+
+            tt_id = t.tr_enquirynumber.en_trip_type_id if t.tr_enquirynumber else None
+            if v:
+                veh_stats[v]['total_trips'] += 1
+                if tt_id == 1:
+                    veh_stats[v]['local_trips'] += 1
+                elif tt_id == 2:
+                    veh_stats[v]['outstation_trips'] += 1
+
+            # Guard against single-trip odometer entry typos (> 10,000 KM)
+            if 0 < trip_km <= 10000:
+                total_km += trip_km
+                if v:
+                    veh_stats[v]['total_km'] += trip_km
+                    if tt_id == 1:
+                        veh_stats[v]['local_km'] += trip_km
+                    elif tt_id == 2:
+                        veh_stats[v]['outstation_km'] += trip_km
+
+        vehicles_list = []
+        completed_cnt = 0
+        for v_data in veh_stats.values():
+            t_km = round(v_data['total_km'])
+            is_comp = t_km >= km_threshold
+            if is_comp:
+                completed_cnt += 1
+            vehicles_list.append({
+                'vehicle_no': v_data['vehicle_no'],
+                'local_km': round(v_data['local_km']),
+                'outstation_km': round(v_data['outstation_km']),
+                'total_km': t_km,
+                'remaining_km': max(km_threshold - t_km, 0),
+                'local_trips': v_data['local_trips'],
+                'outstation_trips': v_data['outstation_trips'],
+                'total_trips': v_data['total_trips'],
+                'completed': is_comp,
+            })
+        vehicles_list.sort(key=lambda x: (-x['total_km'], x['vehicle_no']))
+
+        veh_cnt = len(vehicles_list)
+        km_pct = round((completed_cnt / veh_cnt) * 100) if veh_cnt > 0 else 0
+        return {
+            'target': veh_cnt,
+            'actual': completed_cnt,
+            'pct': f"{km_pct}%",
+            'total_km': round(total_km),
+            'veh_count': veh_cnt,
+            'vehicles': vehicles_list,
+            'weightage': '25%'
+        }
+
+    def calc_veh_trip_idx(src_id, trip_idx_target):
+        trip_cnt = sum(1 for t in p_trips_list if t.tr_vehiclesource_id == src_id)
+        trip_idx = round(working_days / trip_cnt, 2) if trip_cnt > 0 else 0.0
+        idx_pct = round((trip_idx / trip_idx_target) * 100) if trip_idx_target > 0 else 0
+        return {
+            'target': trip_idx_target,
+            'actual': trip_idx,
+            'pct': f"{idx_pct}%",
+            'trip_count': trip_cnt,
+            'working_days': working_days,
+            'weightage': '25%'
+        }
+
+    own_km_util = calc_veh_km_overall(1, 2375)
+    attc_km_util = calc_veh_km_overall(2, 2375)
+    own_idx_util = calc_veh_trip_idx(1, 1.5)
+    attc_idx_util = calc_veh_trip_idx(2, 1.8)
+
     ops_sla_matrix = {
+        'trip_type': trip_type,
         'booking_vs_allotted': {
-            'summary': f"{bva_actual} vs {p_booking}",
-            'cancelled': f"{cust_cancelled_qty} customer cancelled",
-            'unable': f"{bva_unable} unable to place",
+            'summary': f"{bva_actual} vs {bva_target}",
+            'unable': f"{bva_unable} pending",
             'target': bva_target,
             'actual': bva_actual,
             'pct': f"{bva_pct}%",
             'weightage': '25%',
             'unplaced_enquiries': unplaced_enquiries
         },
-        'time_gap': {
-            'sla': 'Local (within 2 hours) OS (within 6 hours)',
-            'target': tg_target,
-            'actual': tg_actual,
-            'pct': f"{tg_pct}%",
-            'weightage': '25%'
-        },
         'ontime_placement': {
-            'sla': 'Reported <= Req. Time',
+            'sla': 'Allotted <= Req. Date/Time',
             'target': otp_target,
             'actual': otp_actual,
             'pct': f"{otp_pct}%",
+            'weightage': '25%'
+        },
+        'departure_arrival': {
+            'sla': 'Trip Departure vs Arrival (On-time/Delay)',
+            'target': 'N/A',
+            'actual': 'N/A',
+            'pct': 'N/A',
+            'is_na': True,
             'weightage': '25%'
         },
         'vendor_bill': {
@@ -744,7 +866,11 @@ def get_ops_dashboard_data(request):
             'actual': vbs_actual,
             'pct': f"{vbs_pct}%",
             'weightage': '25%'
-        }
+        },
+        'own_util_km': own_km_util,
+        'own_util_trip_idx': own_idx_util,
+        'attc_util_km': attc_km_util,
+        'attc_util_trip_idx': attc_idx_util
     }
 
     period_hdr = f"Selected Period ({period_start.strftime('%d %b')} - {period_end.strftime('%d %b %Y')})"
@@ -854,15 +980,13 @@ def get_ops_dashboard_data(request):
         d = date(cal_year, cal_month, day)
         d_str = d.strftime('%Y-%m-%d')
         demanded_d = cal_daily_demanded.get(d, 0)
-        cancelled_d = cal_daily_cancelled.get(d, 0)
         placed_d = cal_daily_placed.get(d, 0)
-        net_demanded_d = max(demanded_d - cancelled_d, 0)
-        if net_demanded_d == 0 and placed_d > 0:
-            net_demanded_d = placed_d
+        if demanded_d == 0 and placed_d > 0:
+            demanded_d = placed_d
 
         has_activity = (demanded_d > 0 or placed_d > 0 or cal_daily_otp_tot.get(d, 0) > 0)
         if has_activity:
-            pct_booking = round((placed_d / net_demanded_d) * 100) if net_demanded_d > 0 else 0
+            pct_booking = round((placed_d / demanded_d) * 100) if demanded_d > 0 else 0
             pct_tg = round((cal_daily_tg_ok.get(d, 0) / placed_d) * 100) if placed_d > 0 else 0
             otp_t = cal_daily_otp_tot.get(d, 0)
             pct_otp = round((cal_daily_otp_ok.get(d, 0) / otp_t) * 100) if otp_t > 0 else 0

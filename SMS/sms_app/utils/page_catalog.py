@@ -250,8 +250,9 @@ PAGE_CATALOG = [
             {
                 'group_name': 'Prime Operations',
                 'pages': [
-                    {'key': 'prime_enquiry', 'name': 'Prime Booking Note', 'url_name': 'prime_enquiry_list', 'prefixes': ['/SMS/prime_enquiry'], 'icon': 'fas fa-clipboard-list'},
-                    {'key': 'prime_allotment', 'name': 'Prime Vehicle Allotment', 'url_name': 'prime_vehicle_allotment_list', 'prefixes': ['/SMS/prime_vehicle_allotment'], 'icon': 'fas fa-truck-loading'},
+                    {'key': 'prime_customer_master', 'name': 'Prime Customer Masters', 'url_name': 'prime_customer_master_list', 'prefixes': ['/SMS/prime_customer_master'], 'icon': 'fas fa-users-cog'},
+                    {'key': 'prime_vendor_master', 'name': 'Prime Vendor Masters', 'url_name': 'prime_vendor_master_list', 'prefixes': ['/SMS/prime_vendor_master'], 'icon': 'fas fa-handshake'},
+                    {'key': 'prime_allotment', 'name': 'Prime Booking & Allotment', 'url_name': 'prime_vehicle_allotment_list', 'prefixes': ['/SMS/prime_vehicle_allotment'], 'icon': 'fas fa-truck-loading'},
                     {'key': 'prime_trip', 'name': 'Prime Trip Detail', 'url_name': 'prime_trip_list', 'prefixes': ['/SMS/prime_trip'], 'icon': 'fas fa-route'},
                 ]
             }

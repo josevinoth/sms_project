@@ -1,0 +1,160 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% load static %}
+{% block title %}Prime Customer Masters{% endblock %}
+{% block content %}
+<style>
+    .filter-input-modern {
+        background: var(--input-bg) !important;
+        border: 1.5px solid var(--input-border) !important;
+        border-radius: 8px !important;
+        padding: 6px 10px !important;
+        font-size: 0.85rem !important;
+        color: var(--text-main) !important;
+        height: auto !important;
+    }
+    .badge-valid { background: #10b981; color: #fff; }
+    .badge-expired { background: #ef4444; color: #fff; }
+    .badge-inactive { background: #64748b; color: #fff; }
+    .badge-upcoming { background: #f59e0b; color: #fff; }
+</style>
+
+<div class="container-fluid py-4">
+    <div class="modern-header mb-4 d-flex justify-content-between align-items-center flex-wrap" style="gap: 10px;">
+        <h2 class="mb-0 text-white"><i class="fas fa-users-cog mr-2"></i> Prime Customer Masters</h2>
+        <div class="d-flex align-items-center" style="gap: 10px;">
+            <a href="{% url 'prime_customer_master_insert' %}" class="btn-modern btn-highlight-cyan" style="text-decoration: none;">
+                <i class="fas fa-plus mr-1"></i> Add Customer Master
+            </a>
+        </div>
+    </div>
+
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags %}{{ message.tags }}{% else %}info{% endif %} alert-dismissible fade show shadow-sm" role="alert" style="border-radius: 10px;">
+        {{ message }}
+        <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+    {% endfor %}
+
+    <!-- Search / Filter Card -->
+    <div class="modern-card p-3 mb-4">
+        <form method="GET" action="{% url 'prime_customer_master_list' %}">
+            <div class="row align-items-end">
+                <div class="col-md-3 mb-2">
+                    <label class="form-label-modern text-muted small mb-1">Customer</label>
+                    <select name="customer" class="form-control filter-input-modern">
+                        <option value="">All Customers</option>
+                        {% for c in customers %}
+                        <option value="{{ c.id }}" {% if request.GET.customer == c.id|stringformat:"s" %}selected{% endif %}>{{ c.cu_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label-modern text-muted small mb-1">Vehicle Type</label>
+                    <select name="vehicletype" class="form-control filter-input-modern">
+                        <option value="">All Vehicle Types</option>
+                        {% for vt in vehicletypes %}
+                        <option value="{{ vt.id }}" {% if request.GET.vehicletype == vt.id|stringformat:"s" %}selected{% endif %}>{{ vt.vt_vehicletype }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label-modern text-muted small mb-1">Status</label>
+                    <select name="status" class="form-control filter-input-modern">
+                        <option value="">All Statuses</option>
+                        <option value="valid" {% if request.GET.status == 'valid' %}selected{% endif %}>Active &amp; Valid Today</option>
+                        <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>Active</option>
+                        <option value="inactive" {% if request.GET.status == 'inactive' %}selected{% endif %}>Inactive</option>
+                        <option value="expired" {% if request.GET.status == 'expired' %}selected{% endif %}>Expired</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2 d-flex" style="gap: 8px;">
+                    <button type="submit" class="btn-modern btn-submit flex-grow-1" style="border: none;">
+                        <i class="fas fa-search"></i> Search
+                    </button>
+                    <a href="{% url 'prime_customer_master_list' %}" class="btn-modern btn-cancel d-flex align-items-center justify-content-center" style="width: 42px; text-decoration: none;">
+                        <i class="fas fa-sync-alt"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Data Table Card -->
+    <div class="modern-card legacy-form-card mb-3">
+        <div class="card-body p-0">
+            <div class="p-3 table-responsive">
+                <table id="prime_customer_master_table" class="table modern-table text-center" style="width:100%;">
+                    <thead>
+                        <tr>
+                            <th class="font-weight-bold">#</th>
+                            <th class="font-weight-bold">Customer Name</th>
+                            <th class="font-weight-bold">Dept</th>
+                            <th class="font-weight-bold">Veh Type</th>
+                            <th class="font-weight-bold">Agreed KM</th>
+                            <th class="font-weight-bold">Agreed Rate</th>
+                            <th class="font-weight-bold">Extra KM Rate</th>
+                            <th class="font-weight-bold">Agreed Hrs</th>
+                            <th class="font-weight-bold">Agreed Hrs Rate</th>
+                            <th class="font-weight-bold">Vehicles (Used/Max)</th>
+                            <th class="font-weight-bold">Validity</th>
+                            <th class="font-weight-bold">Status</th>
+                            <th class="font-weight-bold text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cm in customer_masters %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td class="font-weight-bold">{{ cm.pcm_customer.cu_name }}</td>
+                            <td>{{ cm.pcm_department.ct_customerdepartment|default:"-" }}</td>
+                            <td><span class="badge badge-info px-2 py-1">{{ cm.pcm_vehicletype.vt_vehicletype }}</span></td>
+                            <td>{{ cm.pcm_agreed_km|floatformat:1 }}</td>
+                            <td class="font-weight-bold">₹{{ cm.pcm_agreed_rate|floatformat:2 }}</td>
+                            <td>₹{{ cm.pcm_extra_km_rate|floatformat:2 }}</td>
+                            <td>{{ cm.pcm_agreed_hrs|floatformat:1 }}</td>
+                            <td>₹{{ cm.pcm_extra_hrs_rate|floatformat:2 }}</td>
+                            <td>
+                                <span class="badge {% if cm.is_vehicle_limit_reached %}badge-danger{% else %}badge-primary{% endif %} px-2 py-1">
+                                    {{ cm.allotted_count }} / {{ cm.pcm_no_of_vehicles }}
+                                </span>
+                            </td>
+                            <td>
+                                <small>{{ cm.pcm_valid_from|date:"d-m-Y" }} to {{ cm.pcm_valid_to|date:"d-m-Y" }}</small>
+                            </td>
+                            <td>
+                                {% if not cm.pcm_is_active %}
+                                    <span class="badge badge-inactive px-2 py-1">Inactive</span>
+                                {% elif cm.pcm_valid_to < today %}
+                                    <span class="badge badge-expired px-2 py-1">Expired</span>
+                                {% elif cm.pcm_valid_from > today %}
+                                    <span class="badge badge-upcoming px-2 py-1">Upcoming</span>
+                                {% else %}
+                                    <span class="badge badge-valid px-2 py-1">Active &amp; Valid</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'prime_customer_master_update' cm.id %}" class="btn-modern btn-highlight-cyan px-3 py-1" style="font-size: 0.85rem; text-decoration: none;">
+                                    <i class="fas fa-edit"></i> Edit
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        $('#prime_customer_master_table').DataTable({
+            order: [[0, 'asc']],
+            dom: 'lfrtip',
+            language: {
+                emptyTable: 'No Customer Masters found.'
+            }
+        });
+    });
+</script>
+{% endblock %}
