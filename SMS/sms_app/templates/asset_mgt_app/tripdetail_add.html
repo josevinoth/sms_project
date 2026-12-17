@@ -410,6 +410,20 @@
                                  <input type="hidden" name="pod_signature_data" id="pod-signature-data">
                              </div>
                          </div>
+                         <!-- GPS Report Attachment -->
+                         <div class="row mt-3 pt-2 border-top">
+                             <div class="col-12 col-md-4 d-flex flex-column">
+                                 <div class="d-flex justify-content-between align-items-center mb-1">
+                                     <label class="form-label-modern small mb-0">GPS Report</label>
+                                     {% if trip_det_form.instance.tr_gps_report %}
+                                     <a href="{{ trip_det_form.instance.tr_gps_report.url }}" target="_blank" class="btn btn-xs btn-outline-info py-0 px-2 font-weight-bold" style="font-size:0.75rem; border-radius:6px;">
+                                         <i class="fas fa-map-marked-alt mr-1"></i> View GPS Report
+                                     </a>
+                                     {% endif %}
+                                 </div>
+                                 <input type="file" name="tr_gps_report" id="tr_gps_report" class="form-control form-control-modern form-control-sm" accept="image/*,.pdf,.xls,.xlsx,.csv">
+                             </div>
+                         </div>
                          {% if is_brandix and brandix_enq %}
                          <input type="hidden" name="brandix_gate_present" value="1">
                          <div class="row mt-3 pt-2 border-top">

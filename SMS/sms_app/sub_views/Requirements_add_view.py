@@ -81,16 +81,34 @@ def requirements_email(req_id):
     bug_improvement = req.req_bugimprove
     assigned_to = req.req_implementedby
     assigned_to_email = req.req_implementedby.email
-    implmented_on = req.req_implementedon
-    remarks = req.req_remarks
+    implmented_on = req.req_implementedon or '-'
+    remarks = req.req_remarks or ''
     status = req.req_status
+    priority = req.req_priority or '-'
+    target_date = req.req_target_date or '-'
+    estimated_date = req.req_estimated_date or '-'
+    dev_notes = req.req_dev_notes or ''
 
-    subject = f"{req_num}_Update"
+    subject = f"[{priority}] {req_num} - {status} Update"
 
     message = f"""
         <html>
             <head>
                 <style>
+                    body {{
+                        font-family: Arial, sans-serif;
+                        font-size: 14px;
+                        color: #333;
+                        line-height: 1.5;
+                    }}
+                    .header {{
+                        background-color: #1e3a8a;
+                        color: #ffffff;
+                        padding: 12px 16px;
+                        border-radius: 6px 6px 0 0;
+                        font-size: 16px;
+                        font-weight: bold;
+                    }}
                     table {{
                         width: 100%;
                         border-collapse: collapse;
@@ -102,25 +120,31 @@ def requirements_email(req_id):
                         padding: 10px;
                     }}
                     th {{
-                        background-color: #f4f4f4;
+                        background-color: #f4f6f9;
                         color: #333;
                         text-align: left;
+                        width: 28%;
                     }}
                     td {{
                         vertical-align: top;
                     }}
-                    .remarks div {{
-                        margin-bottom: 10px;
+                    .notes div {{
+                        margin-bottom: 6px;
                     }}
                 </style>
             </head>
             <body>
                 <p>Dear {raised_by},</p>
-                <p>Please find below the details:</p>
+                <p>Here is the latest update for requirement <strong>{req_num}</strong>:</p>
+                <div class="header">Requirement Details – {req_num}</div>
                 <table>
                     <tr>
-                        <th>Requirement</th>
-                        <td>{backlog}</td>
+                        <th>Bug / Improvement</th>
+                        <td>{bug_improvement}</td>
+                    </tr>
+                    <tr>
+                        <th>Priority</th>
+                        <td><strong>{priority}</strong></td>
                     </tr>
                     <tr>
                         <th>Module</th>
@@ -135,12 +159,20 @@ def requirements_email(req_id):
                         <td>{raised_on}</td>
                     </tr>
                     <tr>
-                        <th>Bug/Improvement</th>
-                        <td>{bug_improvement}</td>
+                        <th>Target / Due Date</th>
+                        <td>{target_date}</td>
                     </tr>
                     <tr>
-                        <th>Assigned To</th>
+                        <th>Requirement / Backlogs</th>
+                        <td>{backlog}</td>
+                    </tr>
+                    <tr>
+                        <th>Implemented By</th>
                         <td>{assigned_to}</td>
+                    </tr>
+                    <tr>
+                        <th>Estimated Date</th>
+                        <td>{estimated_date}</td>
                     </tr>
                     <tr>
                         <th>Implemented On</th>
@@ -148,12 +180,18 @@ def requirements_email(req_id):
                     </tr>
                     <tr>
                         <th>Status</th>
-                        <td>{status}</td>
+                        <td><strong>{status}</strong></td>
                     </tr>
                     <tr>
                         <th>Remarks</th>
-                        <td class="remarks">
-                            {''.join(f'<div>{remark}</div>' for remark in remarks.splitlines())}
+                        <td class="notes">
+                            {''.join(f'<div>{remark}</div>' for remark in remarks.splitlines()) or '-'}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Developer Update / Notes</th>
+                        <td class="notes">
+                            {''.join(f'<div>{note}</div>' for note in dev_notes.splitlines()) or '-'}
                         </td>
                     </tr>
                 </table>

@@ -499,6 +499,10 @@ def vehicle_allotment_add(request, enquiry_id=None, vehicle_allotment_id=0):
             if status_id:
                 obj.va_status_id = status_id
 
+            # Sync va_vehiclesource with VehiclemasterInfo ownership when a master vehicle is selected
+            if obj.va_vehiclenumber and obj.va_vehiclenumber.vm_ownership_id:
+                obj.va_vehiclesource_id = obj.va_vehiclenumber.vm_ownership_id
+
             # 🚫 MANDATORY DRIVER & LICENSE EXPIRY CHECK FOR OWN/ATTACHED VEHICLES
             vehicle_source = obj.va_vehiclesource_id
             if vehicle_source in [1, 2]:
@@ -802,6 +806,10 @@ def vehicle_allotment_add(request, enquiry_id=None, vehicle_allotment_id=0):
             status_id = request.POST.get('va_status')
             if status_id:
                 obj.va_status_id = status_id
+
+            # Sync va_vehiclesource with VehiclemasterInfo ownership when a master vehicle is selected
+            if obj.va_vehiclenumber and obj.va_vehiclenumber.vm_ownership_id:
+                obj.va_vehiclesource_id = obj.va_vehiclenumber.vm_ownership_id
 
             vehicle_source = obj.va_vehiclesource_id
             allotments_to_check = Vehicle_allotmentInfo.objects.none()
@@ -2210,6 +2218,12 @@ def vehicle_allotment_replace(request, allotment_id):
                 #             'message': f"Invalid vehicle number format '{new_vehicle_mkt}'. Format must strictly follow e.g. TN22AB4916 (First 2 letters, next 2 digits, optional 1-2 letters, and final 4 digits)."
                 #         })
 
+                # Sync new_vehicle_source_id with VehiclemasterInfo ownership when a master vehicle is selected
+                if new_vehicle_id:
+                    vm_obj = VehiclemasterInfo.objects.filter(id=new_vehicle_id).only('vm_ownership_id').first()
+                    if vm_obj and vm_obj.vm_ownership_id:
+                        new_vehicle_source_id = vm_obj.vm_ownership_id
+
                 # Step 1: Create New Allotment
                 new_va = Vehicle_allotmentInfo.objects.create(
                     va_enquirynumber=old_va.va_enquirynumber,
@@ -2410,6 +2424,12 @@ def vehicle_allotment_driver_replace(request, allotment_id):
                         'success': False,
                         'message': f"🚫 Cannot complete driver replacement: Selected driver license expired on {new_driver_lic_expiry}! Please select a driver with a valid license."
                     })
+
+                # Sync new_vehicle_source_id with VehiclemasterInfo ownership when a master vehicle is selected
+                if new_vehicle_id:
+                    vm_obj = VehiclemasterInfo.objects.filter(id=new_vehicle_id).only('vm_ownership_id').first()
+                    if vm_obj and vm_obj.vm_ownership_id:
+                        new_vehicle_source_id = vm_obj.vm_ownership_id
 
                 # Step 1: Create New Allotment Record (new active allotment with Vehicle Assigned status = 1)
                 new_va = Vehicle_allotmentInfo.objects.create(

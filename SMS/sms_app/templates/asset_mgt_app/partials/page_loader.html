@@ -1,0 +1,130 @@
+<!-- Global Page Loader (Minimal Centered 3-Dot Pulse) -->
+<div id="sms-page-loader" class="sms-page-loader" aria-hidden="true">
+    <div class="sms-page-loader-dots" role="status" aria-label="Loading">
+        <span></span>
+        <span></span>
+        <span></span>
+    </div>
+</div>
+
+<style>
+    .sms-page-loader {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 99999;
+        pointer-events: none;
+        opacity: 1;
+        transition: opacity 0.2s ease;
+    }
+
+    .sms-page-loader.sms-loader-hidden {
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    .sms-page-loader-dots {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .sms-page-loader-dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background-color: #2563eb;
+        animation: sms-dot-pulse 1.2s ease-in-out infinite;
+    }
+
+    [data-theme="dark"] .sms-page-loader-dots span {
+        background-color: #60a5fa;
+    }
+
+    .sms-page-loader-dots span:nth-child(2) {
+        animation-delay: 0.15s;
+    }
+
+    .sms-page-loader-dots span:nth-child(3) {
+        animation-delay: 0.3s;
+    }
+
+    @keyframes sms-dot-pulse {
+        0%, 80%, 100% {
+            transform: scale(0.55);
+            opacity: 0.35;
+        }
+        40% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+</style>
+
+<script>
+    (function () {
+        var loader = document.getElementById('sms-page-loader');
+        if (!loader) return;
+
+        var fallbackTimer = null;
+
+        function hideLoader() {
+            if (fallbackTimer) {
+                clearTimeout(fallbackTimer);
+                fallbackTimer = null;
+            }
+            loader.classList.add('sms-loader-hidden');
+        }
+
+        function showLoader() {
+            loader.classList.remove('sms-loader-hidden');
+        }
+
+        window.showPageLoader = showLoader;
+        window.hidePageLoader = hideLoader;
+
+        if (document.readyState === 'complete') {
+            hideLoader();
+        } else {
+            window.addEventListener('load', hideLoader);
+            fallbackTimer = setTimeout(hideLoader, 8000);
+        }
+
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted || document.readyState === 'complete') {
+                hideLoader();
+            }
+        });
+
+        document.addEventListener('click', function (e) {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                return;
+            }
+            var link = e.target.closest ? e.target.closest('a[href]') : null;
+            if (!link) return;
+
+            var href = link.getAttribute('href');
+            if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0 ||
+                href.indexOf('mailto:') === 0 || href.indexOf('tel:') === 0) {
+                return;
+            }
+            if (link.hasAttribute('download') || link.getAttribute('target') === '_blank' ||
+                link.hasAttribute('data-toggle') || link.hasAttribute('data-bs-toggle') ||
+                link.hasAttribute('data-no-loader')) {
+                return;
+            }
+
+            showLoader();
+        });
+
+        document.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            var form = e.target;
+            if (!form || form.getAttribute('target') === '_blank' || form.hasAttribute('data-no-loader')) {
+                return;
+            }
+            showLoader();
+        });
+    })();
+</script>

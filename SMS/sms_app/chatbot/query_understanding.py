@@ -6,7 +6,7 @@ from .query_validator import is_sensitive_field
 
 LLM_MODEL = "gemma3:1b"
 
-def extract_requested_limit(question, default=20):
+def extract_requested_limit(question, default=10):
     patterns = [
         r"\b(?:latest|newest|recent)\s+(\d+)\b",
         r"\b(\d+)\s+(?:latest|newest|most recent|most recently created|recently created|recent)\b",
@@ -154,6 +154,7 @@ ALLOWED_MODELS = {
     "sms_app.Warehouse_goods_info",
     "sms_app.Location_info",
     "sms_app.ConsignmentdetailInfo",
+    "sms_app.TransInvoiceInfo",
 }
 
 
@@ -245,6 +246,13 @@ MODEL_KEYWORDS = {
     "consignor shipment",
     "consignor shipments",
 ],
+"sms_app.TransInvoiceInfo": [
+    "invoice",
+    "invoices",
+    "invoiced",
+    "billing",
+    "billings",
+],
 }
 
 
@@ -281,8 +289,17 @@ def get_relevant_schema(question, top_k=10):
     schema = get_model_schema()
     question_lower = question.lower()
 
+    # Invoice and billing questions
+    if any(term in question_lower for term in [
+        "invoice",
+        "invoices",
+        "invoiced",
+        "billing",
+    ]):
+        selected_labels = ["sms_app.TransInvoiceInfo"]
+
     # 1. Give priority to trip-related questions
-    if "trip" in question_lower and (
+    elif "trip" in question_lower and (
         "vehicle" in question_lower
         or "registration number" in question_lower
     ):
@@ -1029,13 +1046,99 @@ def build_search_plan(model_label, question):
     }
 def understand_question(question):
 
-    # Correct common consignor spelling mistake
+    # Typo correction
     question = re.sub(
-        r"\bconsinger\b",
+        r"\bvehcile\b",
+        "vehicle",
+        question,
+        flags=re.IGNORECASE
+    )
+
+    question = re.sub(
+        r"\b(consinger|consigner|consingor)\b",
         "consignor",
         question,
         flags=re.IGNORECASE
     )
+
+    question = re.sub(
+        r"\bvehciles?\b",
+        lambda match: "vehicles" if match.group().lower().endswith("s") else "vehicle",
+        question,
+        flags=re.IGNORECASE
+    )
+
+    # POD pending / missing document queries
+    question_lower = question.lower()
+
+    pod_terms = [
+        "pod",
+        "proof of delivery"
+    ]
+
+    pod_pending_terms = [
+        "pending",
+        "missing",
+        "without",
+        "not uploaded",
+        "not available",
+        "no pod",
+        "not recorded"
+    ]
+
+    if (
+            any(term in question_lower for term in pod_terms)
+            and any(term in question_lower for term in pod_pending_terms)
+    ):
+        query_plan = {
+            "understood": True,
+            "operation": "pod_pending",
+            "models": ["sms_app.TripdetailInfo"],
+            "fields": {},
+            "filters": [],
+            "filter_operator": "AND",
+            "relationships": [],
+            "group_by": [],
+            "order_by": [],
+            "limit": extract_requested_limit(question)
+        }
+
+        return {
+            "query_plan": query_plan,
+            "relevant_models": []
+        }
+
+    # Pending invoice queries
+    invoice_pending_terms = [
+        "pending",
+        "not generated",
+        "not created",
+        "missing",
+        "awaiting invoice",
+        "without invoice"
+    ]
+
+    if (
+            "invoice" in question_lower
+            and any(term in question_lower for term in invoice_pending_terms)
+    ):
+        query_plan = {
+            "understood": True,
+            "operation": "invoice_pending",
+            "models": ["sms_app.TripdetailInfo"],
+            "fields": {},
+            "filters": [],
+            "filter_operator": "AND",
+            "relationships": [],
+            "group_by": [],
+            "order_by": [],
+            "limit": extract_requested_limit(question)
+        }
+
+        return {
+            "query_plan": query_plan,
+            "relevant_models": []
+        }
 
     relevant_models = get_relevant_schema(question)
 
@@ -1048,6 +1151,70 @@ def understand_question(question):
 
     model_label = relevant_models[0]["model_name"]
     question_lower = question.lower()
+
+    # Monthly invoice amount
+    if (
+            model_label == "sms_app.TransInvoiceInfo"
+            and any(term in question_lower for term in [
+        "how much",
+        "total amount",
+        "total value",
+        "sum",
+    ])
+    ):
+        if "this month" in question_lower:
+            today = datetime.now().date()
+
+            month_start = today.replace(day=1)
+
+            if today.month == 12:
+                next_month = today.replace(
+                    year=today.year + 1,
+                    month=1,
+                    day=1
+                )
+            else:
+                next_month = today.replace(
+                    month=today.month + 1,
+                    day=1
+                )
+
+            month_end = next_month - timedelta(days=1)
+
+            query_plan = {
+                "understood": True,
+                "operation": "aggregate",
+                "models": [model_label],
+                "fields": {},
+                "filters": [
+                    {
+                        "model": model_label,
+                        "field": "ti_inv_date",
+                        "lookup": "gte",
+                        "value": month_start.isoformat()
+                    },
+                    {
+                        "model": model_label,
+                        "field": "ti_inv_date",
+                        "lookup": "lte",
+                        "value": month_end.isoformat()
+                    }
+                ],
+                "filter_operator": "AND",
+                "aggregate": {
+                    "function": "sum",
+                    "field": "ti_total"
+                },
+                "relationships": [],
+                "group_by": [],
+                "order_by": [],
+                "limit": 100
+            }
+
+            return {
+                "query_plan": query_plan,
+                "relevant_models": relevant_models
+            }
 
     # Count questions
     count_phrases = [
@@ -1205,12 +1372,25 @@ def understand_question(question):
             ]
 
 
+
         elif model_label == "sms_app.EnquirynoteInfo":
-            safe_fields = [
-                "en_enquirynumber",
-                "en_status__status_title",
-                "en_created_at"
-            ]
+
+            if "enquiry number" in question_lower:
+
+                safe_fields = ["en_enquirynumber"]
+
+
+            else:
+
+                safe_fields = [
+
+                    "en_enquirynumber",
+
+                    "en_status__status_title",
+
+                    "en_created_at"
+
+                ]
 
         elif model_label == "sms_app.Vehicle_allotmentInfo":
             safe_fields = [

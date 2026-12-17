@@ -554,7 +554,7 @@ def need_assessment_print_pdf(request, assessment_id):
 
         import os
         from django.conf import settings
-        logo_path = os.path.join(settings.BASE_DIR, 'bvm_icon_full.png')
+        logo_path = os.path.join(settings.MEDIA_ROOT, 'logo1.png')
 
         context = {
             "need_assessment": need_assessment,

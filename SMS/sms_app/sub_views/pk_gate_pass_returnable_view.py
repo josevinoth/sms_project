@@ -55,7 +55,6 @@ def gate_return_add(request, gate_id=0):
                 assess_ids = PkcostingInfo.objects.filter(
                     ct_job_no=job_no
                 ).values_list('ct_assessment_num', flat=True).distinct()
-                from sms_app.sub_models.po_dimension_mod import POdimension
                 gatepassreturn_list = list(POdimension.objects.filter(
                     pod_assess_num__in=assess_ids, 
                     pod_po_num=costing.cs_customer_po
