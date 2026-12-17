@@ -1828,17 +1828,21 @@ def customer_enquiry_list(request):
             ).exclude(
                 tr_tripnumber__in=_closed_trip_numbers
             ))
-            vas_qs = list(enq.vehicle_allotmentinfo_set.exclude(
-                Q(va_status__status__icontains='replaced') | Q(va_status__status__icontains='cancel')
-            ))
+            vas_qs = [
+                va for va in enq.vehicle_allotmentinfo_set.all()
+                if 'replaced' not in str(va.va_status or '').lower()
+                and 'cancel' not in str(va.va_status or '').lower()
+            ]
         elif status_filter == 'active':
             trips_qs = []
             vas_qs = []
         else:
             trips_qs = list(enq.tripdetailinfo_set.filter(tr_category_id=1))
-            vas_qs = list(enq.vehicle_allotmentinfo_set.exclude(
-                Q(va_status__status__icontains='replaced') | Q(va_status__status__icontains='cancel')
-            ))
+            vas_qs = [
+                va for va in enq.vehicle_allotmentinfo_set.all()
+                if 'replaced' not in str(va.va_status or '').lower()
+                and 'cancel' not in str(va.va_status or '').lower()
+            ]
 
         pairs = []
         covered_vehicles = set()
