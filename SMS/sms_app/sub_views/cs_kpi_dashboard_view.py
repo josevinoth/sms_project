@@ -28,15 +28,18 @@ CS_DEPARTMENT_ID = 4
 def get_color_code(percentage):
     """
     Color coding rules:
-    Red: 0% - 35%
-    Orange: 36% - 70%
-    Green: 71% - 100%
+    Mild Red: 0% - 50%
+    Orange: 51% - 70%
+    Yellow: 71% - 99%
+    Green: 100%
     Blue: > 100%
     """
-    if percentage <= 35:
-        return 'red', '#ef4444', 'Red'
+    if percentage <= 50:
+        return 'red', '#f87171', 'Mild Red'
     elif percentage <= 70:
-        return 'orange', '#f59e0b', 'Orange'
+        return 'orange', '#f97316', 'Orange'
+    elif percentage <= 99:
+        return 'yellow', '#facc15', 'Yellow'
     elif percentage <= 100:
         return 'green', '#10b981', 'Green'
     else:
@@ -1027,7 +1030,9 @@ def get_cs_kpi_dashboard_data(request):
 
             if consolidated_pct >= 100:
                 status = 'green'
-            elif consolidated_pct >= 36:
+            elif consolidated_pct >= 71:
+                status = 'yellow'
+            elif consolidated_pct >= 51:
                 status = 'orange'
             else:
                 status = 'red'
@@ -1224,9 +1229,10 @@ def get_cs_kpi_dashboard_data(request):
         'conversion': conversion_metrics,
         'calendar_data': calendar_map,
         'thresholds': {
-            'red': '<= 35%',
-            'orange': '36% - 70%',
-            'green': '71% - 100%',
+            'red': '<= 50%',
+            'orange': '51% - 70%',
+            'yellow': '71% - 99%',
+            'green': '100%',
             'blue': '> 100%'
         }
     })

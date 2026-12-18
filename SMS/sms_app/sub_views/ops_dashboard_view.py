@@ -1,4 +1,5 @@
 import calendar
+from collections import defaultdict
 from datetime import datetime, date, timedelta
 from django.shortcuts import render
 from django.http import JsonResponse
@@ -734,13 +735,15 @@ def get_ops_dashboard_data(request):
         ).select_related('tr_enquirynumber').distinct()
     )
 
-    def calc_veh_km_overall(src_id, km_threshold):
+    def calc_veh_km_overall(src_id, daily_km_target=92):
         sub_trips = [t for t in p_all_trips_for_km if t.tr_vehiclesource_id == src_id]
         veh_stats = {}
         total_km = 0
         for t in sub_trips:
             v = (t.tr_vehiclenumber or '').strip()
-            if v and v not in veh_stats:
+            if not v:
+                continue
+            if v not in veh_stats:
                 veh_stats[v] = {
                     'vehicle_no': v,
                     'local_km': 0,
@@ -749,6 +752,7 @@ def get_ops_dashboard_data(request):
                     'local_trips': 0,
                     'outstation_trips': 0,
                     'total_trips': 0,
+                    'daily_km': defaultdict(float),
                 }
             pu_km = t.tr_reportedkm_pickup or 0
             del_km = t.tr_reportedkm_delivery or 0
@@ -767,28 +771,35 @@ def get_ops_dashboard_data(request):
                 trip_km = 0
 
             tt_id = t.tr_enquirynumber.en_trip_type_id if t.tr_enquirynumber else None
-            if v:
-                veh_stats[v]['total_trips'] += 1
-                if tt_id == 1:
-                    veh_stats[v]['local_trips'] += 1
-                elif tt_id == 2:
-                    veh_stats[v]['outstation_trips'] += 1
+            veh_stats[v]['total_trips'] += 1
+            if tt_id == 1:
+                veh_stats[v]['local_trips'] += 1
+            elif tt_id == 2:
+                veh_stats[v]['outstation_trips'] += 1
+
+            dt = t.tr_departeddate or t.tr_created_at or (t.tr_enquirynumber.en_created_at if t.tr_enquirynumber else None)
+            d_val = (timezone.localtime(dt, local_tz).date() if timezone.is_aware(dt) else dt.date()) if dt else period_start
 
             # Guard against single-trip odometer entry typos (> 10,000 KM)
             if 0 < trip_km <= 10000:
                 total_km += trip_km
-                if v:
-                    veh_stats[v]['total_km'] += trip_km
-                    if tt_id == 1:
-                        veh_stats[v]['local_km'] += trip_km
-                    elif tt_id == 2:
-                        veh_stats[v]['outstation_km'] += trip_km
+                veh_stats[v]['total_km'] += trip_km
+                veh_stats[v]['daily_km'][d_val] += trip_km
+                if tt_id == 1:
+                    veh_stats[v]['local_km'] += trip_km
+                elif tt_id == 2:
+                    veh_stats[v]['outstation_km'] += trip_km
+            else:
+                veh_stats[v]['daily_km'][d_val] += 0
 
         vehicles_list = []
         completed_cnt = 0
         for v_data in veh_stats.values():
             t_km = round(v_data['total_km'])
-            is_comp = t_km >= km_threshold
+            d_map = v_data['daily_km']
+            active_days = len(d_map)
+            days_reached = sum(1 for k_val in d_map.values() if k_val >= daily_km_target)
+            is_comp = days_reached > 0
             if is_comp:
                 completed_cnt += 1
             vehicles_list.append({
@@ -796,13 +807,14 @@ def get_ops_dashboard_data(request):
                 'local_km': round(v_data['local_km']),
                 'outstation_km': round(v_data['outstation_km']),
                 'total_km': t_km,
-                'remaining_km': max(km_threshold - t_km, 0),
                 'local_trips': v_data['local_trips'],
                 'outstation_trips': v_data['outstation_trips'],
                 'total_trips': v_data['total_trips'],
+                'days_reached': days_reached,
+                'active_days': active_days,
                 'completed': is_comp,
             })
-        vehicles_list.sort(key=lambda x: (-x['total_km'], x['vehicle_no']))
+        vehicles_list.sort(key=lambda x: (-x['days_reached'], -x['total_km'], x['vehicle_no']))
 
         veh_cnt = len(vehicles_list)
         km_pct = round((completed_cnt / veh_cnt) * 100) if veh_cnt > 0 else 0
@@ -812,6 +824,8 @@ def get_ops_dashboard_data(request):
             'pct': f"{km_pct}%",
             'total_km': round(total_km),
             'veh_count': veh_cnt,
+            'km_threshold': daily_km_target,
+            'working_days': working_days,
             'vehicles': vehicles_list,
             'weightage': '25%'
         }
@@ -829,8 +843,8 @@ def get_ops_dashboard_data(request):
             'weightage': '25%'
         }
 
-    own_km_util = calc_veh_km_overall(1, 2375)
-    attc_km_util = calc_veh_km_overall(2, 2375)
+    own_km_util = calc_veh_km_overall(1, 92)
+    attc_km_util = calc_veh_km_overall(2, 92)
     own_idx_util = calc_veh_trip_idx(1, 1.5)
     attc_idx_util = calc_veh_trip_idx(2, 1.8)
 
@@ -904,7 +918,6 @@ def get_ops_dashboard_data(request):
             return 5
         return 0
 
-    from collections import defaultdict
     cal_daily_demanded = defaultdict(int)
     cal_daily_cancelled = defaultdict(int)
     enq_qty_map = dict(
@@ -1002,7 +1015,9 @@ def get_ops_dashboard_data(request):
 
             if consolidated_pct >= 100:
                 status = 'green'
-            elif consolidated_pct >= 36:
+            elif consolidated_pct >= 71:
+                status = 'yellow'
+            elif consolidated_pct >= 51:
                 status = 'orange'
             else:
                 status = 'red'

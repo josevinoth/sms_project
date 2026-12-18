@@ -48,32 +48,36 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.45rem;
+        flex-wrap: nowrap;
+        gap: 0.25rem;
         width: 100%;
         flex-shrink: 0;
         background: linear-gradient(135deg, rgba(14, 25, 71, 0.95) 0%, rgba(8, 14, 45, 0.98) 100%);
         border: 1px solid rgba(54, 209, 255, 0.25);
         border-radius: 6px;
-        padding: 0.2rem 0.5rem;
+        padding: 0.16rem 0.35rem;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        box-sizing: border-box;
     }
 
     .filter-group {
         display: flex;
         align-items: center;
-        gap: 0.45rem;
+        gap: 0.35rem;
         flex-wrap: nowrap;
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     .filter-pill {
         background: rgba(4, 9, 32, 0.9);
         border: 1px solid rgba(54, 209, 255, 0.35);
         border-radius: 5px;
-        padding: 0.15rem 0.5rem;
+        padding: 0.12rem 0.45rem;
         display: flex;
         align-items: center;
-        gap: 0.4rem;
-        height: 30px;
+        gap: 0.3rem;
+        height: 28px;
         box-sizing: border-box;
         transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
@@ -84,19 +88,22 @@
     }
 
     .filter-branch-pill {
-        min-width: 160px;
+        flex: 0 1 auto;
+        min-width: 0;
     }
 
     .filter-emp-pill {
-        min-width: 210px;
+        flex: 0 1 auto;
+        min-width: 0;
     }
 
     .filter-date-field {
-        min-width: 145px;
+        flex: 0 0 auto;
+        min-width: 0;
     }
 
     .filter-pill label {
-        font-size: 0.62rem;
+        font-size: 0.60rem;
         color: #36d1ff;
         font-weight: 700;
         text-transform: uppercase;
@@ -104,22 +111,23 @@
         white-space: nowrap;
         display: flex;
         align-items: center;
-        gap: 4px;
-        letter-spacing: 0.4px;
+        gap: 3px;
+        letter-spacing: 0.3px;
     }
 
     .filter-pill select, .filter-pill input[type="date"] {
         background: transparent !important;
         color: #ffffff !important;
         border: none !important;
-        font-size: 0.74rem;
+        font-size: 0.72rem;
         font-weight: 600;
         outline: none;
         cursor: pointer;
         padding: 0 2px;
         height: 22px;
         line-height: 1;
-        flex: 1;
+        width: auto;
+        min-width: 0;
     }
 
     .filter-pill select option {
@@ -160,40 +168,42 @@
     .cs-legend-bar {
         display: flex;
         align-items: center;
-        gap: 0.45rem;
+        flex-wrap: nowrap;
+        gap: 0.22rem;
         background: rgba(4, 9, 32, 0.92);
         border: 1px solid rgba(54, 209, 255, 0.35);
-        border-radius: 6px;
-        padding: 0.15rem 0.65rem;
-        height: 32px;
+        border-radius: 5px;
+        padding: 0.1rem 0.4rem;
+        height: 28px;
         box-sizing: border-box;
         margin-left: auto;
+        flex-shrink: 0;
         box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.4);
     }
 
     .legend-title {
-        font-size: 0.68rem;
+        font-size: 0.56rem;
         color: #36d1ff;
         font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.3px;
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 3px;
         white-space: nowrap;
-        margin-right: 2px;
+        margin-right: 1px;
     }
 
     .cs-legend-item {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        font-size: 0.68rem;
+        gap: 2px;
+        font-size: 0.56rem;
         font-weight: 800;
-        padding: 2.5px 7px;
-        border-radius: 4px;
+        padding: 1.5px 4px;
+        border-radius: 3px;
         white-space: nowrap;
-        letter-spacing: 0.2px;
+        letter-spacing: 0.15px;
         transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
@@ -202,17 +212,24 @@
     }
 
     .leg-red { 
-        background: rgba(239, 68, 68, 0.22); 
-        border: 1px solid #ef4444; 
+        background: rgba(248, 113, 113, 0.20); 
+        border: 1px solid #f87171; 
         color: #fca5a5; 
-        box-shadow: 0 0 6px rgba(239, 68, 68, 0.3);
+        box-shadow: 0 0 6px rgba(248, 113, 113, 0.28);
     }
 
     .leg-orange { 
-        background: rgba(245, 158, 11, 0.22); 
-        border: 1px solid #f59e0b; 
-        color: #fde68a; 
-        box-shadow: 0 0 6px rgba(245, 158, 11, 0.3);
+        background: rgba(249, 115, 22, 0.22); 
+        border: 1px solid #f97316; 
+        color: #fdba74; 
+        box-shadow: 0 0 6px rgba(249, 115, 22, 0.3);
+    }
+
+    .leg-yellow { 
+        background: rgba(250, 204, 21, 0.22); 
+        border: 1px solid #facc15; 
+        color: #fef08a; 
+        box-shadow: 0 0 6px rgba(250, 204, 21, 0.3);
     }
 
     .leg-green { 
@@ -984,28 +1001,40 @@
         box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
     }
 
-    /* Orange Day: 36% - 99% Consolidated SLA Score */
+    /* Yellow Day: 71% - 99% Consolidated SLA Score */
+    .cal-day.day-yellow {
+        background: rgba(250, 204, 21, 0.20) !important;
+        border: 1px solid #facc15 !important;
+        color: #fef08a !important;
+        font-weight: 700;
+    }
+    .cal-day.day-yellow:hover {
+        background: rgba(250, 204, 21, 0.42) !important;
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.7);
+    }
+
+    /* Orange Day: 51% - 70% Consolidated SLA Score */
     .cal-day.day-orange {
-        background: rgba(245, 158, 11, 0.20) !important;
-        border: 1px solid #f59e0b !important;
-        color: #fde68a !important;
+        background: rgba(249, 115, 22, 0.22) !important;
+        border: 1px solid #f97316 !important;
+        color: #fdba74 !important;
         font-weight: 700;
     }
     .cal-day.day-orange:hover {
-        background: rgba(245, 158, 11, 0.42) !important;
-        box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+        background: rgba(249, 115, 22, 0.42) !important;
+        box-shadow: 0 0 8px rgba(249, 115, 22, 0.7);
     }
 
-    /* Red Day: 0% - 35% Consolidated SLA Score */
+    /* Mild Red Day: 0% - 50% Consolidated SLA Score */
     .cal-day.day-red {
-        background: rgba(239, 68, 68, 0.22) !important;
-        border: 1px solid #ef4444 !important;
+        background: rgba(248, 113, 113, 0.20) !important;
+        border: 1px solid #f87171 !important;
         color: #fca5a5 !important;
         font-weight: 700;
     }
     .cal-day.day-red:hover {
-        background: rgba(239, 68, 68, 0.45) !important;
-        box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+        background: rgba(248, 113, 113, 0.42) !important;
+        box-shadow: 0 0 8px rgba(248, 113, 113, 0.65);
     }
 
     .cal-day.other-month {
@@ -1040,8 +1069,8 @@
         border: 1px solid rgba(54, 209, 255, 0.25);
         color: #94a3b8;
         border-radius: 5px;
-        padding: 0 0.50rem;
-        font-size: 0.65rem;
+        padding: 0 0.42rem;
+        font-size: 0.62rem;
         font-weight: 600;
         cursor: pointer;
         height: 26px;
@@ -1277,9 +1306,10 @@
         <!-- KPI Scale Legend -->
         <div class="cs-legend-bar" title="Performance Scale Benchmark">
             <span class="legend-title"><i class="fas fa-tachometer-alt"></i> Scale:</span>
-            <span class="cs-legend-item leg-red"><i class="fas fa-exclamation-circle"></i> 0 - 35%</span>
-            <span class="cs-legend-item leg-orange"><i class="fas fa-hourglass-half"></i> 36 - 70%</span>
-            <span class="cs-legend-item leg-green"><i class="fas fa-check-circle"></i> 71 - 100%</span>
+            <span class="cs-legend-item leg-red"><i class="fas fa-exclamation-circle"></i> 0 - 50%</span>
+            <span class="cs-legend-item leg-orange"><i class="fas fa-hourglass-half"></i> 51 - 70%</span>
+            <span class="cs-legend-item leg-yellow"><i class="fas fa-clock"></i> 71 - 99%</span>
+            <span class="cs-legend-item leg-green"><i class="fas fa-check-circle"></i> 100%</span>
             <span class="cs-legend-item leg-blue"><i class="fas fa-bolt"></i> &gt; 100%</span>
         </div>
 
@@ -1684,6 +1714,7 @@ $(document).ready(function() {
 
             let classes = 'cal-day';
             if (dayStatus === 'green') classes += ' day-green';
+            else if (dayStatus === 'yellow') classes += ' day-yellow';
             else if (dayStatus === 'orange') classes += ' day-orange';
             else if (dayStatus === 'red') classes += ' day-red';
 
@@ -1739,7 +1770,7 @@ $(document).ready(function() {
             $('#tip-s-dmr').text('-');
             $('#tip-status-badge').html('<span style="background:#374151; color:#9ca3af; padding:2px 6px; border-radius:3px;">No Trips Scheduled</span>');
         } else {
-            const pctColor = status === 'green' ? '#34d399' : (status === 'orange' ? '#fbbf24' : '#f87171');
+            const pctColor = status === 'green' ? '#34d399' : (status === 'yellow' ? '#fde047' : (status === 'orange' ? '#fb923c' : '#fca5a5'));
             $('#tip-total-pct').text(`${pct}%`).css('color', pctColor);
             const fmtScore = (obj) => obj ? `${obj.pct || 0}% (${obj.pts || 0}/25)` : '0% (0/25)';
             $('#tip-s-cnote').text(fmtScore(sc.cnote));
@@ -1750,10 +1781,12 @@ $(document).ready(function() {
             let badgeHtml = '';
             if (status === 'green') {
                 badgeHtml = '<span style="background:#10b981; color:#04081e; padding:2px 6px; border-radius:3px;">✓ 100% Consolidated SLA Met</span>';
+            } else if (status === 'yellow') {
+                badgeHtml = `<span style="background:#facc15; color:#04081e; padding:2px 6px; border-radius:3px;">⏳ ${pct}% Consolidated Score</span>`;
             } else if (status === 'orange') {
-                badgeHtml = `<span style="background:#f59e0b; color:#04081e; padding:2px 6px; border-radius:3px;">⏳ ${pct}% Consolidated Score</span>`;
+                badgeHtml = `<span style="background:#f97316; color:#04081e; padding:2px 6px; border-radius:3px;">⏳ ${pct}% Consolidated Score</span>`;
             } else {
-                badgeHtml = `<span style="background:#ef4444; color:#fff; padding:2px 6px; border-radius:3px;">⚠ ${pct}% Consolidated Score</span>`;
+                badgeHtml = `<span style="background:#f87171; color:#04081e; padding:2px 6px; border-radius:3px;">⚠ ${pct}% Consolidated Score</span>`;
             }
             $('#tip-status-badge').html(badgeHtml);
         }
@@ -2045,19 +2078,21 @@ $(document).ready(function() {
         // 1. Render Top 3 Target Cards (Like 2nd attachment)
         let cardsHtml = '';
         const titles = [
-            'C-NOTES CREATED',
+            'JOBS HANDLED',
             'INVOICE SUBMITTED',
             'POD SCANS'
         ];
 
         targetKpis.forEach(function(row, idx) {
-            let fillColor = '#ef4444';
+            let fillColor = '#f87171';
             let pctInt = parseInt(row.pct.replace('%', '')) || 0;
 
             if (row.code_color === '#10b981' || row.code_label === 'Green') {
                 fillColor = '#10b981';
-            } else if (row.code_color === '#f59e0b' || row.code_label === 'Orange') {
-                fillColor = '#f59e0b';
+            } else if (row.code_color === '#facc15' || row.code_label === 'Yellow') {
+                fillColor = '#facc15';
+            } else if (row.code_color === '#f97316' || row.code_label === 'Orange') {
+                fillColor = '#f97316';
             } else if (row.code_color === '#3b82f6' || row.code_label === 'Blue') {
                 fillColor = '#38bdf8';
             }
@@ -2078,10 +2113,12 @@ $(document).ready(function() {
 
             // Checkmark or status indicator matching attachment 2
             let checkIcon = '<i class="fas fa-check-circle" style="color:#10b981;"></i>';
-            if (pctInt < 36) {
-                checkIcon = '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>';
-            } else if (pctInt < 71) {
-                checkIcon = '<i class="fas fa-clock" style="color:#f59e0b;"></i>';
+            if (pctInt <= 50) {
+                checkIcon = '<i class="fas fa-exclamation-circle" style="color:#f87171;"></i>';
+            } else if (pctInt <= 70) {
+                checkIcon = '<i class="fas fa-hourglass-half" style="color:#f97316;"></i>';
+            } else if (pctInt <= 99) {
+                checkIcon = '<i class="fas fa-clock" style="color:#facc15;"></i>';
             } else if (pctInt > 100) {
                 checkIcon = '<i class="fas fa-bolt" style="color:#38bdf8;"></i>';
             }
@@ -2216,20 +2253,25 @@ $(document).ready(function() {
         const s4 = scoreSlab(smTop.dmr_to_customer && smTop.dmr_to_customer.pct);
         const consPct = s1 + s2 + s3 + s4;
         const consDash = (150.8 * (1 - Math.min(consPct, 100) / 100)).toFixed(2);
-        let consColor = '#ef4444';
-        let consIcon = '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>';
-        let consBg = 'rgba(239, 68, 68, 0.14)';
-        let consBorder = 'rgba(239, 68, 68, 0.4)';
-        if (consPct > 70) {
+        let consColor = '#f87171';
+        let consIcon = '<i class="fas fa-exclamation-circle" style="color:#f87171;"></i>';
+        let consBg = 'rgba(248, 113, 113, 0.14)';
+        let consBorder = 'rgba(248, 113, 113, 0.4)';
+        if (consPct >= 100) {
             consColor = '#10b981';
             consIcon = '<i class="fas fa-check-circle" style="color:#10b981;"></i>';
             consBg = 'rgba(16, 185, 129, 0.14)';
             consBorder = 'rgba(16, 185, 129, 0.4)';
-        } else if (consPct > 35) {
-            consColor = '#f59e0b';
-            consIcon = '<i class="fas fa-clock" style="color:#f59e0b;"></i>';
-            consBg = 'rgba(245, 158, 11, 0.14)';
-            consBorder = 'rgba(245, 158, 11, 0.4)';
+        } else if (consPct >= 71) {
+            consColor = '#facc15';
+            consIcon = '<i class="fas fa-clock" style="color:#facc15;"></i>';
+            consBg = 'rgba(250, 204, 21, 0.14)';
+            consBorder = 'rgba(250, 204, 21, 0.4)';
+        } else if (consPct >= 51) {
+            consColor = '#f97316';
+            consIcon = '<i class="fas fa-hourglass-half" style="color:#f97316;"></i>';
+            consBg = 'rgba(249, 115, 22, 0.14)';
+            consBorder = 'rgba(249, 115, 22, 0.4)';
         }
 
         cardsHtml += `
@@ -2268,7 +2310,7 @@ $(document).ready(function() {
         const dmr = sm.dmr_to_customer || { sla: 'Next Day Morning before 10:00', target: 0, actual: 0, pct: '0%' };
 
         const slaCardsConfig = [
-            { col: 'cnote', title: 'C-NOTE vs ALLOTTED', data: cva, subTag: cva.summary || `${cva.actual} vs ${cva.target}` },
+            { col: 'cnote', title: 'C-NOTE vs ALLOTTED', data: cva, subTag: 'Within 15 mins (post loading)' },
             { col: 'pod', title: 'TRIP CLOSED vs POD', data: tcvp, subTag: 'Within 6 Hours' },
             { col: 'rfi', title: 'CLOSED vs READY INV', data: tcvr, subTag: 'Within 3 Days' },
             { col: 'dmr', title: 'DMR TO CUSTOMER', data: dmr, subTag: 'Before 10:00 AM' }
@@ -2279,25 +2321,30 @@ $(document).ready(function() {
             const pctInt = parseInt(String(item.data.pct || '0').replace('%', '')) || 0;
             const visualPct = Math.min(Math.max(pctInt, 0), 100);
             const dashoffset = (150.8 * (1 - visualPct / 100)).toFixed(2);
-            let fillColor = '#ef4444';
-            let checkIcon = '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>';
-            let badgeBg = 'rgba(239, 68, 68, 0.14)';
-            let badgeBorder = 'rgba(239, 68, 68, 0.4)';
+            let fillColor = '#f87171';
+            let checkIcon = '<i class="fas fa-exclamation-circle" style="color:#f87171;"></i>';
+            let badgeBg = 'rgba(248, 113, 113, 0.14)';
+            let badgeBorder = 'rgba(248, 113, 113, 0.4)';
             if (pctInt > 100) {
                 fillColor = '#3b82f6';
                 checkIcon = '<i class="fas fa-bolt" style="color:#3b82f6;"></i>';
                 badgeBg = 'rgba(59, 130, 246, 0.14)';
                 badgeBorder = 'rgba(59, 130, 246, 0.4)';
-            } else if (pctInt > 70) {
+            } else if (pctInt === 100) {
                 fillColor = '#10b981';
                 checkIcon = '<i class="fas fa-check-circle" style="color:#10b981;"></i>';
                 badgeBg = 'rgba(16, 185, 129, 0.14)';
                 badgeBorder = 'rgba(16, 185, 129, 0.4)';
-            } else if (pctInt > 35) {
-                fillColor = '#f59e0b';
-                checkIcon = '<i class="fas fa-clock" style="color:#f59e0b;"></i>';
-                badgeBg = 'rgba(245, 158, 11, 0.14)';
-                badgeBorder = 'rgba(245, 158, 11, 0.4)';
+            } else if (pctInt >= 71) {
+                fillColor = '#facc15';
+                checkIcon = '<i class="fas fa-clock" style="color:#facc15;"></i>';
+                badgeBg = 'rgba(250, 204, 21, 0.14)';
+                badgeBorder = 'rgba(250, 204, 21, 0.4)';
+            } else if (pctInt >= 51) {
+                fillColor = '#f97316';
+                checkIcon = '<i class="fas fa-hourglass-half" style="color:#f97316;"></i>';
+                badgeBg = 'rgba(249, 115, 22, 0.14)';
+                badgeBorder = 'rgba(249, 115, 22, 0.4)';
             }
 
             slaCardsHtml += `
