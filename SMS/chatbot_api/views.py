@@ -613,7 +613,24 @@ def chatbot_response(request):
         )
 
         reply = None
-        if not is_explanatory and not is_filtered_query:
+        if os.getenv("USE_TOOL_AGENT", "1") == "1" and not is_explanatory:
+            try:
+                from chatbot_api.services.llm_agent import run_agent
+
+                history = request.session.get("bvm_chat_history", [])
+                if not isinstance(history, list):
+                    history = []
+                agent_reply = run_agent(message, request.user, history=history)
+                if agent_reply:
+                    reply = agent_reply
+                    history.append({"role": "user", "content": message})
+                    history.append({"role": "assistant", "content": reply})
+                    request.session["bvm_chat_history"] = history[-10:]
+                    request.session.modified = True
+            except Exception as agent_error:
+                print("Tool Agent Error:", agent_error)
+
+        if reply is None and not is_explanatory and not is_filtered_query:
             reply = get_domain_reply(
                 domain,
                 message,
