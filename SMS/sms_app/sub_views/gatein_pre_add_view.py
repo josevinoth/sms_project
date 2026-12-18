@@ -101,11 +101,18 @@ def gatein_pre_add(request, gatein_pre_id=0):
         else:
             print("I am inside post edit Pre Gatein")
             gatein_pre_info = Gatein_pre_info.objects.get(pk=gatein_pre_id)
+            orig_customer = gatein_pre_info.gatein_pre_customer
+            orig_customer_type = gatein_pre_info.gatein_pre_customer_type
             gatein_pre_form = Gatein_preaddForm(request.POST,request.FILES,instance=gatein_pre_info)
             request.session['ses_pre_gatein_id'] = gatein_pre_id
             if gatein_pre_form.is_valid():
                 print("Main Form is Valid")
-                gatein_pre_info = gatein_pre_form.save()
+                gatein_pre_info = gatein_pre_form.save(commit=False)
+                if not gatein_pre_info.gatein_pre_customer and orig_customer:
+                    gatein_pre_info.gatein_pre_customer = orig_customer
+                if not gatein_pre_info.gatein_pre_customer_type and orig_customer_type:
+                    gatein_pre_info.gatein_pre_customer_type = orig_customer_type
+                gatein_pre_info.save()
                 messages.success(request, 'Record Updated Successfully')
 
                 # Automatic Email Logic

@@ -41,7 +41,11 @@ class PregateintruckForm(forms.ModelForm):
         ).order_by('vt_vehicletype')
         self.fields['pregatein_storage_cost'].required = False
         self.fields['pregatein_job_storage_cost'].required = False
-        self.fields['pregatein_invoice_ref'].required = True
+        self.fields['pregatein_customer_dept'].empty_label = "--Select--"
+        self.fields['pregatein_customer_dept'].required = False
+        self.fields['pregatein_invoice_ref'].required = False
+        self.fields['pregatein_driver'].required = False
+        self.fields['pregatein_otl'].required = False
 
         # OPTIMIZATION: Do not load 33,000 records into the select dropdown
         pregatein_id = None

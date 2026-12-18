@@ -1,4 +1,5 @@
 import time
+from ..models import CustomerInfo
 from datetime import datetime
 from itertools import groupby
 from operator import attrgetter
@@ -111,6 +112,7 @@ def dispatch_add(request, dispatch_id=0):
         if dispatch_id == 0:
             print("I am inside Get add dispatch")
             dispatch_form = DispatchaddForm()
+            dispatch_form.fields['dispatch_customer'].queryset = CustomerInfo.objects.filter(cu_name__icontains='(W)').order_by('cu_name')
             context = {
                 'first_name': first_name,
                 'dispatch_form': dispatch_form,
@@ -124,6 +126,7 @@ def dispatch_add(request, dispatch_id=0):
             print("I am inside get edit Dispatch")
             dispatch_info = Dispatch_info.objects.get(pk=dispatch_id)
             dispatch_form = DispatchaddForm(instance=dispatch_info)
+            dispatch_form.fields['dispatch_customer'].queryset = CustomerInfo.objects.filter(cu_name__icontains='(W)').order_by('cu_name')
             dispatch_list = Dispatch_info.objects.all()
             dispatch_num_val = Dispatch_info.objects.get(pk=dispatch_id).dispatch_num
             partial_goods_ids = GoodsPartialDispatchInfo.objects.filter(
@@ -148,6 +151,7 @@ def dispatch_add(request, dispatch_id=0):
         if dispatch_id == 0:
             print("I am inside post add dispatch")
             dispatch_form = DispatchaddForm(request.POST)
+            dispatch_form.fields['dispatch_customer'].queryset = CustomerInfo.objects.filter(cu_name__icontains='(W)').order_by('cu_name')
 
             if dispatch_form.is_valid():
                 # Generate Dispatch number based on financial year (Branch specific)
@@ -158,7 +162,28 @@ def dispatch_add(request, dispatch_id=0):
                 dispatch_num_next = generate_next_number(Dispatch_info, 'dispatch_num', prefix, 6)
                 instance = dispatch_form.save(commit=False)
                 _sync_dispatch_truck_type(instance)
+                pgo_id = request.POST.get('dispatch_pregateout_id')
+                pgo_truck_id = request.POST.get('dispatch_pregateout_truck_id')
+                if pgo_id:
+                    instance.dispatch_pregateout_id = pgo_id
+                if pgo_truck_id:
+                    instance.dispatch_pregateout_truck_id = pgo_truck_id
+                pgo_stock_ids = request.POST.getlist('pregateout_stock_ids')
+                if pgo_stock_ids:
+                    from ..models import PregateoutStock
+                    pgo_qs = PregateoutStock.objects.filter(pk__in=pgo_stock_ids).select_related('goods')
+                    inv_list = [ps.goods.wh_goods_invoice for ps in pgo_qs if ps.goods and ps.goods.wh_goods_invoice]
+                    job_list = [ps.goods.wh_job_no for ps in pgo_qs if ps.goods and ps.goods.wh_job_no]
+                    instance.dispatch_invoice_list = str(list(dict.fromkeys(inv_list)))
+                    instance.dispatch_job_num_list = str(list(dict.fromkeys(job_list)))
+                    if pgo_truck_id:
+                        pgo_qs.update(truck_id=pgo_truck_id, status='Dispatched')
+                    else:
+                        pgo_qs.update(status='Dispatched')
                 instance.save()
+                if pgo_truck_id:
+                    from ..models import PregateoutTruck
+                    PregateoutTruck.objects.filter(pk=pgo_truck_id).update(is_dispatched=True)
                 print("Form Saved")
                 Dispatch_info.objects.filter(id=instance.id).update(dispatch_num=dispatch_num_next)
                 messages.success(request, 'Record Updated Successfully')
@@ -173,9 +198,28 @@ def dispatch_add(request, dispatch_id=0):
             print("I am inside post edit dispatch")
             dispatch_info = Dispatch_info.objects.get(pk=dispatch_id)
             dispatch_form = DispatchaddForm(request.POST, instance=dispatch_info)
+            dispatch_form.fields['dispatch_customer'].queryset = CustomerInfo.objects.filter(cu_name__icontains='(W)').order_by('cu_name')
 
             if dispatch_form.is_valid():
                 dispatch = dispatch_form.save(commit=False)
+                pgo_id = request.POST.get('dispatch_pregateout_id')
+                pgo_truck_id = request.POST.get('dispatch_pregateout_truck_id')
+                if pgo_id:
+                    dispatch.dispatch_pregateout_id = pgo_id
+                if pgo_truck_id:
+                    dispatch.dispatch_pregateout_truck_id = pgo_truck_id
+                pgo_stock_ids = request.POST.getlist('pregateout_stock_ids')
+                if pgo_stock_ids:
+                    from ..models import PregateoutStock
+                    pgo_qs = PregateoutStock.objects.filter(pk__in=pgo_stock_ids).select_related('goods')
+                    inv_list = [ps.goods.wh_goods_invoice for ps in pgo_qs if ps.goods and ps.goods.wh_goods_invoice]
+                    job_list = [ps.goods.wh_job_no for ps in pgo_qs if ps.goods and ps.goods.wh_job_no]
+                    dispatch.dispatch_invoice_list = str(list(dict.fromkeys(inv_list)))
+                    dispatch.dispatch_job_num_list = str(list(dict.fromkeys(job_list)))
+                    if pgo_truck_id:
+                        pgo_qs.update(truck_id=pgo_truck_id, status='Dispatched')
+                    else:
+                        pgo_qs.update(status='Dispatched')
                 # Process driver signature
                 driver_data = request.POST.get('driver_signature_data')
                 if driver_data:

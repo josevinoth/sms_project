@@ -3,7 +3,7 @@ from django.db import models
 from .approval_status_mod import approval_status_info
 from .stock_type_mod import Stock_type
 from .transporter_mod import Transporter_name
-from ..models import storagecrosslabelInfo,TypeofotlInfo,VehicletypeInfo,MyUser,GstexcemptionInfo,Gatein_pre_info,YesNoInfo,CustomerInfo
+from ..models import storagecrosslabelInfo,TypeofotlInfo,VehicletypeInfo,MyUser,GstexcemptionInfo,Gatein_pre_info,YesNoInfo,CustomerInfo,CustomerdepartmentInfo
 
 def user_directory_path(instance, filename):
     # file will be uploaded to MEDIA_ROOT/user_<id>/<filename>
@@ -52,6 +52,10 @@ class Pregateintruckinfo(models.Model):
     pregatein_billing_type = models.ForeignKey(VehicletypeInfo, on_delete=models.CASCADE, blank=True, null=True, related_name='pregatein_billing_vehicle_type')
     pregatein_storage_cost = models.FloatField(null=True, blank=True, default=0.0)
     pregatein_job_storage_cost = models.FloatField(null=True, blank=True, default=0.0)
+    pregatein_customer_model = models.CharField(max_length=200, blank=True, null=True)
+    pregatein_customer_dept = models.ForeignKey(CustomerdepartmentInfo, on_delete=models.CASCADE, blank=True, null=True)
+    pregatein_mail_recd_date = models.DateField(blank=True, null=True)
+    pregatein_attachment = models.FileField(upload_to=user_directory_path, blank=True, null=True)
 
     class Meta:
         ordering = ["pregatein_truck_number"]

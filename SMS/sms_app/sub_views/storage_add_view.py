@@ -157,14 +157,14 @@ def storage_list(request):
             messages.error(request, 'Enter Arrival Date in Gate-In tab')
             return redirect(request.META['HTTP_REFERER'])
         try:
-            unloading_start_time = ((i.wh_lb_job_no_id.lb_stock_unloading_start_time).astimezone(timezone.get_current_timezone())).strftime('%Y-%m-%d %H:%M')
+            unloading_start_time = i.wh_gate_injob_no_id.gatein_unloading_start_time.astimezone(timezone.get_current_timezone()).strftime('%Y-%m-%d %H:%M')
         except AttributeError:
-            messages.error(request, 'Enter Unloading Start Date in Goods Receipt tab')
+            messages.error(request, 'Enter Unloading Start Date in Gate-In tab')
             return redirect(request.META['HTTP_REFERER'])
         try:
-            unloading_end_time = ((i.wh_lb_job_no_id.lb_stock_unloading_end_time).astimezone(timezone.get_current_timezone())).strftime('%Y-%m-%d %H:%M')
+            unloading_end_time = i.wh_gate_injob_no_id.gatein_unloading_end_time.astimezone(timezone.get_current_timezone()).strftime('%Y-%m-%d %H:%M')
         except AttributeError:
-            messages.error(request, 'Enter Unloading End Date in Goods Receipt tab')
+            messages.error(request, 'Enter Unloading End Date in Gate-Out tab')
             return redirect(request.META['HTTP_REFERER'])
         job_id = Gatein_info.objects.get(gatein_job_no=wh_job_id).id
 
@@ -181,7 +181,7 @@ def storage_list(request):
     for lm in LocationmasterInfo.objects.select_related('lm_wh_location', 'lm_wh_unit', 'lm_areaside').all():
         pct_area = max(0, min(100, round((lm.lm_available_area / lm.lm_size) * 100))) if lm.lm_size and lm.lm_size > 0 else 0
         pct_vol = max(0, min(100, round((lm.lm_available_volume / lm.lm_total_volume) * 100))) if lm.lm_total_volume and lm.lm_total_volume > 0 else 0
-        if lm.lm_available_area <= 0 or lm.lm_available_volume <= 0:
+        if lm.lm_available_area <= 0:
             bay_status = 'full'
         elif pct_area >= 70:
             bay_status = 'avail'
@@ -218,6 +218,12 @@ def storage_list(request):
     if user_branch and not is_admin_or_super and branches_qs.count() == 1:
         selected_branch_id = branches_qs.first().id
     selected_unit_id = first_goods.wh_unit_id if first_goods and first_goods.wh_unit_id else ''
+    if not selected_unit_id:
+        ses_unit_id = request.session.get('ses_unit_id')
+        if ses_unit_id:
+            selected_unit_id = int(ses_unit_id)
+        elif selected_branch_id:
+            selected_unit_id = LocationmasterInfo.objects.filter(lm_wh_location_id=selected_branch_id).values_list('lm_wh_unit_id', flat=True).first() or ''
     selected_bay_id = first_goods.wh_bay_id if first_goods and first_goods.wh_bay_id else ''
     selected_stack_id = first_goods.wh_stack_layer_id if first_goods and first_goods.wh_stack_layer_id else ''
 

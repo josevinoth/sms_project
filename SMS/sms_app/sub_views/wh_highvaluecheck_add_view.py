@@ -17,7 +17,14 @@ def highvalue_add(request, high_value_id=0):
     role=User_extInfo.objects.get(user=user_id).emp_role
     role_id = User_extInfo.objects.get(user=user_id).emp_role.id
     pregateintruck_id = request.session.get('ses_pregateintruck_id')
+    wh_job_id = request.session.get('ses_gatein_id_nam')
     gatein_num_id = request.session.get('gatein_num_id')  # this is Gatein_pre_info.id
+    if wh_job_id:
+        from ..models import Gatein_info
+        _gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first()
+        if _gi and _gi.gatein_pre_id_id:
+            gatein_num_id = _gi.gatein_pre_id_id
+            request.session['gatein_num_id'] = gatein_num_id
     print("Gatein Num ID:", gatein_num_id, "Pregatein ID:", pregateintruck_id)
 
     if request.method == "GET":
@@ -37,6 +44,7 @@ def highvalue_add(request, high_value_id=0):
             'role_id': role_id,
             'pregateintruck_id': pregateintruck_id,
             'gatein_num_id': gatein_num_id,
+            'wh_job_id': wh_job_id,
         }
         return render(request, "asset_mgt_app/wh_highvaluecheck_add.html", context)
 

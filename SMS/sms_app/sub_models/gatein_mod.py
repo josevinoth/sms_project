@@ -1,16 +1,16 @@
 from django.db import models
-from ..models import Stock_type,MyUser,StatusList,Pregateintruckinfo,CustomerInfo,TrbusinesstypeInfo,CustomerdepartmentInfo,Gatein_pre_info,GstexcemptionInfo,YesNoInfo,Currency_type
+from ..models import Stock_type,MyUser,StatusList,Pregateintruckinfo,CustomerInfo,TrbusinesstypeInfo,CustomerdepartmentInfo,Gatein_pre_info,GstexcemptionInfo,YesNoInfo,Currency_type,TypeofotlInfo,storagecrosslabelInfo,VehicletypeInfo,SealedoropenedInfo
 
 def user_directory_path(instance, filename):
     return 'gateinImages/{0}/{1}'.format(instance.gatein_job_no, filename)
 
 class Gatein_info(models.Model):
     gatein_job_no = models.CharField(blank=True, null=True, max_length=200)
-    gatein_invoice = models.CharField(blank=False, null=False,max_length=400)
+    gatein_invoice = models.CharField(blank=True, null=True, default='', max_length=400)
     gatein_customer = models.ForeignKey(CustomerInfo,on_delete=models.CASCADE, blank=False, null=False)
-    gatein_customer_type = models.ForeignKey(TrbusinesstypeInfo,on_delete=models.CASCADE, blank=False, null=False)
+    gatein_customer_type = models.ForeignKey(TrbusinesstypeInfo,on_delete=models.CASCADE, blank=True, null=True)
     gatein_arrival_date = models.DateTimeField(blank=True, null=True)
-    gatein_department = models.ForeignKey(CustomerdepartmentInfo,on_delete=models.CASCADE, blank=False, null=False)
+    gatein_department = models.ForeignKey(CustomerdepartmentInfo,on_delete=models.CASCADE, blank=True, null=True)
     gatein_shipper = models.CharField(blank=True, null=True, max_length=200)
     gatein_consignee = models.CharField(blank=True, null=True, max_length=200)
     gatein_no_of_pkg = models.IntegerField(blank=True, null=True)
@@ -54,6 +54,34 @@ class Gatein_info(models.Model):
     gatein_invoice_currency = models.ForeignKey(Currency_type, on_delete=models.SET_NULL, blank=True, null=True)
     gatein_currency_con = models.FloatField(blank=True, null=True, default=1.0)
     gatein_amount_in = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_lock_type = models.ForeignKey(TypeofotlInfo, on_delete=models.SET_NULL, blank=True, null=True)
+    gatein_lock_photo = models.FileField(upload_to=user_directory_path, blank=True, null=True)
+    gatein_job_category = models.ForeignKey(storagecrosslabelInfo, on_delete=models.SET_NULL, blank=True, null=True)
+    gatein_orig_doc_pouch = models.CharField(max_length=20, choices=[('Yes', 'YES'), ('No', 'NO'), ('Not Applicable', 'Not Applicable')], blank=True, null=True)
+    gatein_pouch_details = models.ForeignKey(SealedoropenedInfo, on_delete=models.SET_NULL, blank=True, null=True)
+    gatein_eway_bill = models.CharField(max_length=100, blank=True, null=True)
+    gatein_unloading_start_time = models.DateTimeField(blank=True, null=True)
+    gatein_handling = models.CharField(max_length=50, blank=True, null=True)
+    gatein_unloading_end_time = models.DateTimeField(blank=True, null=True)
+    gatein_dock_out_date = models.DateTimeField(blank=True, null=True)
+    gatein_invoice_count = models.IntegerField(blank=True, null=True, default=0)
+    gatein_billing_type = models.ForeignKey(VehicletypeInfo, on_delete=models.SET_NULL, blank=True, null=True, related_name='gatein_billing_type')
+    gatein_storage_cost = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_job_storage_cost = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_forklift_hours = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_no_of_forklifts = models.IntegerField(blank=True, null=True, default=1)
+    gatein_forklift_charges = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_crane_hours = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_no_of_cranes = models.IntegerField(blank=True, null=True, default=1)
+    gatein_crane_charges = models.FloatField(blank=True, null=True, default=0.0)
+    gatein_inbound_pod = models.FileField(upload_to=user_directory_path, blank=True, null=True)
+    gatein_otl_out = models.CharField(max_length=200, blank=True, null=True)
+    gatein_cd_truck_number = models.CharField(max_length=200, blank=True, null=True)
+    gatein_cd_truck_type = models.ForeignKey(VehicletypeInfo, on_delete=models.SET_NULL, blank=True, null=True, related_name='gatein_cd_truck_type')
+    gatein_cd_driver = models.CharField(max_length=200, blank=True, null=True)
+    gatein_cd_contact = models.CharField(max_length=200, blank=True, null=True)
+    gatein_cd_dl = models.CharField(max_length=200, blank=True, null=True)
+    gatein_eway_validity = models.DateTimeField(blank=True, null=True)
     class Meta:
         ordering = ["gatein_job_no"]
 

@@ -52,7 +52,7 @@ from .sub_views.password_reset_request_view import (
 	password_reset_request,
 )
 from .sub_views.wh_job_add_view import wh_job_add,wh_job_list,wh_job_delete, wh_job_list_ajax
-from .sub_views.gatein_add_view import gatein_add,gatein_list,gatein_delete,load_pre_gate_in,get_queryset,load_pre_gate_in_truck_details,get_shippers,get_consignees,gatein_pdf,gatein_pdf_download,gatein_upload_attachment,gatein_delete_attachment, gatein_list_ajax
+from .sub_views.gatein_add_view import gatein_add,gateout_update,gatein_list,gatein_delete,load_pre_gate_in,get_queryset,load_pre_gate_in_truck_details,get_shippers,get_consignees,gatein_pdf,gatein_pdf_download,gatein_upload_attachment,gatein_delete_attachment, gatein_list_ajax
 from .sub_views.loadingbay_add_view import loadingbay_add,load_currency_value
 from .sub_views.enquirynote_add_view import enquirynote_add,enquirynote_list,enquirynote_delete,consignment_note_connect,get_customer_details,enquirynote_nav,fetch_enquiry_locations,search_vehicle_numbers
 from .sub_views.consignmentdetail_add_view import consignmentdetail_add,consignmentdetail_list,consignmentdetail_list_ajax,consignmentdetail_delete,consignmentdetail_nav,consignment_note_pdf,vehicle_allotted,consignmentdetail_cancel,get_vehicle_type,consignment_pdf_download,consignmentdetail_enquiry,get_trip_info
@@ -240,3 +240,7 @@ from .sub_views.new_customer_master_view import (
     new_customer_master_delete, new_customer_master_toggle_status,
     new_customer_master_api_list
 )
+
+from .sub_views.pregateout_view import pregateout_list, pregateout_add, ajax_customer_checkedin_stocks
+from .sub_views.pregateout_view import ajax_customer_pregateouts, ajax_pregateout_details
+from .sub_views.pregateout_view import ajax_email_master_alert
