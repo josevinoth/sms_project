@@ -278,7 +278,7 @@
                 </a>
             </div>
         </div>
-    <div id="pregateout_stocks_box" class="form-section mb-4" style="display:none;">
+    <div id="pregateout_stocks_box" class="form-section mb-4" {% if dispatch_id != 0 and not dispatch_form.instance.dispatch_pregateout_id and dispatch_goods_list %}style="display:block;"{% else %}style="display:none;"{% endif %}>
         <div class="form-section-title">
             <div><i class="fas fa-boxes text-primary mr-2"></i>READY FOR DISPATCH STOCKS</div>
         </div>
@@ -287,15 +287,45 @@
                 <thead style="background:#1e293b; color:#fff;">
                     <tr>
                         <th style="width:40px;">SELECT</th>
-                        <th>STOCK NO</th>
-                        <th>WH JOB NO</th>
+                        <th>WH JOB NUMBER</th>
+                        <th>WH STOCK NUMBER</th>
                         <th>SHIPPER INVOICE</th>
+                        <th>CUSTOMER NAME</th>
+                        <th>CONSIGNER</th>
+                        <th>CONSIGNEE</th>
+                        <th>CUSTOMER TYPE</th>
+                        <th>BRANCH</th>
+                        <th>UNIT</th>
+                        <th>BAY</th>
+                        <th>STACK</th>
                         <th>PCS</th>
                         <th>WEIGHT</th>
-                        <th>STATUS</th>
+                        <th>GOODS STATUS</th>
                     </tr>
                 </thead>
-                <tbody id="pregateout_stocks_container"></tbody>
+                <tbody id="pregateout_stocks_container">
+                    {% if dispatch_id != 0 and not dispatch_form.instance.dispatch_pregateout_id and dispatch_goods_list %}
+                        {% for g in dispatch_goods_list %}
+                        <tr>
+                            <td><input type="checkbox" checked disabled></td>
+                            <td>{{ g.wh_job_no|default:'' }}</td>
+                            <td><strong>{{ g.wh_qr_rand_num|default:'' }}</strong></td>
+                            <td>{{ g.wh_goods_invoice|default:'—' }}</td>
+                            <td>{{ g.wh_customer_name|default:'' }}</td>
+                            <td>{{ g.wh_consigner|default:'' }}</td>
+                            <td>{{ g.wh_consignee|default:'' }}</td>
+                            <td>{{ g.wh_customer_type|default:'' }}</td>
+                            <td>{{ g.wh_branch|default:'' }}</td>
+                            <td>{{ g.wh_unit|default:'' }}</td>
+                            <td>{{ g.wh_bay|default:'' }}</td>
+                            <td>{{ g.wh_stack_layer|default:'' }}</td>
+                            <td>{{ g.wh_goods_pieces|default:0 }}</td>
+                            <td>{{ g.wh_goods_weight|default:0 }}</td>
+                            <td><span class="badge badge-success">{{ g.wh_goods_status|default:'Dispatched' }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% endif %}
+                </tbody>
             </table>
         </div>
     </div>
@@ -510,7 +540,9 @@ function loadCustomerPregateouts() {
     var $pgo = $('#dispatch_pregateout_id');
     $pgo.html('<option value="">-- Select Pregateout ID --</option>');
     $('#dispatch_pregateout_truck_id').html('<option value="">-- Select Truck --</option>');
-    $('#pregateout_stocks_box').hide();
+    if (!document.querySelector('#pregateout_stocks_container tr')) {
+        $('#pregateout_stocks_box').hide();
+    }
     if (!custId) return;
     fetch('/SMS/ajax/customer_pregateouts/?customer_id=' + encodeURIComponent(custId))
         .then(function(r) { return r.json(); })
@@ -553,9 +585,17 @@ function loadPregateoutDetails() {
                     $cont.append(
                         '<tr>' +
                         '<td><input type="checkbox" class="pgo-disp-cb" name="pregateout_stock_ids" value="' + s.ps_id + '" id="pgo_s_' + s.ps_id + '" checked onchange="recalcDispatchTotals()"></td>' +
-                        '<td><strong>' + s.stock_no + '</strong></td>' +
                         '<td>' + s.job_no + '</td>' +
+                        '<td><strong>' + s.stock_no + '</strong></td>' +
                         '<td>' + (s.invoice_no || '—') + '</td>' +
+                        '<td>' + (s.customer_name || '') + '</td>' +
+                        '<td>' + (s.consigner || '') + '</td>' +
+                        '<td>' + (s.consignee || '') + '</td>' +
+                        '<td>' + (s.customer_type || '') + '</td>' +
+                        '<td>' + (s.branch || '') + '</td>' +
+                        '<td>' + (s.unit || '') + '</td>' +
+                        '<td>' + (s.bay || '') + '</td>' +
+                        '<td>' + (s.stack || '') + '</td>' +
                         '<td><div class="d-flex align-items-center justify-content-center"><span class="mr-2 font-weight-bold">' + s.pcs + '</span><input type="number" step="0.01" name="disp_pcs_' + s.ps_id + '" class="form-control form-control-sm pgo-pcs-in" style="width:80px;" value="' + s.pcs + '" oninput="recalcDispatchTotals()"></div></td>' +
                         '<td><div class="d-flex align-items-center justify-content-center"><span class="mr-2 font-weight-bold">' + s.weight + '</span><input type="number" step="0.01" name="disp_wt_' + s.ps_id + '" class="form-control form-control-sm pgo-wt-in" style="width:80px;" value="' + s.weight + '" oninput="recalcDispatchTotals()"></div></td>' +
                         '<td><span class="badge badge-warning">' + s.status + '</span></td>' +

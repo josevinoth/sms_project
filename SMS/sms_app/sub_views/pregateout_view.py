@@ -152,6 +152,12 @@ def ajax_customer_checkedin_stocks(request):
             'partial_qty': pq if pq is not None else '',
             'partial_wt': pw if pw is not None else '',
             'bay': str(g.wh_bay) if g.wh_bay else '—',
+            'customer_name': str(g.wh_customer_name) if g.wh_customer_name else '',
+            'consignee': g.wh_consignee or '',
+            'customer_type': str(g.wh_customer_type) if g.wh_customer_type else '',
+            'branch': str(g.wh_branch) if g.wh_branch else '',
+            'unit': str(g.wh_unit) if g.wh_unit else '',
+            'stack': str(getattr(g, 'wh_stack_layer', '') or ''),
         })
 
     return JsonResponse({
@@ -209,6 +215,14 @@ def ajax_pregateout_details(request):
             'pcs': ps.dispatch_qty if ps.dispatch_qty is not None else (g.wh_goods_pieces or 0),
             'weight': ps.dispatch_weight if ps.dispatch_weight is not None else (g.wh_goods_weight or 0),
             'status': ps.status,
+            'customer_name': str(g.wh_customer_name) if g.wh_customer_name else '',
+            'consigner': g.wh_consigner or '',
+            'consignee': g.wh_consignee or '',
+            'customer_type': str(g.wh_customer_type) if g.wh_customer_type else '',
+            'branch': str(g.wh_branch) if g.wh_branch else '',
+            'unit': str(g.wh_unit) if g.wh_unit else '',
+            'bay': str(g.wh_bay) if g.wh_bay else '',
+            'stack': str(getattr(g, 'wh_stack_layer', '') or ''),
         })
     return JsonResponse({'trucks': trucks, 'stocks': stocks, 'transporter': pgo.pregateout_transporter_name or ''})
 
