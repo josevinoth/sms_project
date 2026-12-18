@@ -151,15 +151,16 @@
 </div>
 <script>
 $(document).ready(function() {
-	document.getElementById("pod_updated_by").value ='{{user_id}}';
-	var na_assessment_num_id_val=document.getElementById("pod_assess_num").value
-	if (na_assessment_num_id_val=="")
-	{
-		document.getElementById("pod_assess_num").value='{{na_assessment_num_id}}'
-	}
-	else
-	{
-		document.getElementById("pod_assess_num").value=na_assessment_num_id_val
+	var podUpdatedByEl = document.getElementById("pod_updated_by");
+	if (podUpdatedByEl) podUpdatedByEl.value = '{{user_id}}';
+	var podAssessNumEl = document.getElementById("pod_assess_num");
+	var na_assessment_num_id_val = podAssessNumEl ? podAssessNumEl.value : "";
+	if (podAssessNumEl) {
+		if (na_assessment_num_id_val == "") {
+			podAssessNumEl.value = '{{na_assessment_num_id}}';
+		} else {
+			podAssessNumEl.value = na_assessment_num_id_val;
+		}
 	}
 
 	var purchaseorder_id_val = '{{purchaseorder_id}}';
@@ -186,8 +187,9 @@ load_pk_requirement_type();
 			$('#pod_wood_description').removeClass('disable_a_href');
 			$("#pod_wood_description").empty();
 			$('#pod_wood_description').empty().append("<option value=''>--Select--</option>");
-        	var pod_wood_description_name=JSON.parse(data)["stock_description"];
-        	var pod_wood_description_id=JSON.parse(data)["stock_description_id"];
+        	var parsedData = (typeof data === 'string') ? JSON.parse(data) : data;
+        	var pod_wood_description_name = parsedData["stock_description"] || [];
+        	var pod_wood_description_id = parsedData["stock_description_id"] || [];
         	var len = (pod_wood_description_id).length;
         	$('#pod_wood_description').empty().append("<option value=''>--Select--</option>");
         	for( var i = 0; i<len; i++){
@@ -199,7 +201,8 @@ load_pk_requirement_type();
   </script>
 <script>
 function plywood_thickness() {
-  var wood_type=document.getElementById("pod_wood_type").value
+  var woodTypeEl = document.getElementById("pod_wood_type");
+  var wood_type = woodTypeEl ? woodTypeEl.value : "";
   if (wood_type==4)
 	{
 		$('#pod_plywood_thickness').removeClass('disable_a_href');
@@ -207,7 +210,8 @@ function plywood_thickness() {
   else
 	{
 		$('#pod_plywood_thickness').addClass('disable_a_href');
-		document.getElementById("pod_plywood_thickness").value=0;
+		var plyEl = document.getElementById("pod_plywood_thickness");
+		if (plyEl) plyEl.value = 0;
   	}
 }
 </script>

@@ -1,4 +1,5 @@
 {% extends "asset_mgt_app/base_modern.html" %}
+{% block title %}Prime Booking &amp; Allotment List{% endblock %}
 {% block content %}
 
 <style>
@@ -29,8 +30,11 @@
 <div class="container-fluid py-4">
     <!-- Page Header -->
     <div class="modern-header mb-4 d-flex justify-content-between align-items-center">
-        <h2 class="mb-0 text-white"><i class="fas fa-truck-loading mr-2"></i> Prime Vehicle Allotment List</h2>
+        <h2 class="mb-0 text-white"><i class="fas fa-truck-loading mr-2"></i> Prime Booking &amp; Allotment List</h2>
         <div class="d-flex gap-2 align-items-center">
+            <a href="{% url 'prime_vehicle_allotment_insert_standalone' %}" class="btn-modern btn-highlight-cyan" style="text-decoration: none;">
+                <i class="fas fa-plus mr-1"></i> Add Booking &amp; Allotment
+            </a>
         </div>
     </div>
 
@@ -83,25 +87,43 @@
                             <span class="small text-muted">{{ va.pva_created_at|date:"h:i A" }}</span>
                         </td>
                         <td>
-                            <a class="btn-modern btn-highlight-cyan px-3 py-1" href="{% url 'prime_vehicle_allotment_update' va.id %}" title="Edit" style="font-size: 0.85rem;">
-                                <i class="fas fa-edit"></i> Edit
-                            </a>
+                            <div class="d-flex justify-content-center" style="gap: 5px;">
+                                <a class="btn-modern btn-highlight-cyan px-2 py-1" href="{% url 'prime_vehicle_allotment_update' va.id %}" title="Edit" style="font-size: 0.82rem; text-decoration: none;">
+                                    <i class="fas fa-edit"></i> Edit
+                                </a>
+                                <a class="btn-modern btn-submit px-2 py-1" href="{% url 'prime_trip_add' va.id %}" title="Start/Close Trip" style="font-size: 0.82rem; text-decoration: none;">
+                                    <i class="fas fa-route"></i> Trip
+                                </a>
+                                <a href="#" class="btn btn-sm btn-outline-secondary vehicle-badge-link px-2 py-1"
+                                   data-allotment-id="{{ va.id }}"
+                                   data-vehiclenumber="{{ va.pva_vehiclenumber.vm_registrationnumber|default:va.pva_vehiclenumber_mkt|default:'' }}"
+                                   data-drivername="{{ va.pva_drivername|default:'' }}"
+                                   data-is-replaced="{% if va.pva_replacement_reason and va.pva_replacement_reason != 'None' %}true{% else %}false{% endif %}"
+                                   title="Replace Vehicle / Driver" style="font-size: 0.78rem; border-radius: 6px;">
+                                    <i class="fas fa-sync-alt"></i>
+                                </a>
+                            </div>
                         </td>
                         <td class="font-weight-bold" style="color: var(--text-dark);">
-                            {{ va.pva_enquirynumber.pen_customername.cu_name|default:"-" }}
+                            {% if va.pva_customer_master %}
+                                {{ va.pva_customer_master.pcm_customer.cu_name|default:"-" }}
+                            {% else %}
+                                {{ va.pva_enquirynumber.pen_customername.cu_name|default:"-" }}
+                            {% endif %}
                         </td>
                         <td>
                             <span class="badge p-2" style="background: var(--bg-light); border: 1px solid var(--border-light); color: var(--text-main);">
-                                {{ va.pva_enquirynumber.pen_enquirynumber|default:"-" }}
+                                {% if va.pva_customer_master %}
+                                    CM #{{ va.pva_customer_master.id }} ({{ va.pva_customer_master.pcm_vehicletype.vt_vehicletype|default:"-" }})
+                                {% else %}
+                                    {{ va.pva_enquirynumber.pen_enquirynumber|default:"-" }}
+                                {% endif %}
                             </span>
                         </td>
                         <td>{{ va.pva_prime_job_number|default:"-" }}</td>
                         <td>
-                            <a href="#" class="vehicle-badge-link" 
-                               data-allotment-id="{{ va.id }}" 
-                               data-vehiclenumber="{{ va.pva_vehiclenumber.vm_registrationnumber|default:va.pva_vehiclenumber_mkt|default:'' }}"
-                               data-drivername="{{ va.pva_drivername|default:'' }}"
-                               data-is-replaced="{% if va.pva_replacement_reason and va.pva_replacement_reason != 'None' %}true{% else %}false{% endif %}"
+                            <a href="{% url 'prime_trip_add' va.id %}"
+                               title="Click to Start / Close Trip"
                                style="text-decoration: none;">
                                  {% if 'Vehicle:' in va.pva_replacement_reason %}
                                      <span class="badge p-2 text-white" style="background: var(--accent-pink) !important; color: white !important;"><i class="fas fa-truck"></i> {{ va.pva_vehiclenumber.vm_registrationnumber|default:va.pva_vehiclenumber_mkt|default:"-" }}</span>

@@ -753,7 +753,7 @@ def pk_create_batch_job(request):
                     'item_name': ', '.join(unique_item_names),
                     'part_code_id': pc_obj.id,
                     'part_code': pc_obj.pc_code,
-                    'description': p_info['description'],
+                    'description': str(pc_obj.pc_stock_description) if pc_obj.pc_stock_description else p_info['description'],
                     'needed_qty': round(total_needed, 2),
                     'per_unit_req': round(p_info['items_breakdown'][0]['per_unit_req'], 2) if p_info['items_breakdown'] else 1.0,
                     'job_qty': p_info['items_breakdown'][0]['job_qty'] if p_info['items_breakdown'] else 1.0,
@@ -874,6 +874,7 @@ def pk_create_batch_job(request):
             cs_status=wip_status,
             cs_job_no=job_no,
             cs_pack_type=pack_type,
+            cs_margin=po.po_quotation_num.qs_margin if po.po_quotation_num else 0.0,
             cs_updated_by_id=request.session.get('ses_userID')
         )
 

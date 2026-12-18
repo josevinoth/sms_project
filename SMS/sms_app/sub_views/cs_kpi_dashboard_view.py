@@ -28,15 +28,18 @@ CS_DEPARTMENT_ID = 4
 def get_color_code(percentage):
     """
     Color coding rules:
-    Red: 0% - 35%
-    Orange: 36% - 70%
-    Green: 71% - 100%
+    Mild Red: 0% - 50%
+    Orange: 51% - 70%
+    Yellow: 71% - 99%
+    Green: 100%
     Blue: > 100%
     """
-    if percentage <= 35:
-        return 'red', '#ef4444', 'Red'
+    if percentage <= 50:
+        return 'red', '#f87171', 'Mild Red'
     elif percentage <= 70:
-        return 'orange', '#f59e0b', 'Orange'
+        return 'orange', '#f97316', 'Orange'
+    elif percentage <= 99:
+        return 'yellow', '#facc15', 'Yellow'
     elif percentage <= 100:
         return 'green', '#10b981', 'Green'
     else:
@@ -88,7 +91,7 @@ def cs_kpi_dashboard(request):
         cs_qs = User_extInfo.objects.filter(
             department_id=CS_DEPARTMENT_ID,
             user__is_active=True
-        ).only('id', 'user_id', 'department_id', 'emp_branch_id', 'emp_role_id').select_related('user', 'emp_branch').order_by('user__first_name')
+        ).exclude(emp_role_id=4).only('id', 'user_id', 'department_id', 'emp_branch_id', 'emp_role_id').select_related('user', 'emp_branch').order_by('user__first_name')
         for emp in cs_qs:
             cs_employees_data.append({
                 'id': emp.user.id,
@@ -171,12 +174,12 @@ def get_cs_kpi_dashboard_data(request):
                 department_id=CS_DEPARTMENT_ID,
                 user__is_active=True,
                 emp_branch_id=branch_id
-            ).count()
+            ).exclude(emp_role_id=4).count()
         else:
             cs_count = User_extInfo.objects.filter(
                 department_id=CS_DEPARTMENT_ID,
                 user__is_active=True
-            ).count()
+            ).exclude(emp_role_id=4).count()
         if cs_count == 0:
             cs_count = 1
 
@@ -948,28 +951,36 @@ def get_cs_kpi_dashboard_data(request):
         if close_dt and timezone.is_naive(close_dt):
             close_dt = timezone.make_aware(close_dt, cal_tz)
 
-        # 1. POD (Within 6 hours) - Target counts only after 6h cooling period crosses; Actual counts all met within 6h
+        # 1. POD (Within 6 hours) - Count in Target if met OR if 6h cooling period has crossed
         p_dt = m_pod_map.get(t.tr_tripnumber)
+        pod_met = False
         if p_dt and close_dt:
             if timezone.is_naive(p_dt):
                 p_dt = timezone.make_aware(p_dt, cal_tz)
             if (p_dt - close_dt) <= timedelta(hours=6):
-                daily_sla_counts[d_key]['pod'] += 1
-        if close_dt and now_dt > (close_dt + timedelta(hours=6)):
+                pod_met = True
+        if pod_met:
+            daily_sla_counts[d_key]['pod_target'] += 1
+            daily_sla_counts[d_key]['pod'] += 1
+        elif close_dt and now_dt > (close_dt + timedelta(hours=6)):
             daily_sla_counts[d_key]['pod_target'] += 1
 
-        # 2. Ready for Invoice (Within 3 days) - Target counts only after 3d cooling period crosses
+        # 2. Ready for Invoice (Within 3 days) - Count in Target if met OR if 3d cooling period has crossed
+        rfi_met = False
         if t.tc_financestatus_id == 9 or t.id in all_invoiced_ids:
             upd_dt = t.tr_updated_at
             if upd_dt and close_dt:
                 if timezone.is_naive(upd_dt):
                     upd_dt = timezone.make_aware(upd_dt, cal_tz)
                 if (upd_dt - close_dt) <= timedelta(days=3):
-                    daily_sla_counts[d_key]['rfi'] += 1
-        if close_dt and now_dt > (close_dt + timedelta(days=3)):
+                    rfi_met = True
+        if rfi_met:
+            daily_sla_counts[d_key]['rfi_target'] += 1
+            daily_sla_counts[d_key]['rfi'] += 1
+        elif close_dt and now_dt > (close_dt + timedelta(days=3)):
             daily_sla_counts[d_key]['rfi_target'] += 1
 
-        # 3. DMR to Customer (Next Day Morning before 10:00 AM) - Target counts only after 10:00 AM deadline crosses
+        # 3. DMR to Customer (Next Day Morning before 10:00 AM) - Count in Target if met OR if 10:00 AM deadline has crossed
         if close_dt and enq_obj.en_customername_id:
             cid = enq_obj.en_customername_id
             local_close = timezone.localtime(close_dt, cal_tz)
@@ -977,13 +988,17 @@ def get_cs_kpi_dashboard_data(request):
                 datetime.combine(local_close.date() + timedelta(days=1), time(10, 0)),
                 cal_tz
             )
+            dmr_met = False
             for sent_dt in m_dmr_by_cust.get(cid, []):
                 if timezone.is_naive(sent_dt):
                     sent_dt = timezone.make_aware(sent_dt, cal_tz)
                 if close_dt <= sent_dt <= deadline:
-                    daily_sla_counts[d_key]['dmr'] += 1
+                    dmr_met = True
                     break
-            if now_dt > deadline:
+            if dmr_met:
+                daily_sla_counts[d_key]['dmr_target'] += 1
+                daily_sla_counts[d_key]['dmr'] += 1
+            elif now_dt > deadline:
                 daily_sla_counts[d_key]['dmr_target'] += 1
 
     calendar_map = {}
@@ -1015,7 +1030,9 @@ def get_cs_kpi_dashboard_data(request):
 
             if consolidated_pct >= 100:
                 status = 'green'
-            elif consolidated_pct >= 36:
+            elif consolidated_pct >= 71:
+                status = 'yellow'
+            elif consolidated_pct >= 51:
                 status = 'orange'
             else:
                 status = 'red'
@@ -1107,30 +1124,38 @@ def get_cs_kpi_dashboard_data(request):
         if close_dt and timezone.is_naive(close_dt):
             close_dt = timezone.make_aware(close_dt, local_tz)
 
-        # 1. POD scanned within 6 hours of trip closure (Target counts only after 6h cooling period crosses)
+        # 1. POD scanned within 6 hours of trip closure (Count in Target if met OR if 6h cooling period crossed)
         p_dt = pod_upload_map.get(t.tr_tripnumber)
+        pod_met = False
         if p_dt and close_dt:
             if timezone.is_naive(p_dt):
                 p_dt = timezone.make_aware(p_dt, local_tz)
             if (p_dt - close_dt) <= timedelta(hours=6):
-                pod_within_6h += 1
-                closed_user_stats[uname]['pod'] += 1
-        if close_dt and now_sla_dt > (close_dt + timedelta(hours=6)):
+                pod_met = True
+        if pod_met:
+            pod_target_due += 1
+            pod_within_6h += 1
+            closed_user_stats[uname]['pod'] += 1
+        elif close_dt and now_sla_dt > (close_dt + timedelta(hours=6)):
             pod_target_due += 1
 
-        # 2. Ready for Invoice / Invoiced within 3 days of trip closure (Target counts only after 3d cooling period crosses)
+        # 2. Ready for Invoice / Invoiced within 3 days of trip closure (Count in Target if met OR if 3d cooling period crossed)
+        rfi_met = False
         if t.tc_financestatus_id == 9 or t.id in all_invoiced_ids:
             upd_dt = t.tr_updated_at
             if upd_dt and close_dt:
                 if timezone.is_naive(upd_dt):
                     upd_dt = timezone.make_aware(upd_dt, local_tz)
                 if (upd_dt - close_dt) <= timedelta(days=3):
-                    rfi_within_3d += 1
-                    closed_user_stats[uname]['rfi'] += 1
-        if close_dt and now_sla_dt > (close_dt + timedelta(days=3)):
+                    rfi_met = True
+        if rfi_met:
+            rfi_target_due += 1
+            rfi_within_3d += 1
+            closed_user_stats[uname]['rfi'] += 1
+        elif close_dt and now_sla_dt > (close_dt + timedelta(days=3)):
             rfi_target_due += 1
 
-        # 3. DMR sent before next day 10:00 AM after trip closure (Target counts only after 10:00 AM deadline crosses)
+        # 3. DMR sent before next day 10:00 AM after trip closure (Count in Target if met OR if 10:00 AM deadline crossed)
         if close_dt and t.tr_enquirynumber_id:
             cid = t.tr_enquirynumber.en_customername_id
             local_close = timezone.localtime(close_dt, local_tz)
@@ -1138,14 +1163,18 @@ def get_cs_kpi_dashboard_data(request):
                 datetime.combine(local_close.date() + timedelta(days=1), time(10, 0)),
                 local_tz
             )
+            dmr_met = False
             for sent_dt in dmr_by_cust.get(cid, []):
                 if timezone.is_naive(sent_dt):
                     sent_dt = timezone.make_aware(sent_dt, local_tz)
                 if close_dt <= sent_dt <= deadline:
-                    dmr_before_10am += 1
-                    closed_user_stats[uname]['dmr'] += 1
+                    dmr_met = True
                     break
-            if now_sla_dt > deadline:
+            if dmr_met:
+                dmr_target_due += 1
+                dmr_before_10am += 1
+                closed_user_stats[uname]['dmr'] += 1
+            elif now_sla_dt > deadline:
                 dmr_target_due += 1
 
     pod_user_breakdown = []
@@ -1200,9 +1229,10 @@ def get_cs_kpi_dashboard_data(request):
         'conversion': conversion_metrics,
         'calendar_data': calendar_map,
         'thresholds': {
-            'red': '<= 35%',
-            'orange': '36% - 70%',
-            'green': '71% - 100%',
+            'red': '<= 50%',
+            'orange': '51% - 70%',
+            'yellow': '71% - 99%',
+            'green': '100%',
             'blue': '> 100%'
         }
     })

@@ -1100,6 +1100,10 @@ def market_bill_export_tally(request):
                 parking_cost = float(trip_detail.get('parking_cost', 0))
                 weighment_cost = float(trip_detail.get('weighment_cost', 0))
                 halting_cost = float(trip_detail.get('halting_cost', 0))
+                if 'cancellation_cost' in trip_detail and trip_detail.get('cancellation_cost') is not None:
+                    cancellation_charge = float(trip_detail.get('cancellation_cost') or 0)
+                else:
+                    cancellation_charge = float(getattr(trip, 'tc_cancellation', 0) or 0)
             else:
                 transport_cost = 0.0
                 allotment = Vehicle_allotmentInfo.objects.filter(
@@ -1117,9 +1121,9 @@ def market_bill_export_tally(request):
                 parking_cost = float(trip.tc_parkingcost or 0)
                 weighment_cost = float(trip.tc_weighmentcost or 0)
                 halting_cost = float(trip.tc_haltingcost or 0)
+                cancellation_charge = float(getattr(trip, 'tc_cancellation', 0) or 0)
 
             # In tally export format need this cancellation charges value in trip cost
-            cancellation_charge = float(getattr(trip, 'tc_cancellation', 0) or 0)
             if is_cancellation_with_billing(trip) or (cancellation_charge > 0 and transport_cost == 0):
                 transport_cost = cancellation_charge
                 

@@ -43,7 +43,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
 
     <!-- Include the Select2 CSS-->
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <style>
         /* Force Select2 Clear Button Visibility (Bypass Cache & Bootstrap4) */
         .select2-container--default .select2-selection--single,
@@ -78,8 +78,10 @@
             background: transparent !important;
         }
     </style>
+
 </head>
 <body style="background-color: whitesmoke ">
+    {% include 'asset_mgt_app/partials/page_loader.html' %}
 
 <!-- Header Section -->
 <div class="header_style mb-2 text-white p-2">
@@ -183,7 +185,7 @@
     })();
 </script>
 {% endif %}
-
+<!-- Chatbot Floating Button -->
 </body>
 </html>
 

@@ -493,8 +493,9 @@
                     <hr class="hr_style">
                     <button id="express_prime" type="button" class="collapsible "><i class="fas fa-shipping-fast"></i> Express(Prime)</button>
                     <div class="content">
-                        <a href="{% url 'prime_enquiry_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Booking note</a>
-                        <a href="{% url 'prime_vehicle_allotment_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Vehicle allotment</a>
+                        <a href="{% url 'prime_customer_master_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Customer Masters</a>
+                        <a href="{% url 'prime_vendor_master_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Vendor Masters</a>
+                        <a href="{% url 'prime_vehicle_allotment_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Booking &amp; Allotment</a>
                         <a href="{% url 'prime_trip_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Trip detail</a>
                     </div>
                     <hr class="hr_style">
@@ -1137,5 +1138,7 @@
       });
     });
 </script>
-
+<link rel="stylesheet" href="{% static 'chatbot/css/style.css' %}">
+{% include 'chatbot/index.html' %}
+<script src="{% static 'chatbot/js/script.js' %}?v=4"></script>
 {% endblock content %}

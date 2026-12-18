@@ -181,27 +181,32 @@
     <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
         <div class="modal-content">
             <!-- Modal Header: Compact, Space-Efficient with Integrated Search & Filter Controls -->
-            <div class="modal-header d-flex align-items-center justify-content-between text-white" style="background: linear-gradient(90deg, rgba(16, 28, 80, 0.98) 0%, rgba(9, 16, 48, 0.98) 100%); padding: 8px 18px; border-bottom: 1px solid rgba(54, 209, 255, 0.3);">
-                <div class="d-flex align-items-center" style="gap: 10px;">
-                    <div class="d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; border-radius: 8px; background: rgba(54, 209, 255, 0.15); border: 1px solid rgba(54, 209, 255, 0.35); box-shadow: 0 0 8px rgba(54, 209, 255, 0.3);">
+            <div class="modal-header cal-modal-header d-flex align-items-center justify-content-between text-white" style="background: linear-gradient(90deg, rgba(16, 28, 80, 0.98) 0%, rgba(9, 16, 48, 0.98) 100%); padding: 8px 18px; border-bottom: 1px solid rgba(54, 209, 255, 0.3);">
+                <div class="cal-header-title d-flex align-items-center" style="gap: 10px;">
+                    <div class="d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; border-radius: 8px; background: rgba(54, 209, 255, 0.15); border: 1px solid rgba(54, 209, 255, 0.35); box-shadow: 0 0 8px rgba(54, 209, 255, 0.3); flex-shrink: 0;">
                         <i class="fas fa-calendar-alt" style="color: #36d1ff; font-size: 1rem;"></i>
                     </div>
-                    <div>
+                    <div style="min-width: 0;">
                         <h5 class="modal-title font-weight-bold mb-0 text-white" id="calendarModalLabel" style="font-size: 1.05rem; letter-spacing: 0.4px;">
                             MC Tours - Schedule &amp; Fleet Calendar
                         </h5>
                     </div>
                 </div>
 
-                <!-- Live Omnibox Search -->
-                <div class="cal-search-wrap d-flex align-items-center">
-                    <i class="fas fa-search mr-1" style="font-size: 0.78rem; color: #36d1ff;"></i>
-                    <input type="text" id="calendarSearchInput" placeholder="Search enquiry, customer, route, vehicle..." autocomplete="off">
-                    <span id="calendarSearchClear" class="btn-clear-search" style="display: none;" title="Clear search"><i class="fas fa-times"></i></span>
+                <!-- Live Omnibox Search + Export Row -->
+                <div class="cal-search-row d-flex align-items-center" style="gap: 8px;">
+                    <div class="cal-search-wrap d-flex align-items-center">
+                        <i class="fas fa-search mr-1" style="font-size: 0.78rem; color: #36d1ff;"></i>
+                        <input type="text" id="calendarSearchInput" placeholder="Search enquiry, customer, route, vehicle..." autocomplete="off">
+                        <span id="calendarSearchClear" class="btn-clear-search" style="display: none;" title="Clear search"><i class="fas fa-times"></i></span>
+                    </div>
+                    <button type="button" id="btn-export-cal" class="btn btn-sm btn-cal-action cal-export-mobile-only" title="Export currently filtered bookings to CSV" style="display: none;">
+                        <i class="fas fa-file-excel text-success"></i> <span>CSV</span>
+                    </button>
                 </div>
 
                 <!-- Status Filter Segmented Control in Header -->
-                <div class="d-flex align-items-center" style="gap: 8px;">
+                <div class="cal-header-actions d-flex align-items-center" style="gap: 8px;">
                     <div class="calendar-pill-group">
                         <button type="button" class="btn-cal-tab active" data-filter="all" id="filter-btn-all">
                             All <span class="tab-badge" id="count-all">0</span>
@@ -214,12 +219,12 @@
                         </button>
                     </div>
 
-                    <!-- Quick Export CSV Button -->
-                    <button type="button" id="btn-export-cal" class="btn btn-sm btn-cal-action" title="Export currently filtered bookings to CSV">
+                    <!-- Quick Export CSV Button (Desktop) -->
+                    <button type="button" id="btn-export-cal-desktop" class="btn btn-sm btn-cal-action cal-export-desktop" title="Export currently filtered bookings to CSV">
                         <i class="fas fa-file-excel mr-1 text-success"></i> Export CSV
                     </button>
 
-                    <button type="button" class="close text-white mb-0" data-dismiss="modal" aria-label="Close" style="opacity: 0.85; font-size: 1.3rem; padding: 0; margin: 0; line-height: 1;">
+                    <button type="button" class="close cal-modal-close text-white mb-0" data-dismiss="modal" aria-label="Close" style="opacity: 0.85; font-size: 1.3rem; padding: 0; margin: 0; line-height: 1;">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
@@ -227,33 +232,40 @@
 
             <!-- Sub-Toolbar: Type & Fleet/Vehicle Dimension Filters + Live Fleet Status -->
             <div class="cal-subbar d-flex justify-content-between align-items-center px-3 py-1">
-                <div class="d-flex align-items-center" style="gap: 4px; flex-wrap: nowrap;">
+                <div class="cal-subbar-filters d-flex align-items-center" style="gap: 4px;">
                     <!-- Customer Type Dimension Filter -->
-                    <span class="cal-subbar-label mr-1"><i class="fas fa-tag mr-1" style="color: #36d1ff;"></i> Type:</span>
-                    <button type="button" class="cal-type-pill active" data-type="all">All</button>
-                    <button type="button" class="cal-type-pill" data-type="tours"><i class="fas fa-umbrella-beach mr-1" style="color: #38bdf8;"></i> Tours</button>
-                    <button type="button" class="cal-type-pill" data-type="travels"><i class="fas fa-road mr-1" style="color: #fbbf24;"></i> Travels</button>
-                    <button type="button" class="cal-type-pill" data-type="tours_travels"><i class="fas fa-route mr-1" style="color: #34d399;"></i> Tours &amp; Travels</button>
+                    <div class="cal-filter-group cal-filter-group-type d-flex align-items-center" style="gap: 4px;">
+                        <span class="cal-subbar-label mr-1"><i class="fas fa-tag mr-1" style="color: #36d1ff;"></i> Type:</span>
+                        <button type="button" class="cal-type-pill active" data-type="all">All</button>
+                        <button type="button" class="cal-type-pill" data-type="tours"><i class="fas fa-umbrella-beach mr-1" style="color: #38bdf8;"></i> Tours</button>
+                        <button type="button" class="cal-type-pill" data-type="travels"><i class="fas fa-road mr-1" style="color: #fbbf24;"></i> Travels</button>
+                        <button type="button" class="cal-type-pill" data-type="tours_travels"><i class="fas fa-route mr-1" style="color: #34d399;"></i> Tours &amp; Travels</button>
+                    </div>
 
                     <span class="cal-subbar-divider mx-1">|</span>
 
                     <!-- Vehicle Dimension Filter -->
-                    <span class="cal-subbar-label mr-1"><i class="fas fa-bus mr-1" style="color: #36d1ff;"></i> Vehicle:</span>
-                    <button type="button" class="cal-veh-pill active" data-veh="all">All Fleet</button>
-                    <button type="button" class="cal-veh-pill" data-veh="bvm-own"><i class="fas fa-warehouse mr-1 text-info"></i> BVM Own</button>
-                    <button type="button" class="cal-veh-pill" data-veh="market"><i class="fas fa-store mr-1 text-warning"></i> Market</button>
-                    <span class="cal-subbar-divider">|</span>
-                    <button type="button" class="cal-veh-pill" data-veh="urbania"><i class="fas fa-shuttle-van mr-1" style="color: #34d399;"></i> Urbania</button>
-                    <button type="button" class="cal-veh-pill" data-veh="crysta"><i class="fas fa-car mr-1" style="color: #38bdf8;"></i> Crysta</button>
-                    <button type="button" class="cal-veh-pill" data-veh="tempo"><i class="fas fa-bus-alt mr-1" style="color: #fbbf24;"></i> Tempo</button>
+                    <div class="cal-filter-group cal-filter-group-veh d-flex align-items-center" style="gap: 4px;">
+                        <span class="cal-subbar-label mr-1"><i class="fas fa-bus mr-1" style="color: #36d1ff;"></i> Vehicle:</span>
+                        <button type="button" class="cal-veh-pill active" data-veh="all">All Fleet</button>
+                        <button type="button" class="cal-veh-pill" data-veh="bvm-own"><i class="fas fa-warehouse mr-1 text-info"></i> BVM Own</button>
+                        <button type="button" class="cal-veh-pill" data-veh="market"><i class="fas fa-store mr-1 text-warning"></i> Market</button>
+                        <span class="cal-subbar-divider">|</span>
+                        <button type="button" class="cal-veh-pill" data-veh="urbania"><i class="fas fa-shuttle-van mr-1" style="color: #34d399;"></i> Urbania</button>
+                        <button type="button" class="cal-veh-pill" data-veh="crysta"><i class="fas fa-car mr-1" style="color: #38bdf8;"></i> Crysta</button>
+                        <button type="button" class="cal-veh-pill" data-veh="tempo"><i class="fas fa-bus-alt mr-1" style="color: #fbbf24;"></i> Tempo</button>
+                    </div>
                 </div>
-                <div class="d-flex align-items-center" style="gap: 12px; flex-shrink: 0;">
-                    <div id="cal-live-today" class="d-flex align-items-center font-weight-bold" style="font-size: 0.73rem; color: #86efac; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 4px; padding: 1.5px 8px;">
-                        <span class="pulse-dot mr-1"></span> <span id="count-today">0</span> active today
+                <div class="cal-subbar-stats d-flex align-items-center" style="gap: 12px; flex-shrink: 0;">
+                    <div id="cal-live-today" class="d-flex align-items-center font-weight-bold" style="font-size: 0.73rem; color: #86efac; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 4px; padding: 1.5px 8px; gap: 4px;">
+                        <span class="pulse-dot"></span><span id="count-today">0</span><span>active today</span>
                     </div>
                     <div class="font-weight-bold" style="font-size: 0.72rem; color: #8fa0c9;">
                         Showing <span id="cal-filtered-count" style="color: #36d1ff; font-weight: 800;">0</span> of <span id="cal-total-count" style="color: #36d1ff; font-weight: 800;">0</span> bookings
                     </div>
+                    <button type="button" id="btn-toggle-cal-filters" class="btn-cal-filter-toggle" aria-expanded="false">
+                        <i class="fas fa-sliders-h"></i> <span>Filters</span> <i class="fas fa-chevron-down cal-filter-chevron"></i>
+                    </button>
                 </div>
             </div>
 
@@ -342,12 +354,12 @@
             </div>
 
             <!-- Modal Footer: Super Slim & Functional -->
-            <div class="modal-footer d-flex justify-content-between align-items-center py-1 px-3" style="background: #081132; border-top: 1px solid rgba(54, 209, 255, 0.25); min-height: 32px; height: 32px;">
-                <div class="d-flex align-items-center" style="gap: 16px; font-size: 0.74rem;">
-                    <span style="color: #8fa0c9;"><i class="fas fa-mouse-pointer mr-1" style="color: #36d1ff;"></i> Click booking to inspect</span>
+            <div class="modal-footer cal-modal-footer d-flex justify-content-between align-items-center py-1 px-3" style="background: #081132; border-top: 1px solid rgba(54, 209, 255, 0.25); min-height: 32px; height: 32px;">
+                <div class="cal-footer-legend d-flex align-items-center" style="gap: 16px; font-size: 0.74rem;">
+                    <span class="cal-footer-hint" style="color: #8fa0c9;"><i class="fas fa-mouse-pointer mr-1" style="color: #36d1ff;"></i> Click booking to inspect</span>
                     <span class="d-inline-flex align-items-center"><span class="tab-dot dot-won mr-1"></span> <strong style="color: #86efac;">Business Won</strong></span>
                     <span class="d-inline-flex align-items-center"><span class="tab-dot dot-disc mr-1"></span> <strong style="color: #fde68a;">In Discussion</strong></span>
-                    <span class="ml-2" style="font-size: 0.7rem; color: #8fa0c9;"><i class="fas fa-keyboard mr-1" style="color: #36d1ff;"></i> Shortcuts: &larr;/&rarr; Month &bull; T Today &bull; L List &bull; M Month</span>
+                    <span class="cal-footer-shortcuts ml-2" style="font-size: 0.7rem; color: #8fa0c9;"><i class="fas fa-keyboard mr-1" style="color: #36d1ff;"></i> Shortcuts: &larr;/&rarr; Month &bull; T Today &bull; L List &bull; M Month</span>
                 </div>
                 <button type="button" class="btn btn-sm py-0 px-3" data-dismiss="modal" style="font-size: 0.76rem; height: 24px; line-height: 22px; border-radius: 6px; background: rgba(14, 25, 71, 0.8); border: 1px solid rgba(54, 209, 255, 0.3); color: #93c5fd;">Close</button>
             </div>
@@ -545,12 +557,18 @@
         border-bottom: 1px solid rgba(54, 209, 255, 0.2);
         min-height: 33px;
     }
+    .cal-subbar-filters,
+    .cal-filter-group {
+        flex-wrap: nowrap;
+    }
     .cal-subbar-label {
         font-size: 0.68rem;
         font-weight: 800;
         color: #36d1ff;
         letter-spacing: 0.5px;
         text-transform: uppercase;
+        white-space: nowrap;
+        flex-shrink: 0;
     }
     .cal-subbar-divider {
         color: rgba(54, 209, 255, 0.3);
@@ -1139,6 +1157,368 @@
         border: 1px solid #36d1ff !important;
         box-shadow: 0 15px 35px rgba(0, 0, 0, 0.75), 0 0 15px rgba(54, 209, 255, 0.35) !important;
     }
+
+    .btn-cal-filter-toggle {
+        display: none;
+    }
+
+    /* ══ Responsive / Mobile Alignment for MC Calendar ══ */
+    @media (max-width: 991.98px) {
+        #calendarModal .cal-modal-header {
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            padding: 8px 10px !important;
+            position: relative;
+        }
+        #calendarModal .cal-header-title {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding-right: 28px;
+        }
+        #calendarModal .cal-modal-close {
+            position: absolute;
+            top: 10px;
+            right: 12px;
+        }
+        #calendarModal .cal-search-row {
+            width: 100%;
+            order: 2;
+        }
+        #calendarModal .cal-search-wrap {
+            width: auto !important;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        #calendarModal .cal-export-desktop {
+            display: none !important;
+        }
+        #calendarModal .cal-export-mobile-only {
+            display: inline-flex !important;
+            gap: 4px;
+            height: 30px;
+        }
+        #calendarModal .cal-header-actions {
+            width: 100%;
+            order: 3;
+            justify-content: space-between;
+            flex-wrap: nowrap;
+            gap: 6px !important;
+        }
+        #calendarModal .cal-subbar {
+            flex-direction: column;
+            align-items: stretch !important;
+            gap: 6px;
+            padding: 6px 10px !important;
+        }
+        #calendarModal .cal-subbar-stats {
+            width: 100%;
+            justify-content: space-between;
+            gap: 6px !important;
+            order: 1;
+        }
+        #calendarModal .btn-cal-filter-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(14, 25, 71, 0.9);
+            border: 1px solid rgba(54, 209, 255, 0.35);
+            color: #36d1ff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        #calendarModal .btn-cal-filter-toggle.open {
+            background: rgba(54, 209, 255, 0.2);
+            color: #ffffff;
+            border-color: #36d1ff;
+        }
+        #calendarModal .btn-cal-filter-toggle.open .cal-filter-chevron {
+            transform: rotate(180deg);
+        }
+        #calendarModal .cal-subbar-filters {
+            display: none !important;
+            order: 2;
+            flex-direction: column;
+            align-items: stretch !important;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            max-width: 100%;
+            padding-top: 6px;
+            border-top: 1px solid rgba(54, 209, 255, 0.16);
+        }
+        #calendarModal .cal-subbar-filters.open {
+            display: flex !important;
+        }
+        #calendarModal .cal-type-pill,
+        #calendarModal .cal-veh-pill {
+            padding: 3px 7px !important;
+            font-size: 0.66rem !important;
+            min-height: 0 !important;
+            line-height: 1.2 !important;
+        }
+        #calendarModal .cal-filter-group-type {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4px !important;
+            align-items: center;
+            width: 100%;
+        }
+        #calendarModal .cal-filter-group-veh {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 4px !important;
+            align-items: center;
+            width: 100%;
+        }
+        #calendarModal .cal-filter-group-type .cal-subbar-label,
+        #calendarModal .cal-filter-group-veh .cal-subbar-label {
+            grid-column: 1 / -1;
+            margin-right: 0 !important;
+            margin-bottom: 1px;
+        }
+        #calendarModal .cal-filter-group-type .cal-type-pill,
+        #calendarModal .cal-filter-group-veh .cal-veh-pill {
+            width: 100%;
+            justify-content: center;
+            padding: 4px 4px !important;
+            font-size: 0.63rem !important;
+        }
+        #calendarModal .cal-subbar-divider {
+            display: none;
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        #calendarModal .modal-dialog {
+            max-width: 100vw;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            margin: 0;
+        }
+        #calendarModal .modal-content {
+            border-radius: 0;
+            border-left: none;
+            border-right: none;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+        #calendarModal .cal-modal-header,
+        #calendarModal .cal-subbar,
+        #calendarModal .cal-modal-footer {
+            flex-shrink: 0;
+        }
+        #calendarModal .modal-title {
+            font-size: 0.92rem !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #calendarModal .calendar-pill-group {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+        }
+        #calendarModal .btn-cal-tab {
+            flex: 1 1 0;
+            min-width: 0;
+            width: auto !important;
+            justify-content: center;
+            padding: 4px 4px !important;
+            font-size: 0.61rem !important;
+            min-height: 0 !important;
+            line-height: 1.2 !important;
+            gap: 3px !important;
+            white-space: nowrap;
+        }
+        #calendarModal .btn-cal-filter-toggle {
+            padding: 3px 7px !important;
+            font-size: 0.64rem !important;
+            min-height: 0 !important;
+            line-height: 1.2 !important;
+            width: auto !important;
+        }
+        #calendarModal .cal-export-mobile-only {
+            padding: 3px 8px !important;
+            font-size: 0.66rem !important;
+            min-height: 0 !important;
+            height: 28px !important;
+            line-height: 1.2 !important;
+        }
+        #calendarModal .btn-cal-tab .tab-badge {
+            font-size: 0.58rem;
+            padding: 0 4px;
+        }
+        #calendarModal .cal-subbar-stats > div:nth-child(2) {
+            font-size: 0.6rem !important;
+            white-space: nowrap;
+        }
+        #calendarModal #cal-live-today {
+            font-size: 0.6rem !important;
+            padding: 1px 5px !important;
+            white-space: nowrap;
+        }
+        #calendarModal .btn-cal-action {
+            font-size: 0.68rem;
+            padding: 3px 8px;
+            white-space: nowrap;
+            width: auto !important;
+            flex-shrink: 0;
+        }
+        #calendarModal #cal-live-today #count-today {
+            margin-right: 4px;
+        }
+        #calendarModal .modal-body {
+            padding: 6px 8px !important;
+            flex: 1 0 auto;
+            overflow: visible !important;
+            min-height: 460px;
+        }
+        #calendarModal .fc {
+            height: auto !important;
+            max-height: none !important;
+            min-height: 440px;
+        }
+        #calendarModal .fc .fc-view-harness {
+            min-height: 400px !important;
+            height: auto !important;
+        }
+        #calendarModal .fc .fc-daygrid .fc-scroller,
+        #calendarModal .fc-daygridMonth-view .fc-scroller,
+        #calendarModal .fc-daygridMonth-view .fc-scroller-liquid-absolute {
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            position: relative !important;
+        }
+        #calendarModal .fc .fc-daygrid-day-frame {
+            min-height: 64px !important;
+        }
+        #calendarModal .fc-list-view .fc-scroller,
+        #calendarModal .fc-listMonth-view .fc-scroller,
+        #calendarModal .fc-timegrid .fc-scroller {
+            max-height: 65vh !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
+        }
+        #calendarModal .fc .fc-toolbar {
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            justify-content: space-between !important;
+        }
+        #calendarModal .fc .fc-toolbar-chunk:nth-child(2) {
+            order: -1;
+            width: 100%;
+            justify-content: center !important;
+        }
+        #calendarModal .fc .fc-toolbar-title {
+            font-size: 0.98rem !important;
+        }
+        #calendarModal .fc .fc-button {
+            height: 25px !important;
+            min-height: 25px !important;
+            padding: 0 7px !important;
+            font-size: 0.68rem !important;
+        }
+        #calendarModal .fc .fc-prev-button,
+        #calendarModal .fc .fc-next-button {
+            width: 25px !important;
+            min-width: 25px !important;
+        }
+        #calendarModal .fc .fc-button-group > .fc-button {
+            height: 21px !important;
+            min-height: 21px !important;
+            padding: 0 6px !important;
+            font-size: 0.66rem !important;
+        }
+        #calendarModal .fc .fc-col-header-cell {
+            font-size: 0.64rem;
+            padding: 3px 0 !important;
+            letter-spacing: 0.2px;
+        }
+        #calendarModal .fc .fc-daygrid-day-number {
+            font-size: 0.68rem;
+            padding: 0 2px;
+        }
+        #calendarModal .fc .fc-day-today .fc-daygrid-day-number {
+            font-size: 0.66rem !important;
+            padding: 1px 5px !important;
+            gap: 0 !important;
+        }
+        #calendarModal .fc .fc-day-today .fc-daygrid-day-number::after {
+            display: none;
+        }
+        #calendarModal .fc-event-tinted-pill {
+            height: 16px;
+            line-height: 16px;
+            font-size: 0.6rem;
+            padding: 0 2px;
+            gap: 2px;
+        }
+        #calendarModal .pill-status-icon {
+            width: 10px;
+            height: 10px;
+        }
+        #calendarModal .fc .fc-daygrid-more-link {
+            font-size: 0.58rem !important;
+            padding: 0 3px !important;
+            line-height: 13px !important;
+        }
+        #calendarModal .fc .fc-popover {
+            max-width: calc(100vw - 24px) !important;
+        }
+        .calendar-detail-drawer {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 320px;
+            max-width: 100%;
+            height: 100dvh;
+            z-index: 1060;
+        }
+        #calendarModal .cal-modal-footer {
+            height: auto !important;
+            min-height: 32px;
+            padding: 6px 10px !important;
+            gap: 6px;
+            flex-wrap: nowrap !important;
+        }
+        #calendarModal .cal-export-mobile-only,
+        #calendarModal .cal-modal-footer .btn {
+            width: auto !important;
+            min-width: 0 !important;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        #calendarModal .cal-footer-hint,
+        #calendarModal .cal-footer-shortcuts {
+            display: none !important;
+        }
+        #calendarModal .cal-footer-legend {
+            gap: 10px !important;
+            font-size: 0.7rem !important;
+        }
+    }
+
+    @media (max-width: 575.98px) {
+        #calendarModal .pill-veh-badge {
+            display: none;
+        }
+        .calendar-detail-drawer {
+            width: 100%;
+        }
+        #calendarModal .fc .fc-toolbar-chunk {
+            gap: 3px;
+        }
+    }
 </style>
 
 <link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css' rel='stylesheet' />
@@ -1183,9 +1563,10 @@
             var activeVehFilter = 'all';
             var activeDrawerBooking = null;
 
+            var isMobileView = window.innerWidth <= 767;
             var calendar = new FullCalendar.Calendar(calendarEl, {
                 initialView: 'dayGridMonth',
-                height: '100%',
+                height: isMobileView ? 'auto' : '100%',
                 headerToolbar: {
                     left: 'prev,next today',
                     center: 'title',
@@ -1502,8 +1883,16 @@
                 applyCalendarFilters();
             });
 
+            // Mobile Filters Toggle
+            $('#btn-toggle-cal-filters').on('click', function() {
+                var $filters = $('.cal-subbar-filters');
+                var isOpen = $filters.toggleClass('open').hasClass('open');
+                $(this).toggleClass('open', isOpen).attr('aria-expanded', isOpen);
+                calendar.updateSize();
+            });
+
             // CSV Export Feature
-            $('#btn-export-cal').on('click', function() {
+            $('#btn-export-cal, #btn-export-cal-desktop').on('click', function() {
                 var events = calendar.getEvents();
                 if (!events || events.length === 0) {
                     alert('No bookings currently displayed to export.');
@@ -1597,12 +1986,20 @@
 
             $('#calendarModal').on('shown.bs.modal', function () {
                 closeInspectorDrawer();
+                calendar.setOption('height', window.innerWidth <= 767 ? 'auto' : '100%');
                 calendar.render();
                 calendar.updateSize();
                 fetchCalendarEvents();
                 setTimeout(function() {
                     calendar.updateSize();
                 }, 100);
+            });
+
+            $(window).on('resize', function() {
+                if ($('#calendarModal').hasClass('show')) {
+                    calendar.setOption('height', window.innerWidth <= 767 ? 'auto' : '100%');
+                    calendar.updateSize();
+                }
             });
 
             $('#calendarModal').on('hidden.bs.modal', function() {

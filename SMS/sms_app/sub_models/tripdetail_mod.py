@@ -85,6 +85,7 @@ class TripdetailInfo(models.Model):
     tc_rtocost_check = models.BooleanField(default=False)
     tc_betacost_check = models.BooleanField(default=False)
     tc_cancellation_check = models.BooleanField(default=False)
+    tr_gps_report = models.FileField(upload_to='gps_reports/', null=True, blank=True)
 
     # Bill to Vendor Checkboxes (Specifically for Market / Vendor Bill)
     tc_tripcost_vendor_check = models.BooleanField(default=True)

@@ -58,12 +58,12 @@
             color: #0f172a;
             font-size: 7.5pt;
             font-weight: bold;
-            padding: 3px 6px;
+            padding: 5px 8px;
             border-left: 3px solid #0284c7;
             border-top: 1px solid #cbd5e1;
             border-right: 1px solid #cbd5e1;
             border-bottom: 1px solid #cbd5e1;
-            margin-top: 5px;
+            margin-top: 10px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
@@ -76,7 +76,7 @@
         }
         .data-table td, .data-table th {
             border: 1px solid #e2e8f0;
-            padding: 3.5px 5px;
+            padding: 6px 7px;
             vertical-align: middle;
             font-size: 7.5pt;
         }
@@ -140,19 +140,19 @@
     <!-- Header Section -->
     <table class="header-table">
         <tr>
-            <td style="width: 58%; vertical-align: middle;">
+            <td style="width: 12%; text-align: left; vertical-align: middle;">
+                {% if logo_path %}
+                <img src="{{ logo_path }}" width="52" alt="BVM Logo">
+                {% endif %}
+            </td>
+            <td style="width: 60%; vertical-align: middle;">
                 <div class="company-name">BVM PACK SOLUTIONS PVT. LTD.</div>
                 <div class="company-address">
                     70/1, Adam Nagar Road, Nagalkeni, Chrompet, Chennai – 600 044, Tamil Nadu<br>
                     Email: info@thebvmgroup.com | Web: www.thebvmgroup.com
                 </div>
             </td>
-            <td style="width: 15%; text-align: center; vertical-align: middle;">
-                {% if logo_path %}
-                <img src="{{ logo_path }}" width="48" alt="BVM Logo">
-                {% endif %}
-            </td>
-            <td style="width: 27%; vertical-align: middle;">
+            <td style="width: 28%; vertical-align: middle;">
                 <div class="doc-title-badge">NEED ASSESSMENT</div>
                 <div class="meta-text">
                     <b>SL NO:</b> <span style="font-size: 7pt;">{{ need_assessment.na_assessment_num }}</span><br>
@@ -271,10 +271,11 @@
                     -
                 {% endif %}
             </td>
-            <td class="lbl">Ply Thickness:</td>
+            <td class="lbl">Thickness (L×W×H) &amp; Clearance:</td>
             <td class="val">
-                {% if dimensions.0.nad_plywood_thickness and dimensions.0.nad_plywood_thickness > 0 %}
-                    <b>{{ dimensions.0.nad_plywood_thickness }} MM</b>
+                {% if dimensions.0 %}
+                    <b>{{ dimensions.0.nad_thk_length|default:"0" }} × {{ dimensions.0.nad_thk_width|default:"0" }} × {{ dimensions.0.nad_thk_height|default:"0" }}</b> |
+                    Clr: <b>{{ dimensions.0.nad_clr_length|default:"0" }} × {{ dimensions.0.nad_clr_width|default:"0" }} × {{ dimensions.0.nad_clr_top|default:"0" }}</b>
                 {% else %}
                     -
                 {% endif %}
@@ -352,23 +353,6 @@
         </tr>
     </table>
 
-    <!-- 6. Sign-off / Authorization Block -->
-    <table class="sig-table">
-        <tr>
-            <td style="width: 33%;">
-                <div class="sig-line">Prepared By</div>
-                <div class="sig-sub">{{ need_assessment.na_sales_person|default:"Sales Representative" }}</div>
-            </td>
-            <td style="width: 34%;">
-                <div class="sig-line">Verified By</div>
-                <div class="sig-sub">Technical / Quality Department</div>
-            </td>
-            <td style="width: 33%;">
-                <div class="sig-line">Customer Acceptance</div>
-                <div class="sig-sub">Authorized Signature & Seal</div>
-            </td>
-        </tr>
-    </table>
 
 </body>
 </html>

@@ -1828,13 +1828,21 @@ def customer_enquiry_list(request):
             ).exclude(
                 tr_tripnumber__in=_closed_trip_numbers
             ))
-            vas_qs = list(enq.vehicle_allotmentinfo_set.all())
+            vas_qs = [
+                va for va in enq.vehicle_allotmentinfo_set.all()
+                if 'replaced' not in str(va.va_status or '').lower()
+                and 'cancel' not in str(va.va_status or '').lower()
+            ]
         elif status_filter == 'active':
             trips_qs = []
             vas_qs = []
         else:
             trips_qs = list(enq.tripdetailinfo_set.filter(tr_category_id=1))
-            vas_qs = list(enq.vehicle_allotmentinfo_set.all())
+            vas_qs = [
+                va for va in enq.vehicle_allotmentinfo_set.all()
+                if 'replaced' not in str(va.va_status or '').lower()
+                and 'cancel' not in str(va.va_status or '').lower()
+            ]
 
         pairs = []
         covered_vehicles = set()
@@ -1888,7 +1896,7 @@ def customer_enquiry_list(request):
             if trip and (trip.tc_financestatus_id in [2, 3, 4, 5, 6, 7, 9, 10, 11] or (trip.tr_tripnumber and trip.tr_tripnumber in _closed_trip_numbers)):
                 is_delivered = True
 
-            track_link = ''
+            track_link = (trip.tr_track_link or '').strip() if trip else ''
 
             pod_trip_id = None
             if trip and is_delivered:
@@ -2220,6 +2228,7 @@ def customer_documents(request):
     # Get all trips scoped by role (Factory / Logistics / Parent / Standard) that have a POD or C-Note
     trips_qs = get_portal_trip_queryset(customer, portal_ctx).filter(
         Q(tc_pod_attachment__isnull=False, tc_pod_attachment__gt='') |
+        Q(tr_gps_report__isnull=False, tr_gps_report__gt='') |
         Q(tr_tripnumber__in=closure_trip_numbers) |
         Q(tr_tripnumber__in=attachment_trip_numbers) |
         Q(tr_consignmentnumber__isnull=False)
@@ -2319,6 +2328,7 @@ def customer_documents(request):
                 'ewaybill_no': ewb_no,
                 'invoice_url': cg_inv_url_map.get(cn_id, ''),
                 'ewaybill_url': cg_ewb_url_map.get(cn_id, ''),
+                'gps_report_url': trip.tr_gps_report.url if getattr(trip, 'tr_gps_report', None) else '',
             })
     
     return render(request, 'asset_mgt_app/customer_documents.html', {
@@ -2790,6 +2800,12 @@ def customer_dmr_report(request):
     # Headers & dynamic rows
     use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or portal_ctx['is_manager'] or ('brandix' in (customer.cu_name or '').lower())
     if use_brandix_dmr:
+        trips = trips.exclude(tr_consignmentnumber__co_consignmentnumber='26-27_MAA_T_10576')
+        total_records = trips.count()
+        in_transit_count = trips.filter(tc_financestatus_id=1).count()
+        delivered_count = trips.filter(tc_financestatus_id__in=[2, 7, 9]).count()
+        paginator = Paginator(trips, 25)
+        page_obj = paginator.get_page(page_number)
         headers, data_rows = build_brandix_dmr_data(page_obj, hide_commercials=portal_ctx['hide_commercials'])
     else:
         headers, template_key = get_dmr_headers(
@@ -2885,6 +2901,7 @@ def customer_dmr_export_excel(request):
 
     use_brandix_dmr = portal_ctx['is_factory'] or portal_ctx['is_logistics'] or portal_ctx['is_manager'] or ('brandix' in (customer.cu_name or '').lower())
     if use_brandix_dmr:
+        trips = trips.exclude(tr_consignmentnumber__co_consignmentnumber='26-27_MAA_T_10576')
         import openpyxl
         from openpyxl.styles import Font, PatternFill
         wb = openpyxl.Workbook()

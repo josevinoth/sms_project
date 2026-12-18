@@ -876,7 +876,10 @@ def pk_quotationsummary_revise(request, pk_quotationsummary_id):
     # Clone all line items from the old quote to the new revision
     items_to_clone = PkquotationInfo.objects.filter(pkqt_quotation_summary=quotationsummary)
     if not items_to_clone.exists():
-        items_to_clone = PkquotationInfo.objects.filter(pkqt_assessment_num=quotationsummary.qs_assessment_num)
+        items_to_clone = PkquotationInfo.objects.filter(
+            pkqt_assessment_num=quotationsummary.qs_assessment_num,
+            pkqt_quotation_summary__isnull=True
+        )
 
     cloned_items_count = 0
     for itm in items_to_clone:

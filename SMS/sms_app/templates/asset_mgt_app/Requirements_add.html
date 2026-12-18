@@ -24,7 +24,7 @@
         <form method="POST" action="" id="requirements_add" enctype="multipart/form-data">
             {% csrf_token %}
             
-            <!-- Row 1: Requirement Number, Bug / Improvements?, Raised By (3 Columns) -->
+            <!-- Row 1: Requirement Number, Bug / Improvements?, Priority (3 Columns) -->
             <div class="row">
                 <div class="col-12 col-md-4">
                     <div class="form-group-modern mb-2">
@@ -42,21 +42,14 @@
 
                 <div class="col-12 col-md-4">
                     <div class="form-group-modern mb-2">
-                        <label for="req_owner" class="form-label-modern font-weight-bold">Raised By</label>
-                        {% render_field form.req_owner id="req_owner" class="form-control form-control-modern" %}
+                        <label for="req_priority" class="form-label-modern font-weight-bold">Priority</label>
+                        {% render_field form.req_priority id="req_priority" class="form-control form-control-modern" %}
                     </div>
                 </div>
             </div>
 
-            <!-- Row 2: Phase, Module, Raised On (3 Columns) -->
+            <!-- Row 2: Module, Phase, Raised By (3 Columns) -->
             <div class="row">
-                <div class="col-12 col-md-4">
-                    <div class="form-group-modern mb-2">
-                        <label for="req_phase" class="form-label-modern font-weight-bold">Phase</label>
-                        {% render_field form.req_phase id="req_phase" class="form-control form-control-modern" %}
-                    </div>
-                </div>
-
                 <div class="col-12 col-md-4">
                     <div class="form-group-modern mb-2">
                         <label for="req_module" class="form-label-modern font-weight-bold">Module</label>
@@ -66,53 +59,86 @@
 
                 <div class="col-12 col-md-4">
                     <div class="form-group-modern mb-2">
-                        <label for="req_raisedon" class="form-label-modern font-weight-bold">Raised On</label>
-                        {% render_field form.req_raisedon type="Date" id="req_raisedon" class="form-control form-control-modern" %}
+                        <label for="req_phase" class="form-label-modern font-weight-bold">Phase</label>
+                        {% render_field form.req_phase id="req_phase" class="form-control form-control-modern" %}
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <div class="form-group-modern mb-2">
+                        <label for="req_owner" class="form-label-modern font-weight-bold">Raised By</label>
+                        {% render_field form.req_owner id="req_owner" class="form-control form-control-modern" %}
                     </div>
                 </div>
             </div>
 
-            <!-- Row 3: Backlogs & Remarks (col-md-8) + Implementation, Status & Attachment (col-md-4) -->
+            <!-- Row 3: Raised On, Target / Due Date, Attachment (3 Columns) -->
             <div class="row">
-                <!-- Left: Backlogs (Top) & Remarks (Bottom) -->
+                <div class="col-12 col-md-4">
+                    <div class="form-group-modern mb-2">
+                        <label for="req_raisedon" class="form-label-modern font-weight-bold">Raised On</label>
+                        {% render_field form.req_raisedon type="Date" id="req_raisedon" class="form-control form-control-modern" %}
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <div class="form-group-modern mb-2">
+                        <label for="req_target_date" class="form-label-modern font-weight-bold">Target / Due Date</label>
+                        {% render_field form.req_target_date type="Date" id="req_target_date" class="form-control form-control-modern" %}
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <div class="form-group-modern mb-2">
+                        <label class="form-label-modern font-weight-bold">Attachment</label>
+                        {% render_field form.req_attachment class="form-control form-control-modern file-input-modern" %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 4: Backlogs & Remarks (col-md-8) + Developer & Status Fields (col-md-4) -->
+            <div class="row">
                 <div class="col-12 col-md-8">
-                    <!-- Backlogs -->
                     <div class="form-group-modern mb-2">
                         <label for="req_backlogs" class="form-label-modern font-weight-bold">Backlogs</label>
                         {% render_field form.req_backlogs id="req_backlogs" class="form-control form-control-modern form-textarea-large" rows="3" %}
                     </div>
 
-                    <!-- Remarks -->
                     <div class="form-group-modern mb-2">
                         <label for="req_remarks" class="form-label-modern font-weight-bold">Remarks</label>
                         {% render_field form.req_remarks id="req_remarks" class="form-control form-control-modern form-textarea-large" rows="3" %}
                     </div>
                 </div>
 
-                <!-- Right: Implemented By, Implemented On, Status, Attachment -->
                 <div class="col-12 col-md-4">
-                    <!-- Implemented By -->
                     <div class="form-group-modern mb-2">
                         <label for="req_implementedby" class="form-label-modern font-weight-bold">Implemented By</label>
                         {% render_field form.req_implementedby id="req_implementedby" class="form-control form-control-modern" %}
                     </div>
 
-                    <!-- Implemented On -->
                     <div class="form-group-modern mb-2">
                         <label for="req_implementedon" class="form-label-modern font-weight-bold">Implemented On</label>
                         {% render_field form.req_implementedon id="req_implementedon" type="Date" class="form-control form-control-modern" %}
                     </div>
 
-                    <!-- Status -->
+                    <div class="form-group-modern mb-2">
+                        <label for="req_estimated_date" class="form-label-modern font-weight-bold">Estimated Date</label>
+                        {% render_field form.req_estimated_date id="req_estimated_date" type="Date" class="form-control form-control-modern" %}
+                    </div>
+
                     <div class="form-group-modern mb-2">
                         <label for="req_status" class="form-label-modern font-weight-bold">Status</label>
                         {% render_field form.req_status id="req_status" class="form-control form-control-modern" %}
                     </div>
+                </div>
+            </div>
 
-                    <!-- Attachment -->
+            <!-- Row 5: Developer Update / Notes (Full Width) -->
+            <div class="row">
+                <div class="col-12">
                     <div class="form-group-modern mb-2">
-                        <label class="form-label-modern font-weight-bold">Attachment</label>
-                        {% render_field form.req_attachment class="form-control form-control-modern file-input-modern" %}
+                        <label for="req_dev_notes" class="form-label-modern font-weight-bold">Developer Update / Notes</label>
+                        {% render_field form.req_dev_notes id="req_dev_notes" class="form-control form-control-modern form-textarea-large" rows="2" placeholder="Progress, root cause, or questions for the user..." %}
                     </div>
                 </div>
             </div>

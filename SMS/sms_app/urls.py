@@ -681,22 +681,13 @@ urlpatterns = [
     path('enquirynotevehicle_cancel/', views.enquirynotevehicle_cancel, name='enquirynotevehicle_cancel'),
     # Cancel enquirynotevehicle
 
-    # ---- Prime Business Type – Vehicle Details ----
-    path('prime_enquiry_vehicle_list/', views.prime_enquiry_vehicle_list, name='prime_enquiry_vehicle_list'),
-    # List prime enquiry vehicles
-    path('prime_enquiry_list/', views.prime_enquiry_booking_list, name='prime_enquiry_list'),
-    path('prime_enquiry_insert/', views.prime_enquiry_vehicle_add, name='prime_enquiry_insert'),
-    path('prime_enquiry_vehicle_insert/', views.prime_enquiry_vehicle_add, name='prime_enquiry_vehicle_insert'),
-    path('prime_enquiry_vehicle_update/<int:pev_id>', views.prime_enquiry_vehicle_add,
-         name='prime_enquiry_vehicle_update'),  # update prime enquiry vehicle
-    path('prime_enquiry_vehicle_delete/<int:pev_id>', views.prime_enquiry_vehicle_delete,
-         name='prime_enquiry_vehicle_delete'),  # delete prime enquiry vehicle
-    path('prime_enquiry_vehicle_cancel/', views.prime_enquiry_vehicle_cancel,
-         name='prime_enquiry_vehicle_cancel'),  # cancel prime enquiry vehicle
-    path('prime_enquiry_update/<int:enquiry_num_id>/', views.prime_enquiry_vehicle_add,
-         name='prime_enquiry_update', kwargs={}),  # Prime enquiry update redirect target
+    # ---- Prime Business Type – Booking & Allotment / Trip / Masters ----
     path('prime_trip_add/<int:allotment_id>/', views.prime_trip_add, name='prime_trip_add'),
     path('prime_trip_list/', views.prime_trip_list, name='prime_trip_list'),
+    path('prime_vehicle_allotment_insert/', views.prime_vehicle_allotment_add,
+         name='prime_vehicle_allotment_insert_standalone'),
+    path('prime_vehicle_allotment_insert/cm/<int:cm_id>/', views.prime_vehicle_allotment_add,
+         name='prime_vehicle_allotment_insert_cm'),
     path('prime_vehicle_allotment_insert/<int:pev_id>/', views.prime_vehicle_allotment_add,
          name='prime_vehicle_allotment_insert'),
     path('prime_vehicle_allotment_update/<int:vehicle_allotment_id>/', views.prime_vehicle_allotment_add,
@@ -707,6 +698,18 @@ urlpatterns = [
          name='prime_vehicle_simplified_replace'),
     path('prime_vehicle_revert_replace/', views.prime_vehicle_revert_replace,
          name='prime_vehicle_revert_replace'),
+
+    # ---- Prime Customer Masters & Vendor Masters ----
+    path('prime_customer_master_list/', views.prime_customer_master_list, name='prime_customer_master_list'),
+    path('prime_customer_master_insert/', views.prime_customer_master_add, name='prime_customer_master_insert'),
+    path('prime_customer_master_update/<int:pcm_id>/', views.prime_customer_master_add, name='prime_customer_master_update'),
+    path('prime_customer_master_toggle/<int:pcm_id>/', views.prime_customer_master_toggle, name='prime_customer_master_toggle'),
+    path('prime_vendor_master_list/', views.prime_vendor_master_list, name='prime_vendor_master_list'),
+    path('prime_vendor_master_insert/', views.prime_vendor_master_add, name='prime_vendor_master_insert'),
+    path('prime_vendor_master_update/<int:pvm_id>/', views.prime_vendor_master_add, name='prime_vendor_master_update'),
+    path('prime_vendor_master_toggle/<int:pvm_id>/', views.prime_vendor_master_toggle, name='prime_vendor_master_toggle'),
+    path('prime_get_customer_master_details/', views.prime_get_customer_master_details, name='prime_get_customer_master_details'),
+    path('prime_get_vendor_master_details/', views.prime_get_vendor_master_details, name='prime_get_vendor_master_details'),
 
     path('consignmentgoods_list/', views.consignmentgoods_list, name='consignmentgoods_list'),  # List consignmentgoods
     path('consignmentgoods_insert/', views.consignmentgoods_add, name='consignmentgoods_insert'),

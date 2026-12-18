@@ -101,6 +101,8 @@ def pk_invoice_get_customer_jobs(request):
         j_no = cs.cs_job_no or f"JOB-{cs.id}"
         # Determine if already invoiced
         is_invoiced = j_no in invoiced_job_nos
+        if is_invoiced:
+            continue
 
         # Get unique boxes/items in this job
         costings = PkcostingInfo.objects.filter(ct_job_no=cs.cs_job_no)
@@ -274,8 +276,8 @@ def _save_invoice(request, invoice=None):
             row_indices.add(m.group(1))
 
     for idx in sorted(list(row_indices), key=lambda x: int(x)):
-        # If checkbox present, ensure it's checked
-        if f'job_checked_{idx}' in data and data.get(f'job_checked_{idx}') not in ['1', 'on', 'true']:
+        # Unchecked HTML checkboxes are omitted from POST data, so require explicit checked value for job rows
+        if f'job_no_{idx}' in data and data.get(f'job_checked_{idx}') not in ['1', 'on', 'true']:
             continue
         if f'item_checked_{idx}' in data and data.get(f'item_checked_{idx}') not in ['1', 'on', 'true']:
             continue

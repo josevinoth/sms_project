@@ -11,7 +11,7 @@ from django.http import JsonResponse
 from ..forms import PrimeVehicleAllotmentForm
 from ..models import (
     VehiclemasterInfo, PrimeEnquirynoteInfo, PrimeVehicleAllotmentInfo, VehicletypeInfo,
-    PrimeEnquiryVehicle
+    PrimeEnquiryVehicle, PrimeCustomerMaster, PrimeVendorMaster
 )
 from ..sub_models.vendor_info_mod import Vendor_info
 from .vehicle_allotment_view import get_va_auto_recipients, va_send_allotment_email
@@ -29,44 +29,96 @@ def _generate_prime_job_number(request):
 
 
 @login_required(login_url='login_page')
-def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0):
+def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0, cm_id=None):
     first_name = request.session.get('first_name')
     user_id = request.session.get('ses_userID')
+    today = timezone.localdate()
 
-    # If updating an existing allotment
+    va = None
+    pev = None
+    enquiry = None
+    enquiry_id = None
+    customer_master = None
+
+    # 1. Update existing allotment
     if vehicle_allotment_id != 0:
         va = get_object_or_404(PrimeVehicleAllotmentInfo, pk=vehicle_allotment_id)
         pev_id = va.pva_prime_enquiry_vehicle_id
         enquiry_id = va.pva_enquirynumber_id
-    elif pev_id:
+        customer_master = va.pva_customer_master
+        if pev_id:
+            pev = get_object_or_404(PrimeEnquiryVehicle, pk=pev_id)
+        if enquiry_id:
+            enquiry = get_object_or_404(PrimeEnquirynoteInfo, id=enquiry_id)
+    # 2. New allotment from Customer Master URL
+    elif cm_id is not None:
+        customer_master = get_object_or_404(PrimeCustomerMaster, pk=cm_id)
+        if not customer_master.is_currently_valid(today):
+            messages.error(request, "Cannot allot vehicle: Selected Customer Master is inactive or outside its validity dates.")
+            return redirect('prime_customer_master_list')
+        if customer_master.is_vehicle_limit_reached:
+            messages.error(request, f"Cannot allot vehicle: All {customer_master.pcm_no_of_vehicles} vehicle(s) for this Customer Master are already allotted.")
+            return redirect('prime_customer_master_list')
+    # 3. Legacy Booking Note allotment
+    elif pev_id is not None:
         pev = get_object_or_404(PrimeEnquiryVehicle, pk=pev_id)
         enquiry_id = pev.pev_enquirynumber_id
-        va = None
-    else:
-        messages.error(request, "Invalid Prime Vehicle Request ID")
-        return redirect('prime_enquiry_vehicle_insert')
+        enquiry = get_object_or_404(PrimeEnquirynoteInfo, id=enquiry_id)
+        if pev.is_allotment_complete:
+            messages.error(
+                request,
+                f"Cannot allot vehicle: All {pev.pev_quantity} requested vehicle(s) have already been allotted."
+            )
+            existing_va = pev.get_allotment
+            if existing_va:
+                return redirect('prime_vehicle_allotment_update', vehicle_allotment_id=existing_va.id)
+            return redirect('prime_vehicle_allotment_list')
 
-    enquiry = get_object_or_404(PrimeEnquirynoteInfo, id=enquiry_id)
-    pev = get_object_or_404(PrimeEnquiryVehicle, pk=pev_id)
-
-    if vehicle_allotment_id == 0 and pev.is_allotment_complete:
-        messages.error(
-            request,
-            f"Cannot allot vehicle: All {pev.pev_quantity} requested vehicle(s) have already been allotted."
-        )
-        existing_va = pev.get_allotment
-        if existing_va:
-            return redirect('prime_vehicle_allotment_update', vehicle_allotment_id=existing_va.id)
-        return redirect('prime_enquiry_update', enquiry_num_id=enquiry_id)
+    active_customer_masters = PrimeCustomerMaster.active_valid_queryset(today).select_related(
+        'pcm_customer', 'pcm_department', 'pcm_vehicletype'
+    ).order_by('-id')
+    active_vendor_masters = PrimeVendorMaster.active_valid_queryset(today).select_related(
+        'pvm_vendor', 'pvm_vehicletype'
+    ).order_by('-id')
 
     if request.method == "GET":
         if vehicle_allotment_id == 0:
-            form = PrimeVehicleAllotmentForm(initial={'pva_vehicletype': pev.pev_vehicletype_id})
-            # Generate next prime job number for display (not saved yet)
+            initial_data = {}
+            if customer_master:
+                initial_data = {
+                    'pva_customer_master': customer_master.id,
+                    'pva_vehicletype': customer_master.pcm_vehicletype_id,
+                    'pva_sale': customer_master.pcm_agreed_rate,
+                }
+            elif pev:
+                initial_data = {'pva_vehicletype': pev.pev_vehicletype_id}
+            form = PrimeVehicleAllotmentForm(initial=initial_data)
             next_job_number = _generate_prime_job_number(request)
         else:
             form = PrimeVehicleAllotmentForm(instance=va)
             next_job_number = va.pva_prime_job_number or _generate_prime_job_number(request)
+
+        # Include current linked master in dropdown even if later expired/inactive
+        cm_qs = active_customer_masters
+        if va and va.pva_customer_master_id:
+            cm_qs = PrimeCustomerMaster.objects.filter(
+                Q(id__in=active_customer_masters.values('id')) | Q(id=va.pva_customer_master_id)
+            ).select_related('pcm_customer', 'pcm_department', 'pcm_vehicletype').order_by('-id')
+        vm_qs = active_vendor_masters
+        if va and va.pva_vendor_master_id:
+            vm_qs = PrimeVendorMaster.objects.filter(
+                Q(id__in=active_vendor_masters.values('id')) | Q(id=va.pva_vendor_master_id)
+            ).select_related('pvm_vendor', 'pvm_vehicletype').order_by('-id')
+
+        form.fields['pva_customer_master'].queryset = cm_qs
+        form.fields['pva_vendor_master'].queryset = vm_qs
+
+        if customer_master:
+            allotment_list_qs = PrimeVehicleAllotmentInfo.objects.filter(pva_customer_master=customer_master)
+        elif pev_id:
+            allotment_list_qs = PrimeVehicleAllotmentInfo.objects.filter(pva_prime_enquiry_vehicle_id=pev_id)
+        else:
+            allotment_list_qs = PrimeVehicleAllotmentInfo.objects.filter(pva_customer_master__isnull=False).order_by('-id')[:15]
 
         context = {
             'first_name': first_name,
@@ -75,11 +127,17 @@ def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0):
             'va': va,
             'pev_id': pev_id,
             'enquiry_num_id': enquiry_id,
-            'vehicle_allotment_list': PrimeVehicleAllotmentInfo.objects.filter(pva_prime_enquiry_vehicle_id=pev_id),
+            'customer_master': customer_master,
+            'active_customer_masters': cm_qs,
+            'active_vendor_masters': vm_qs,
+            'vehicle_allotment_list': allotment_list_qs,
             'vehicles_data': VehiclemasterInfo.objects.filter(Q(vm_status_id=1) | Q(vm_status__isnull=True)),
-            'customer_name': enquiry.pen_customername.cu_name if enquiry.pen_customername else "",
-            'from_location': enquiry.pen_fromlocaion.place_name if enquiry.pen_fromlocaion else "",
-            'to_location': enquiry.pen_tolocation.place_name if enquiry.pen_tolocation else "",
+            'customer_name': (
+                customer_master.pcm_customer.cu_name if customer_master and customer_master.pcm_customer
+                else (enquiry.pen_customername.cu_name if enquiry and enquiry.pen_customername else "")
+            ),
+            'from_location': enquiry.pen_fromlocaion.place_name if enquiry and enquiry.pen_fromlocaion else "",
+            'to_location': enquiry.pen_tolocation.place_name if enquiry and enquiry.pen_tolocation else "",
             'all_vehicletypes': VehicletypeInfo.objects.all(),
             'all_vendors': Vendor_info.objects.all(),
             'pev': pev,
@@ -101,8 +159,67 @@ def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0):
             return redirect(request.META.get('HTTP_REFERER', '/'))
 
         obj = form.save(commit=False)
-        obj.pva_enquirynumber_id = enquiry_id
-        obj.pva_prime_enquiry_vehicle_id = pev_id
+
+        # Resolve Customer Master vs Legacy Enquiry
+        selected_cm = obj.pva_customer_master or customer_master
+        if selected_cm:
+            is_new_or_changed_cm = (vehicle_allotment_id == 0) or (va and va.pva_customer_master_id != selected_cm.id)
+            if is_new_or_changed_cm:
+                if not selected_cm.is_currently_valid(today):
+                    messages.error(request, "Selected Customer Master is inactive or outside its validity dates.")
+                    return redirect(request.META.get('HTTP_REFERER', '/'))
+                if selected_cm.is_vehicle_limit_reached:
+                    messages.error(request, f"Cannot allot vehicle: Customer Master limit ({selected_cm.pcm_no_of_vehicles}) reached.")
+                    return redirect(request.META.get('HTTP_REFERER', '/'))
+
+            obj.pva_customer_master = selected_cm
+            obj.pva_vehicletype_id = obj.pva_vehicletype_id or selected_cm.pcm_vehicletype_id
+            obj.pva_vehicletype_placed_id = obj.pva_vehicletype_placed_id or obj.pva_vehicletype_id
+            obj.pva_sale = selected_cm.pcm_agreed_rate
+            obj.pva_customer_agreed_km = selected_cm.pcm_agreed_km
+            obj.pva_customer_agreed_rate = selected_cm.pcm_agreed_rate
+            obj.pva_customer_extra_km_rate = selected_cm.pcm_extra_km_rate
+            obj.pva_customer_agreed_hrs = selected_cm.pcm_agreed_hrs
+            obj.pva_customer_extra_hrs_rate = selected_cm.pcm_extra_hrs_rate
+        elif enquiry_id and pev_id:
+            obj.pva_enquirynumber_id = enquiry_id
+            obj.pva_prime_enquiry_vehicle_id = pev_id
+        else:
+            messages.error(request, "Please select an active & valid Customer Master contract.")
+            return redirect(request.META.get('HTTP_REFERER', '/'))
+
+        if not obj.pva_vehicletype_placed_id and obj.pva_vehicletype_id:
+            obj.pva_vehicletype_placed_id = obj.pva_vehicletype_id
+
+        # Resolve Vendor Master if selected (allowed ONLY when Vehicle Source is Attached / id == 2)
+        selected_vm = obj.pva_vendor_master
+        if obj.pva_vehiclesource_id != 2:
+            selected_vm = None
+            obj.pva_vendor_master = None
+            obj.pva_vendor = None
+            obj.pva_vendor_agreed_km = None
+            obj.pva_vendor_agreed_rate = None
+            obj.pva_vendor_extra_km_rate = None
+            obj.pva_vendor_agreed_hrs = None
+            obj.pva_vendor_extra_hrs_rate = None
+        if selected_vm:
+            is_new_or_changed_vm = (vehicle_allotment_id == 0) or (va and va.pva_vendor_master_id != selected_vm.id)
+            if is_new_or_changed_vm:
+                if not selected_vm.is_currently_valid(today):
+                    messages.error(request, "Selected Vendor Master is inactive or outside its validity dates.")
+                    return redirect(request.META.get('HTTP_REFERER', '/'))
+                if selected_vm.is_vehicle_limit_reached:
+                    messages.error(request, f"Cannot allot vehicle: Vendor Master limit ({selected_vm.pvm_no_of_vehicles}) reached.")
+                    return redirect(request.META.get('HTTP_REFERER', '/'))
+
+            obj.pva_vendor_master = selected_vm
+            obj.pva_vendor_id = selected_vm.pvm_vendor_id
+            obj.pva_standardbuy = selected_vm.pvm_agreed_rate
+            obj.pva_vendor_agreed_km = selected_vm.pvm_agreed_km
+            obj.pva_vendor_agreed_rate = selected_vm.pvm_agreed_rate
+            obj.pva_vendor_extra_km_rate = selected_vm.pvm_extra_km_rate
+            obj.pva_vendor_agreed_hrs = selected_vm.pvm_agreed_hrs
+            obj.pva_vendor_extra_hrs_rate = selected_vm.pvm_extra_hrs_rate
 
         # Ensure status is updated from POST if provided
         status_id = request.POST.get('pva_status')
@@ -110,16 +227,18 @@ def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0):
             obj.pva_status_id = status_id
 
         # Save Prime-specific fields
-        obj.pva_prime_trip_no = request.POST.get('va_prime_trip_no', '').strip() or None
-        obj.pva_prime_from_date = request.POST.get('va_prime_from_date') or None
-        obj.pva_prime_from_time = request.POST.get('va_prime_from_time') or None
-        obj.pva_prime_from_km = request.POST.get('va_prime_from_km') or None
+        obj.pva_prime_trip_no = (request.POST.get('pva_prime_trip_no') or request.POST.get('va_prime_trip_no') or '').strip() or None
+        obj.pva_prime_from_date = request.POST.get('pva_prime_from_date') or request.POST.get('va_prime_from_date') or None
+        obj.pva_prime_from_time = request.POST.get('pva_prime_from_time') or request.POST.get('va_prime_from_time') or None
+        obj.pva_prime_from_km = request.POST.get('pva_prime_from_km') or request.POST.get('va_prime_from_km') or None
 
         # Auto-generate job number ONLY on new record
         if vehicle_allotment_id == 0:
-            # Duplicate check
             vehicle_source = obj.pva_vehiclesource_id
-            duplicate_qs = PrimeVehicleAllotmentInfo.objects.filter(pva_prime_enquiry_vehicle_id=pev_id)
+            if selected_cm:
+                duplicate_qs = PrimeVehicleAllotmentInfo.objects.filter(pva_customer_master=selected_cm)
+            else:
+                duplicate_qs = PrimeVehicleAllotmentInfo.objects.filter(pva_prime_enquiry_vehicle_id=pev_id)
 
             if vehicle_source in [1, 2] and obj.pva_vehiclenumber:
                 duplicate_qs = duplicate_qs.filter(pva_vehiclenumber=obj.pva_vehiclenumber)
@@ -127,17 +246,16 @@ def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0):
                 duplicate_qs = duplicate_qs.filter(pva_vehiclenumber_mkt__iexact=obj.pva_vehiclenumber_mkt.strip())
 
             if duplicate_qs.exists():
-                messages.error(request, "This vehicle number is already allotted for this vehicle request.")
+                messages.error(request, "This vehicle number is already allotted for this contract/request.")
                 return redirect(request.META.get('HTTP_REFERER', '/'))
 
-            # Assign auto job number
             obj.pva_prime_job_number = _generate_prime_job_number(request)
 
         obj.save()
 
-        # Email Trigger
+        # Email Trigger (only when linked to legacy enquiry or if customer email exists)
         submit_and_email = request.POST.get('submit_and_email')
-        if submit_and_email:
+        if submit_and_email and enquiry_id:
             try:
                 enquiry_full = PrimeEnquirynoteInfo.objects.select_related(
                     'pen_customername', 'pen_customerdepartment', 'pen_fromlocaion', 'pen_tolocation'
@@ -150,13 +268,13 @@ def prime_vehicle_allotment_add(request, pev_id=None, vehicle_allotment_id=0):
                     success, result = va_send_allotment_email(obj, enquiry_full, recipients)
                     if success:
                         obj.pva_email_sent = True
-                        obj.save(update_fields=['va_email_sent'])
+                        obj.save(update_fields=['pva_email_sent'])
                         messages.success(request, f"Vehicle Allotment Saved. Alert sent to: {', '.join(recipients)}")
                     else:
                         messages.success(request, "Vehicle Allotment Saved. Email failed to send.")
                 else:
                     messages.warning(request, "Vehicle Allotment Saved. No email ID found for this customer.")
-            except Exception as e:
+            except Exception:
                 messages.success(request, "Vehicle Allotment Saved Successfully")
         else:
             messages.success(request, "Vehicle Allotment Saved Successfully")
@@ -174,15 +292,23 @@ def prime_vehicle_allotment_list(request):
     date_to = request.GET.get('date_to', '')
     select_all = request.GET.get('select_all', '')
 
-    # Fetch vehicle allotments linked to Prime Enquiries
+    # Fetch vehicle allotments linked to Prime Customer Masters or legacy Prime Enquiries
     vehicle_allotment_queryset = PrimeVehicleAllotmentInfo.objects.filter(
-        pva_enquirynumber__pen_enquirynumber__icontains='_ENP_'
-    ).select_related('pva_enquirynumber', 'pva_vehicletype', 'pva_vehicletype_placed', 'pva_vehiclesource', 'pva_vendor', 'pva_status').order_by('-id')
+        Q(pva_customer_master__isnull=False) | Q(pva_enquirynumber__pen_enquirynumber__icontains='_ENP_')
+    ).select_related(
+        'pva_enquirynumber', 'pva_enquirynumber__pen_customername',
+        'pva_customer_master', 'pva_customer_master__pcm_customer', 'pva_customer_master__pcm_department',
+        'pva_vendor_master', 'pva_vendor_master__pvm_vendor',
+        'pva_vehicletype', 'pva_vehicletype_placed', 'pva_vehiclesource', 'pva_vendor', 'pva_status',
+        'pva_vehiclenumber', 'pva_updated_by'
+    ).order_by('-id')
 
     # Apply search filters
     if enquiry_number:
         vehicle_allotment_queryset = vehicle_allotment_queryset.filter(
-            pva_enquirynumber__pen_enquirynumber__icontains=enquiry_number
+            Q(pva_enquirynumber__pen_enquirynumber__icontains=enquiry_number) |
+            Q(pva_prime_job_number__icontains=enquiry_number) |
+            Q(pva_customer_master__pcm_customer__cu_name__icontains=enquiry_number)
         )
 
     if date_from:

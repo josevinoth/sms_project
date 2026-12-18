@@ -1431,7 +1431,9 @@
                         <div class="sc-left">
                             <div class="sc-customer-block">
                                 <span class="sc-customer-name">
-                                    {% if item.enq.en_agent_name %}
+                                    {% if item.enq.en_plant_code %}
+                                        UNIT : {{ item.enq.en_plant_code }}
+                                    {% elif item.enq.en_agent_name %}
                                         {{ item.enq.en_agent_name }}
                                     {% elif item.enq.en_sub_customer %}
                                         {{ item.enq.en_sub_customer.cu_nameshort|default:item.enq.en_sub_customer.cu_name }}
@@ -1439,10 +1441,13 @@
                                         {{ item.enq.en_customername.cu_nameshort|default:item.enq.en_customername.cu_name }}
                                     {% endif %}
                                 </span>
-                                {% if item.enq.en_plant_code %}
-                                <span class="sc-plant-tag"><i class="fas fa-industry"></i> {{ item.enq.en_plant_code }}</span>
-                                {% endif %}
                             </div>
+
+                            {% if item.enq.en_enquirynumber %}
+                            <span class="sc-dept-badge" style="font-weight: 600;" title="Booking Reference ID">
+                                BOOKING ID: {{ item.enq.en_enquirynumber }}
+                            </span>
+                            {% endif %}
 
                             <div class="sc-route-pill">
                                 <span class="sc-route-place">{{ item.enq.en_fromlocaion.place_name }}</span>
