@@ -84,7 +84,10 @@ def pregateintruck_add(request, pregateintruck_id=0):
             request.session['ses_pregateintruck_id'] = pregateintruck_id
             high_value_check = getattr(pregateintruck, 'pregatein_high_value_id', None)
 
-            invoice_count = int(truck.pregatein_invoice_ref or 0)
+            try:
+                invoice_count = int(truck.pregatein_invoice_ref or 0)
+            except (ValueError, TypeError):
+                invoice_count = 0
             job_count = Gatein_info.objects.filter(gatein_truck_number_n=truck).count()
             email_enable = (invoice_count == job_count)
 
@@ -92,6 +95,12 @@ def pregateintruck_add(request, pregateintruck_id=0):
         dept_name = (user_ext.department.dept_name or '').strip().lower() if user_ext and user_ext.department else ''
         org_name = str(user_ext.emp_organisation or '').strip().lower() if user_ext and user_ext.emp_organisation else ''
         hide_storage_cost = (dept_name == 'operations' and 'storage' in org_name)
+
+        import json
+        customer_models_map = {
+            str(c.id): str(c.cu_businessmodel) if c.cu_businessmodel else ''
+            for c in CustomerInfo.objects.select_related('cu_businessmodel').all()
+        }
 
         context = {
             'form': form,
@@ -109,6 +118,7 @@ def pregateintruck_add(request, pregateintruck_id=0):
             'job_count': job_count,
             'pre_customer_locked': bool((pre_obj and pre_obj.gatein_pre_customer_id) or (pregateintruck_id != 0 and pregateintruck.pregatein_customer_id)),
             'hide_storage_cost': hide_storage_cost,
+            'customer_models_json': json.dumps(customer_models_map),
         }
         return render(request, "asset_mgt_app/pregateintruck_add.html", context)
 
@@ -122,7 +132,7 @@ def pregateintruck_add(request, pregateintruck_id=0):
                 return redirect(request.META.get('HTTP_REFERER', '/SMS/pre_gatein_search/'))
 
         if pregateintruck_id == 0:
-            form = PregateintruckForm(request.POST)
+            form = PregateintruckForm(request.POST, request.FILES)
             if form.is_valid():
                 pregateintruck = form.save(commit=False)
                 if pre_obj and pre_obj.gatein_pre_customer_id:
@@ -186,7 +196,7 @@ def pregateintruck_add(request, pregateintruck_id=0):
 
         else:
             pregateintruck = get_object_or_404(Pregateintruckinfo, pk=pregateintruck_id)
-            form = PregateintruckForm(request.POST, instance=pregateintruck)
+            form = PregateintruckForm(request.POST, request.FILES, instance=pregateintruck)
             if form.is_valid():
                 pregateintruck = form.save(commit=False)
 
@@ -305,8 +315,7 @@ def pregatein_gatepass_pdf(request, pregatein_id=0, download=False):
     try:
         truck = get_object_or_404(Pregateintruckinfo, id=pregatein_id)
 
-        if truck.pregatein_job_category_id == 1:
-            return JsonResponse({"success": False, "error": "Gatepass PDF only available for Job Category 3."}, status=403)
+        # Allow Gatepass PDF for all job categories
 
         # Convert signatures to base64 strings
         truck.driver_signature_base64 = get_base64_image(truck.pregatein_driver_signature)
@@ -377,8 +386,8 @@ def send_truck_wise_report_logic(pre_gatein_id, recipient_list, subject, message
                 shipper = item.wh_consigner or ""
                 shipper_value = item.wh_invoice_value or ""
                 invoice = getattr(item.wh_gate_injob_no_id, 'gatein_invoice', '')
-                loading_start = getattr(item.wh_lb_job_no_id, "lb_stock_unloading_start_time", "")
-                loading_end = getattr(item.wh_lb_job_no_id, "lb_stock_unloading_end_time", "")
+                loading_start = getattr(item.wh_gate_injob_no_id, "gatein_unloading_start_time", "")
+                loading_end = getattr(item.wh_gate_injob_no_id, "gatein_unloading_end_time", "")
                 pieces = item.wh_goods_pieces or 0
                 damage = "Yes" if getattr(item, 'wh_damage_check_id', 0) == 1 else "No"
                 wh_job_no = getattr(item, 'wh_job_no', "")

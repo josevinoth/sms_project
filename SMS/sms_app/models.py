@@ -91,6 +91,7 @@ from .sub_models.sealedoropened_mod import SealedoropenedInfo
 from.sub_models.gatein_mod_pre import Gatein_pre_info,Gatein_pre_info_att
 from .sub_models.storage_cross_label_mod import storagecrosslabelInfo
 from .sub_models.pregatein_truck_mod import Pregateintruckinfo
+from .sub_models.pregateout_mod import Pregateout_info, PregateoutTruck, PregateoutStock
 from .sub_models.gatein_mod import Gatein_info
 from .sub_models.damagereport_mod import DamagereportInfo,DamagereportImages
 from .sub_models.loadingbay_mod import Loadingbay_Info,Loadingbayimages_Info

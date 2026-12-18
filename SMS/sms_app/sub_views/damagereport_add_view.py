@@ -14,6 +14,10 @@ from random import randint
 @login_required(login_url='login_page')
 def damagereport_add(request,damagereport_id=0):
     first_name = request.session.get('first_name')
+    if damagereport_id and damagereport_id != 0:
+        _dr_param = DamagereportInfo.objects.filter(pk=damagereport_id).first()
+        if _dr_param and _dr_param.dam_wh_job_num:
+            request.session['ses_gatein_id_nam'] = _dr_param.dam_wh_job_num
     wh_job_id = request.session.get('ses_gatein_id_nam')
     user_id = request.session.get('ses_userID')
     user_branch = User_extInfo.objects.get(user_id=user_id).emp_branch
@@ -65,13 +69,18 @@ def damagereport_add(request,damagereport_id=0):
     except ObjectDoesNotExist:
         warehousein_status = "No Status"
 
-    # Aggregate invoice weight and qty from Inspection (Warehouse_goods_info)
+    # Aggregate invoice & check-in weight and qty from LoadingBay and Inspection (Warehouse_goods_info)
+    _lb = Loadingbay_Info.objects.filter(lb_job_no=wh_job_id).first() if wh_job_id else None
     goods_totals = Warehouse_goods_info.objects.filter(wh_job_no=wh_job_id).aggregate(
         total_invoice_weight=Sum('wh_invoice_weight_unit'),
         total_invoice_qty=Sum('wh_invoice_qty'),
+        total_checkin_weight=Sum('wh_goods_weight'),
+        total_checkin_qty=Sum('wh_goods_pieces'),
     )
-    invoice_weight_from_inspection = goods_totals.get('total_invoice_weight') or 0.0
-    invoice_qty_from_inspection = goods_totals.get('total_invoice_qty') or 0
+    invoice_weight_from_inspection = (_lb.lb_weight if _lb and _lb.lb_weight is not None else None) or goods_totals.get('total_invoice_weight') or 0.0
+    invoice_qty_from_inspection = (_lb.lb_no_of_pkg if _lb and _lb.lb_no_of_pkg is not None else None) or goods_totals.get('total_invoice_qty') or 0
+    checkin_weight_from_inspection = goods_totals.get('total_checkin_weight') or 0.0
+    checkin_qty_from_inspection = goods_totals.get('total_checkin_qty') or 0
 
     if request.method == "GET":
         if damagereport_id == 0:
@@ -79,7 +88,8 @@ def damagereport_add(request,damagereport_id=0):
             damagereport_form = DamagereportaddForm(initial={
                 'dam_invoice_weight': invoice_weight_from_inspection,
                 'dam_invoice_qty': invoice_qty_from_inspection,
-                'dam_checkin_qty': invoice_qty_from_inspection,
+                'dam_checkin_qty': checkin_qty_from_inspection,
+                'dam_checkin_weight': checkin_weight_from_inspection,
             })
             damagereportimg_form = DamagereportImagesForm()
             context = {

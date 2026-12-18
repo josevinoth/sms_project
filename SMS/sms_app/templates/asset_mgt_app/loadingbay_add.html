@@ -2,6 +2,8 @@
 {% extends "asset_mgt_app/base_modern.html" %}
 {% load widget_tweaks %}
 {% block content %}
+<link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 <style>
 /* Make inputs compact only on this page to fit in single screen view */
 .bvm-modern-layout .form-control-modern {
@@ -48,6 +50,7 @@
         {% if gatein_list %}
             {% for gateininfo in gatein_list %}
             <a id="gatein_btn" class="btn disable_a_href" href="{% url 'gatein_update' gateininfo.id %}">Gate-In</a>
+            <a id="gateout_btn" class="btn" href="{% url 'gateout_update' gateininfo.id %}">Gate-Out</a>
             {% endfor %}
         {% else %}
             <a id="gatein_btn1" class="btn disable_a_href" href="{% url 'gatein_insert' %}">Gate-In</a>
@@ -91,8 +94,160 @@
     </div>
 
     <div class="form-section mb-4" style="">
-<form method="POST" action="" enctype="multipart/form-data" id="loadingbay_add" data-currency_value-url="{% url 'load_currency_value' %}">
+<form method="POST" action="" enctype="multipart/form-data" id="loadingbay_add" data-currency_value-url="{% url 'load_currency_value' %}" novalidate>
         {% csrf_token %}
+        <div class="row">
+            <!-- Section 1: Job & Parties -->
+            <div class="col-12 col-md-4 col-lg-4">
+                <div class="form-section">
+                    <div class="form-section-title"><i class="fas fa-file-invoice mr-2 text-primary"></i>Goods Receipt (Job &amp; Parties)</div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Job No</label>
+                        {% render_field loadingbay_form.lb_job_no id="lb_job_no" value=request.session.ses_gatein_id_nam class="form-control form-control-modern disable_a_href" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Shipper invoice no</label>
+                        {% render_field loadingbay_form.lb_invoice id="lb_invoice" class="form-control form-control-modern" %}
+                        <script>document.addEventListener('DOMContentLoaded',function(){var e=document.getElementById('lb_invoice');if(e && e.value==='None') e.value='';});</script>
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">PO Number</label>
+                        {% render_field loadingbay_form.lb_po_num id="lb_po_num" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Shipper / Consignor Name</label>
+                        {% render_field loadingbay_form.lb_shipper id="lb_shipper" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Consignee</label>
+                        {% render_field loadingbay_form.lb_consignee id="lb_consignee" class="form-control form-control-modern" %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Cargo & Destination -->
+            <div class="col-12 col-md-4 col-lg-4 mt-4 mt-md-0">
+                <div class="form-section">
+                    <div class="form-section-title"><i class="fas fa-box-open mr-2 text-primary"></i>Goods Receipt (Cargo)</div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Total Packages (No of Pcs)</label>
+                        {% render_field loadingbay_form.lb_no_of_pkg id="lb_no_of_pkg" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Invoice Weight - Gross (KG)</label>
+                        {% render_field loadingbay_form.lb_weight id="lb_weight" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Destination</label>
+                        {% render_field loadingbay_form.lb_destination id="lb_destination" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">HAWB/HBL</label>
+                        {% render_field loadingbay_form.lb_hawb id="lb_hawb" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">CHA</label>
+                        {% if 'EIPL(W)' in loadingbay_form.instance.lb_job_no_id.gatein_customer.cu_name|default:'' or 'EIPL(W)' in gatein_list.0.gatein_customer.cu_name|default:'' %}
+                            {% render_field loadingbay_form.lb_cha id="lb_cha" class="form-control form-control-modern" %}
+                        {% else %}
+                            {% render_field loadingbay_form.lb_cha id="lb_cha" class="form-control form-control-modern disable_a_href" readonly="readonly" tabindex="-1" %}
+                        {% endif %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Customer Service Name</label>
+                        {% if 'EIPL(W)' in loadingbay_form.instance.lb_job_no_id.gatein_customer.cu_name|default:'' or 'EIPL(W)' in gatein_list.0.gatein_customer.cu_name|default:'' %}
+                            {% render_field loadingbay_form.lb_customer_service_name id="lb_customer_service_name" class="form-control form-control-modern" %}
+                        {% else %}
+                            {% render_field loadingbay_form.lb_customer_service_name id="lb_customer_service_name" class="form-control form-control-modern disable_a_href" readonly="readonly" tabindex="-1" %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: Value & Fumigation -->
+            <div class="col-12 col-md-4 col-lg-4 mt-4 mt-md-0">
+                <div class="form-section">
+                    <div class="form-section-title"><i class="fas fa-dollar-sign mr-2 text-primary"></i>Goods Receipt (Value &amp; Status)</div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Shipper Invoice Value</label>
+                        {% render_field loadingbay_form.lb_stock_invoice_value id="lb_stock_invoice_value" class="form-control form-control-modern" oninput="recalcLbAmountInr()" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Shipper Invoice Currency</label>
+                        {% render_field loadingbay_form.lb_stock_invoice_currency id="lb_stock_invoice_currency" class="form-control form-control-modern" onchange="updateLbCurrencyConversion()" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Conversion Rate</label>
+                        {% render_field loadingbay_form.lb_stock_currency_con id="lb_stock_currency_con" class="form-control form-control-modern" oninput="recalcLbAmountInr()" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Amount in (INR)</label>
+                        {% render_field loadingbay_form.lb_stock_amount_in id="lb_stock_amount_in" class="form-control form-control-modern disable_a_href" readonly="readonly" tabindex="-1" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">High Value Check List</label>
+                        <input type="text" id="lb_high_value_checklist" class="form-control form-control-modern" readonly="readonly" tabindex="-1" value="No">
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Status</label>
+                        {% render_field loadingbay_form.lb_status id="lb_status" class="form-control form-control-modern" %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function recalcLbAmountInr() {
+                var val = parseFloat(document.getElementById('lb_stock_invoice_value').value) || 0;
+                var rate = parseFloat(document.getElementById('lb_stock_currency_con').value) || 0;
+                document.getElementById('lb_stock_amount_in').value = (val * rate).toFixed(2);
+            }
+            function updateLbCurrencyConversion() {
+                var sel = document.getElementById('lb_stock_invoice_currency');
+                var rateEl = document.getElementById('lb_stock_currency_con');
+                if (!sel || !rateEl) return;
+                var code = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text.trim().toUpperCase() : '';
+                if (!code || code === '--SELECT--' || code === '---------') {
+                    recalcLbAmountInr();
+                    return;
+                }
+                if (code === 'INR') {
+                    rateEl.value = '1.0';
+                    recalcLbAmountInr();
+                    return;
+                }
+                fetch('https://open.er-api.com/v6/latest/' + encodeURIComponent(code))
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data && data.rates && data.rates.INR) {
+                            rateEl.value = parseFloat(data.rates.INR).toFixed(4);
+                        }
+                        recalcLbAmountInr();
+                    })
+                    .catch(function() { recalcLbAmountInr(); });
+            }
+            document.addEventListener('DOMContentLoaded', function() {
+                setTimeout(function() {
+                    updateLbCurrencyConversion();
+                    var inv = document.getElementById('lb_invoice');
+                    if (inv && inv.value === 'None') inv.value = '';
+                }, 200);
+                $('#lb_stock_invoice_value, #lb_stock_invoice_currency').removeClass('disable_a_href');
+            });
+            $(document).ready(function() {
+                if ($.fn.autocomplete) {
+                    $("#lb_shipper").autocomplete({
+                        source: "{% url 'get_shippers' %}",
+                        minLength: 2
+                    });
+                    $("#lb_consignee").autocomplete({
+                        source: "{% url 'get_consignees' %}",
+                        minLength: 2
+                    });
+                }
+            });
+        </script>
+
+        <div style="display: none;">
         <div class="row">
             <!-- Section 1: Unloading -->
             <div class="col-12 col-md-6 col-lg-3">
@@ -100,11 +255,9 @@
                 <div class="form-section-title"><i class="fas fa-file-invoice mr-2 text-primary"></i>Section 1 (Unloading)</div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">WH Job Number</label>
-                    {% render_field loadingbay_form.lb_job_no id="lb_job_no" value=request.session.ses_gatein_id_nam class="form-control form-control-modern disable_a_href" %}
                 </div>
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">Shipper Invoice</label>
-                    {% render_field loadingbay_form.lb_invoice id="lb_invoice" class="form-control form-control-modern disable_a_href" %}
                 </div>
                 {% with gatein_list.0.gatein_customer.cu_name|upper as cname %}
                 {% if "GEODIS(H&M)" in cname %}
@@ -208,21 +361,11 @@
                     <label class="form-label-modern field-label d-block">Crane Hours</label>
                     {% render_field loadingbay_form.lb_crane_time id="lb_crane_time" class="form-control form-control-modern" %}
                 </div>
-                <div class="form-group form-group-modern">
-                    <label class="form-label-modern field-label d-block">Status</label>
-                    {% render_field loadingbay_form.lb_status class="form-control form-control-modern" id="lb_status" onchange="lb_status_change()" %}
-                </div>
                 </div>
             </div>
         </div>
 
         <!-- Separated Equipment Charges (2 Sections: Forklift, Crane) -->
-        <div class="d-none">
-            {% render_field loadingbay_form.lb_stock_invoice_value id="lb_stock_invoice_value" onchange="updateCurrencyConversion()" class="form-control form-control-modern disable_a_href" %}
-            {% render_field loadingbay_form.lb_stock_invoice_currency id="lb_stock_invoice_currency" class="form-control form-control-modern" onchange="updateCurrencyConversion()" %}
-            {% render_field loadingbay_form.lb_stock_currency_con id="lb_stock_currency_con" class="form-control form-control-modern disable_a_href" onchange="updateCurrencyConversion()" %}
-            {% render_field loadingbay_form.lb_stock_amount_in id="lb_stock_amount_in" class="form-control form-control-modern disable_a_href" %}
-        </div>
         <div class="row mt-3">
             <!-- 1. Forklift Charges -->
             <div class="col-12 col-lg-6 mb-3">
@@ -290,6 +433,7 @@
                 </div>
             </div>
         </div>
+        </div>
 
         <div class="row mt-4 pt-3 mb-5 pb-4" style="border-top: 1px solid var(--border-light);">
             <div class="col-12 d-flex align-items-center">
@@ -310,6 +454,32 @@
             </div>
         </div>
     </form>
+
+    <div class="container-fluid mt-3">
+        <div class="col-12 shadow-box-table disable_a_href" id="highvalue">
+            {% include "asset_mgt_app/wh_highvaluecheck_WOH.html" %}
+        </div>
+    </div>
+    <script>
+        function toggleLbHighvalueChecklist() {
+            var amtInr = parseFloat((document.getElementById('lb_stock_amount_in') || {}).value) || 0;
+            var invVal = parseFloat((document.getElementById('lb_stock_invoice_value') || {}).value) || 0;
+            var hvEl = document.getElementById('highvalue');
+            var hvInput = document.getElementById('lb_high_value_checklist');
+            var isHigh = (amtInr > 2500000 || invVal > 2500000);
+            if (hvEl) {
+                if (isHigh) hvEl.classList.remove('disable_a_href');
+                else hvEl.classList.add('disable_a_href');
+            }
+            if (hvInput) {
+                hvInput.value = isHigh ? 'Yes' : 'No';
+                hvInput.style.setProperty('background-color', isHigh ? 'yellow' : 'white', 'important');
+                hvInput.style.setProperty('color', 'black', 'important');
+            }
+        }
+        document.addEventListener('DOMContentLoaded', toggleLbHighvalueChecklist);
+        $(document).on('input change', '#lb_stock_invoice_value, #lb_stock_currency_con, #lb_stock_amount_in', toggleLbHighvalueChecklist);
+    </script>
 </div>
 </div>
 
@@ -323,7 +493,7 @@
         var warehousein_status_id='{{warehousein_status}}';
         var damage_status='{{damage_status}}';
         var currency= document.getElementById("lb_stock_invoice_currency").value
-        document.getElementById("lb_invoice").value='{{shipper_invoice}}'
+        if ('{{shipper_invoice}}' && '{{shipper_invoice}}' !== 'None' && !document.getElementById("lb_invoice").value) { document.getElementById("lb_invoice").value='{{shipper_invoice}}'; }
 		if (currency=="")
 		{
 			document.getElementById("lb_stock_invoice_currency").value=1;
@@ -389,6 +559,7 @@
         if (warehousein_status_id =="Completed")
         {
             $('#warehousein_btn').removeClass('disable_a_href');
+            $('#warehousein_btn1').removeClass('disable_a_href');
             $('#storage_btn').removeClass('disable_a_href');
         }
         else if (warehousein_status_id =="None")
@@ -459,7 +630,6 @@
         else
             {
                 $('#lb_stock_invoice_currency').addClass('disable_a_href');
-                $('#lb_stock_invoice_value').addClass('disable_a_href');
             }
         }
 </script>

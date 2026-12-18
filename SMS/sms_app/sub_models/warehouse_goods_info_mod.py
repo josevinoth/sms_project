@@ -38,7 +38,7 @@ class Warehouse_goods_info(models.Model):
     wh_goods_area = models.FloatField(null=True,default=0.0)
     wh_check_in_out= models.ForeignKey(Check_in_out, on_delete=models.CASCADE, null=True, default=1,related_name='wh_check_in_out',db_column='wh_check_in_out')
     wh_customer_name = models.ForeignKey(CustomerInfo,on_delete=models.CASCADE, blank=False, null=False,default='')
-    wh_customer_type = models.ForeignKey(TrbusinesstypeInfo,on_delete=models.CASCADE, blank=False, null=False,default='')
+    wh_customer_type = models.ForeignKey(TrbusinesstypeInfo,on_delete=models.CASCADE, blank=True, null=True, default='')
     wh_stack_layer = models.ForeignKey(StackingInfo, null=True, on_delete=models.CASCADE, default='')
     wh_checkin_time = models.DateTimeField(null=True)
     wh_checkout_time = models.DateTimeField(null=True)

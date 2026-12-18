@@ -11,6 +11,10 @@ import json
 @login_required(login_url='login_page')
 def loadingbay_add(request, loadingbay_id=0):
     first_name = request.session.get('first_name')
+    if loadingbay_id and loadingbay_id != 0:
+        _lb_param = Loadingbay_Info.objects.filter(pk=loadingbay_id).first()
+        if _lb_param and _lb_param.lb_job_no:
+            request.session['ses_gatein_id_nam'] = _lb_param.lb_job_no
     ses_gatein_id_nam = request.session.get('ses_gatein_id_nam')
     wh_job_id = request.session.get('ses_gatein_id_nam')
     _gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
@@ -117,7 +121,10 @@ def loadingbay_add(request, loadingbay_id=0):
             loadingbayimg_form = LoadingbayImagesForm(request.FILES, instance=loadingbayimg_info)
             forkift_status = Loadingbay_Info.objects.get(pk=loadingbay_id).lb_mh_forklift
             crane_status = Loadingbay_Info.objects.get(pk=loadingbay_id).lb_mh_crane
-            job_id = Gatein_info.objects.get(gatein_job_no=wh_job_id).id
+            gatein_obj = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first()
+            job_id = gatein_obj.id if gatein_obj else None
+            from ..models import HighvalueInfo
+            high_list = HighvalueInfo.objects.filter(hc_pregatein_number_id=gatein_obj.gatein_pre_id_id) if (gatein_obj and gatein_obj.gatein_pre_id_id) else HighvalueInfo.objects.none()
 
             try:
                 damage_status = Warehouse_goods_info.objects.filter(wh_gate_injob_no_id=job_id).exclude(wh_damages_id=6).values_list('wh_damages_id', flat=True).first()
@@ -148,6 +155,7 @@ def loadingbay_add(request, loadingbay_id=0):
                 'forklift_nxt_2hr': forklift_nxt_2hr,
                 'shipper_invoice': shipper_invoice,
                 'damage_status': damage_status,
+                'high_list': high_list,
             }
         return render(request, "asset_mgt_app/loadingbay_add.html", context)
     else:
@@ -182,11 +190,12 @@ def loadingbay_add(request, loadingbay_id=0):
                         messages.success(request, 'Record Updated Successfully')
                 else:
                     print("Loadingbay Main Form Saved")
-                    loadingbay_form.save()
+                    instance = loadingbay_form.save()
                     messages.success(request, 'Record Updated Successfully')
+                    return redirect('loadingbay_update', loadingbay_id=instance.id)
             else:
                 print("Loadingbay Main Form Not saved")
-                messages.error(request, 'Record Not Saved.Please Enter All Required Fields')
+                messages.error(request, f'Record Not Saved: {loadingbay_form.errors.as_text()}')
 
             if loadingbayimg_form.is_valid():
                 if crane_1st_2hr == None or crane_nxt_2hr == None or forklift_1st_2hr == None or forklift_nxt_2hr == None:
@@ -220,16 +229,18 @@ def loadingbay_add(request, loadingbay_id=0):
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay Main Form Saved")
-                    loadingbay_form.save()
+                    instance = loadingbay_form.save()
                     messages.success(request, 'Record Updated Successfully')
+                    return redirect('loadingbay_update', loadingbay_id=instance.id)
             elif crane_status == 1:
                 if crane_1st_2hr == None or crane_nxt_2hr == None:
                     messages.error(request, 'Crane Charges not available in master for selected Job/Stock Number!')
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay Main Form Saved")
-                    loadingbay_form.save()
+                    instance = loadingbay_form.save()
                     messages.success(request, 'Record Updated Successfully')
+                    return redirect('loadingbay_update', loadingbay_id=instance.id)
             else:
                 print("Loadingbay Main Form Saved")
                 loadingbay_form.save()

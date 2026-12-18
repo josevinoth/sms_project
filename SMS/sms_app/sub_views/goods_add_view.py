@@ -34,8 +34,9 @@ def goods_add(request, goods_id=0):
     ses_gatein_no_of_pkg_nam = request.session.get('ses_gatein_no_of_pkg')
     ses_gatein_weight_nam = request.session.get('ses_gatein_weight')
     wh_job_id = ses_gatein_id_nam
-    gatein_no_of_pkg_val = ses_gatein_no_of_pkg_nam
-    gatein_weight_val = ses_gatein_weight_nam
+    _lb = Loadingbay_Info.objects.filter(lb_job_no=wh_job_id).first() if wh_job_id else None
+    gatein_no_of_pkg_val = ses_gatein_no_of_pkg_nam if ses_gatein_no_of_pkg_nam is not None else (_lb.lb_no_of_pkg if _lb else None)
+    gatein_weight_val = ses_gatein_weight_nam if ses_gatein_weight_nam is not None else (_lb.lb_weight if _lb else None)
     _gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
     gatein_wh_job_id = _gi.id if _gi else None
     shipper_invoice = _gi.gatein_invoice if _gi else ''
@@ -91,8 +92,8 @@ def goods_add(request, goods_id=0):
     raw_data = Warehouse_goods_info.objects.filter(wh_job_no=wh_job_id).values_list('wh_goods_pieces', flat=True)
     cumsum = sum(raw_data)
 
-    tot_package = request.session.get('ses_gatein_no_of_pkg')
-    invoice_weight = request.session.get('ses_gatein_weight')
+    tot_package = gatein_no_of_pkg_val
+    invoice_weight = gatein_weight_val
 
     goods_checkin_weight = \
     Warehouse_goods_info.objects.filter(wh_job_no=ses_gatein_id_nam).aggregate(Sum('wh_goods_weight'))[
@@ -307,7 +308,7 @@ def goods_add(request, goods_id=0):
                 threading.Thread(target=wh_excess_stock_email, args=(None,)).start()
             else:
                 print("Goods Form not saved")
-                messages.error(request, 'Record Not Saved.Please Enter All Required Fields')
+                messages.error(request, f'Record Not Saved: {goods_form.errors.as_text()}')
             # Store the selected values in session
             request.session['last_warehouse_branch'] = goods_form.cleaned_data.get('wh_branch').id if goods_form.cleaned_data.get('wh_branch') else None
             request.session['last_warehouse_unit'] = goods_form.cleaned_data.get('wh_unit').id if goods_form.cleaned_data.get('wh_unit') else None
@@ -331,19 +332,23 @@ def goods_add(request, goods_id=0):
                 weigth_data = Warehouse_goods_info.objects.filter(wh_job_no=wh_job_id).values_list('wh_goods_weight',flat=True)
                 cumsum = sum(raw_data)
                 weight_cumsum = sum(weigth_data)
-                if cumsum > tot_package:
+                exceeded = False
+                if tot_package is not None and cumsum > tot_package:
                     messages.error(request, 'Number of Pacakges Exceeds Invoice Count')
+                    exceeded = True
                     # transaction.set_rollback(True)
 
-                elif weight_cumsum > invoice_weight:
+                if invoice_weight is not None and weight_cumsum > invoice_weight:
                     messages.error(request, 'Goods Check-In weight Exceeds Invoice Weight')
+                    exceeded = True
                     # transaction.set_rollback(True)
-                else:
+
+                if not exceeded:
                     messages.success(request, 'Record Updated Successfully')
                 threading.Thread(target=wh_excess_stock_email, args=(None,)).start()
             else:
                 print("Form is not Valid")
-                messages.error(request, 'Record Not Saved.Please Enter All Required Fields')
+                messages.error(request, f'Record Not Saved: {goods_form.errors.as_text()}')
                 for field, errors in goods_form.errors.items():
                     for error in errors:
                         print(f"Error in {field}: {error}")

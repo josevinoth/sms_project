@@ -19,6 +19,9 @@ class LoadingbayddForm(forms.ModelForm):
         self.fields['lb_stock_invoice_currency'].empty_label = "--Select--"
         self.fields['lb_packing_list'].empty_label = "--Select--"
         self.fields['lb_status'].empty_label = "--Select--"
+        for name, field in self.fields.items():
+            if name not in ('lb_job_no', 'lb_invoice'):
+                field.required = False
 
 
 class LoadingbayImagesForm(forms.ModelForm):

@@ -19,6 +19,16 @@ class Loadingbay_Info(models.Model):
     lb_stock_amount_in = models.FloatField(null=True,default=0.0)
     lb_stock_invoice_currency = models.ForeignKey(Currency_type, on_delete=models.CASCADE, blank=True, null=True)
     lb_stock_currency_con = models.FloatField(null=True,default=0.0)
+    lb_po_num = models.CharField(blank=True, null=True, max_length=500)
+    lb_shipper = models.CharField(blank=True, null=True, max_length=200)
+    lb_consignee = models.CharField(blank=True, null=True, max_length=200)
+    lb_no_of_pkg = models.IntegerField(blank=True, null=True)
+    lb_weight = models.FloatField(blank=True, null=True)
+    lb_destination = models.CharField(blank=True, null=True, max_length=100)
+    lb_hawb = models.CharField(blank=True, null=True, max_length=100)
+    lb_cha = models.CharField(blank=True, null=True, max_length=500)
+    lb_customer_service_name = models.CharField(blank=True, null=True, max_length=500)
+    lb_fumigation_done = models.CharField(max_length=10, choices=[('Yes', 'YES'), ('No', 'NO')], blank=True, null=True)
     lb_mh_manual = models.ForeignKey(GstexcemptionInfo, on_delete=models.CASCADE, null=True,
                                      related_name='lb_mh_manual', db_column='lb_mh_manual', default=1)
     lb_mh_forklift = models.ForeignKey(GstexcemptionInfo, on_delete=models.CASCADE, null=True,

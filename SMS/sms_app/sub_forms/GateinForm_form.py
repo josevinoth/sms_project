@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.utils.timezone import now
 from datetime import timedelta
 
-from ..models import Gatein_info,Gatein_pre_info,Pregateintruckinfo
+from ..models import Gatein_info,Gatein_pre_info,Pregateintruckinfo,VehicletypeInfo
 
 
 
@@ -19,7 +19,10 @@ class GateinaddForm(forms.ModelForm):
         self.fields['gatein_status'].empty_label = "--Select--"
         self.fields['gatein_customer'].empty_label = "--Select--"
         self.fields['gatein_department'].empty_label = "--Select--"
+        self.fields['gatein_department'].required = False
         self.fields['gatein_customer_type'].empty_label = "--Select--"
+        self.fields['gatein_customer_type'].required = False
+        self.fields['gatein_invoice'].required = False
         self.fields['gatein_invoice_currency'].empty_label = "--Select--"
         self.fields['gatein_invoice_currency'].required = False
         self.fields['gatein_invoice_value'].required = False
@@ -36,7 +39,22 @@ class GateinaddForm(forms.ModelForm):
         self.fields['gatein_truck_number_n'].queryset = Pregateintruckinfo.objects.filter(Q(pregatein_created_at__gte=three_days_ago) | Q(pk=current_truck_id))
         
         self.fields['gatein_updated_by'].empty_label = "--Select--"
+        self.fields['gatein_updated_by'].required = False
+        self.fields['gatein_job_status'].required = False
+        self.fields['gatein_status'].required = False
+        self.fields['gatein_billing_type'].empty_label = "--Select--"
+        self.fields['gatein_billing_type'].required = False
+        self.fields['gatein_billing_type'].queryset = VehicletypeInfo.objects.filter(
+            vt_vehicletype__in=[
+                '20 FEET CLOSED',
+                '14 FEET CLOSED',
+                '407 CLOSED',
+                'TATA ACE CLOSED',
+                '17 FEET CLOSED',
+            ]
+        ).order_by('vt_vehicletype')
         self.fields['gatein_comodity'].empty_label = "--Select--"
+        self.fields['gatein_comodity'].required = False
         self.fields['gatein_cargo'].empty_label = "--Select--"
         # self.fields['gatein_pre_id'].queryset = Gatein_pre_info.objects.order_by('-id')[:50]
         self.fields['gatein_pre_id'].widget.attrs.update({
