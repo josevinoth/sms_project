@@ -159,7 +159,7 @@ def get_ollama_reply(message, domain, history=None):
             "http://localhost:11434/api/chat",
 
             json={
-                "model": "qwen2.5:1.5b",
+                "model": "gemma3:1b",
                 "messages": messages,
                 "stream": False,
                 "keep_alive": "10m",
@@ -596,15 +596,33 @@ def chatbot_response(request):
 
         is_staff = get_user_admin_permission(request.user)
 
-        reply = get_domain_reply(
-            domain,
-            message,
-            is_staff=is_staff,
-            request=request
+        msg_lower = message.lower()
+        is_explanatory = any(
+            kw in msg_lower
+            for kw in ("explain", "what is", "how to", "how do", "about ", "guide", "tutorial")
+        )
+        is_filtered_query = (
+            not is_report_query(message)
+            and any(
+                kw in msg_lower
+                for kw in (
+                    " for ", " from ", " between ", " last ", " latest ",
+                    " top ", "attached", "market", "pending", "this month", "today"
+                )
+            )
         )
 
+        reply = None
+        if not is_explanatory and not is_filtered_query:
+            reply = get_domain_reply(
+                domain,
+                message,
+                is_staff=is_staff,
+                request=request
+            )
+
         # Layer 2: Dynamic AI pipeline fallback
-        if reply is None and is_staff:
+        if reply is None and is_staff and not is_explanatory:
             try:
                 from sms_app.chatbot.chatbot_views import (
                     chatbot_response as ai_chatbot_response
@@ -628,8 +646,13 @@ def chatbot_response(request):
             except Exception as ai_error:
                 print("AI Query Pipeline Fallback Error:", ai_error)
 
-        # Layer 3: Ollama fallback with session memory
-        if reply is None:
+        # Layer 3: Ollama fallback with session memory (skip for filtered/data queries to avoid hallucinated numbers)
+        if reply is None and (is_filtered_query or request.session.get("chatbot_last_model")):
+            reply = (
+                "I couldn't find matching database records for that filter or date range. "
+                "Please try rephrasing with the record type and date format (e.g. 'consignments from 2026-12-01 to 2026-12-05')."
+            )
+        elif reply is None:
             history = request.session.get("bvm_chat_history", [])
 
             if not isinstance(history, list):

@@ -412,21 +412,43 @@ def chatbot_response(request):
         # -------------------------------------------------
 
         previous_plan = request.session.get("chatbot_last_plan")
+        orig_lower = original_question.lower()
 
         has_reference = any(
-            word in original_question.lower().split()
+            word in orig_lower.split()
             for word in ["their", "them", "those", "these", "it", "its"]
+        )
+        has_model_keyword = any(
+            keyword in orig_lower
+            for keyword in MODEL_KEYWORDS
         )
 
         if (
+            isinstance(previous_plan, dict)
+            and previous_plan.get("models") == query_plan.get("models")
+        ):
+            if (
                 has_reference
-                and isinstance(previous_plan, dict)
                 and previous_plan.get("operation") == "list"
                 and query_plan.get("operation") == "list"
-                and previous_plan.get("models") == query_plan.get("models")
-        ):
-            # Preserve the previous query conditions.
-            query_plan["filters"] = previous_plan.get("filters", [])
+            ):
+                # Preserve the previous query conditions.
+                query_plan["filters"] = previous_plan.get("filters", [])
+            elif not has_model_keyword:
+                # Refinement follow-up (e.g. date range, branch, status):
+                # merge previous filters with any newly extracted filters.
+                prev_filters = previous_plan.get("filters", [])
+                new_filters = query_plan.get("filters", [])
+                new_keys = {
+                    (f.get("model"), f.get("field"), f.get("lookup"))
+                    for f in new_filters if isinstance(f, dict)
+                }
+                merged_filters = [
+                    f for f in prev_filters
+                    if isinstance(f, dict)
+                    and (f.get("model"), f.get("field"), f.get("lookup")) not in new_keys
+                ] + list(new_filters)
+                query_plan["filters"] = merged_filters
 
             query_plan["filter_operator"] = previous_plan.get(
                 "filter_operator", "AND"
