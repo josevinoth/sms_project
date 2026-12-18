@@ -157,17 +157,25 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
     rows = []
 
     for u in users_query:
-        # Targets: If a period is filtered, strictly match targets for that period.
+        # Targets: If a period is filtered, match all targets overlapping that period (deduped by period+company).
         # If no date filter is selected (default view), strictly match the target active for the current date (no fallbacks).
         if from_date or to_date:
             t_qs = Sales_target_info.objects.filter(st_sales_person=u).filter(target_filter).order_by('-id')
-            target = t_qs.first()
+            seen_periods = set()
+            targets_list = []
+            for t in t_qs:
+                period_key = (t.st_start_date, t.st_end_date, t.st_company_id)
+                if period_key not in seen_periods:
+                    seen_periods.add(period_key)
+                    targets_list.append(t)
+            target = targets_list[0] if targets_list else None
         else:
             today = timezone.now().date()
             t_qs = Sales_target_info.objects.filter(st_sales_person=u)
             if company_id and company_id != 'all':
                 t_qs = t_qs.filter(Q(st_company_id=company_id) | Q(st_company__isnull=True, st_sales_person__user_extinfo__emp_organisation_id=company_id))
             target = t_qs.filter(st_start_date__lte=today, st_end_date__gte=today).order_by('-id').first()
+            targets_list = [target] if target else []
 
         company = _get_short_company(u, target, company_obj)
 
@@ -205,37 +213,48 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
         n_implementation = calls.filter(sc_call_nature__call_nature__icontains='implement').count()
         n_transaction = calls.filter(sc_call_nature__call_nature__icontains='transaction').count()
 
-        # TARGET (In-Person / Period - 6 columns)
-        if target:
-            tgt_rev_exist = float(target.st_target_revenue_existing or 0.0)
-            tgt_rev_new = float(target.st_target_revenue_new or 0.0)
+        # TARGET (In-Person / Period - 6 columns, summed across all matching period targets)
+        tgt_rev_exist = 0.0
+        tgt_rev_new = 0.0
+        tgt_cust_total = 0
+        tgt_cust_new = 0
+        tgt_cust_exist = 0
+        tgt_cust_onboard = 0
+        tgt_calls = 0
+
+        for t in targets_list:
+            rev_exist = float(t.st_target_revenue_existing or 0.0)
+            rev_new = float(t.st_target_revenue_new or 0.0)
 
             # Smart normalization: If user entered in raw Rupees (>= 1,000), convert to Lakhs
-            if tgt_rev_exist >= 1000:
-                tgt_rev_exist = round(tgt_rev_exist / 100000.0, 2)
-            if tgt_rev_new >= 1000:
-                tgt_rev_new = round(tgt_rev_new / 100000.0, 2)
+            if rev_exist >= 1000:
+                rev_exist = round(rev_exist / 100000.0, 2)
+            if rev_new >= 1000:
+                rev_new = round(rev_new / 100000.0, 2)
 
-            if tgt_rev_exist == 0 and tgt_rev_new == 0 and (target.st_target_revenue or 0) > 0:
-                raw_st_rev = float(target.st_target_revenue)
+            if rev_exist == 0 and rev_new == 0 and (t.st_target_revenue or 0) > 0:
+                raw_st_rev = float(t.st_target_revenue)
                 if raw_st_rev >= 1000:
-                    tgt_rev_exist = round(raw_st_rev / 100000.0, 2)
+                    rev_exist = round(raw_st_rev / 100000.0, 2)
                 else:
-                    tgt_rev_exist = round(raw_st_rev, 2)
+                    rev_exist = round(raw_st_rev, 2)
 
-            tgt_cust_total = int(target.st_target_customer or 0)
-            tgt_cust_new = int(target.st_target_customers_new or 0)
-            tgt_cust_exist = int(target.st_target_customers_existing or 0)
-            tgt_cust_onboard = int(target.st_target_customers_onboard or 0)
-            tgt_calls = int(target.st_target_calls or 0)
-        else:
-            tgt_rev_exist = 0.0
-            tgt_rev_new = 0.0
-            tgt_cust_total = 0
-            tgt_cust_new = 0
-            tgt_cust_exist = 0
-            tgt_cust_onboard = 0
-            tgt_calls = 0
+            c_total = int(t.st_target_customer or 0)
+            c_new = int(t.st_target_customers_new or 0)
+            c_exist = int(t.st_target_customers_existing or 0)
+            if c_total == 0 and (c_new > 0 or c_exist > 0):
+                c_total = c_new + c_exist
+
+            tgt_rev_exist += rev_exist
+            tgt_rev_new += rev_new
+            tgt_cust_total += c_total
+            tgt_cust_new += c_new
+            tgt_cust_exist += c_exist
+            tgt_cust_onboard += int(t.st_target_customers_onboard or 0)
+            tgt_calls += int(t.st_target_calls or 0)
+
+        tgt_rev_exist = round(tgt_rev_exist, 2)
+        tgt_rev_new = round(tgt_rev_new, 2)
 
         if tgt_cust_total == 0 and (tgt_cust_new > 0 or tgt_cust_exist > 0):
             tgt_cust_total = tgt_cust_new + tgt_cust_exist

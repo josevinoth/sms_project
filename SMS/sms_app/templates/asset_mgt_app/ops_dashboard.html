@@ -224,15 +224,21 @@
     }
 
     .leg-red { 
-        background: rgba(239, 68, 68, 0.22); 
-        border: 1px solid #ef4444; 
+        background: rgba(248, 113, 113, 0.20); 
+        border: 1px solid #f87171; 
         color: #fca5a5; 
     }
 
     .leg-orange { 
-        background: rgba(245, 158, 11, 0.22); 
-        border: 1px solid #f59e0b; 
-        color: #fde68a; 
+        background: rgba(249, 115, 22, 0.22); 
+        border: 1px solid #f97316; 
+        color: #fdba74; 
+    }
+
+    .leg-yellow { 
+        background: rgba(250, 204, 21, 0.22); 
+        border: 1px solid #facc15; 
+        color: #fef08a; 
     }
 
     .leg-green { 
@@ -1024,26 +1030,37 @@
         box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
     }
 
+    .cal-day.day-yellow {
+        background: rgba(250, 204, 21, 0.20) !important;
+        border: 1px solid #facc15 !important;
+        color: #fef08a !important;
+        font-weight: 700;
+    }
+    .cal-day.day-yellow:hover {
+        background: rgba(250, 204, 21, 0.42) !important;
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.7);
+    }
+
     .cal-day.day-orange {
-        background: rgba(245, 158, 11, 0.20) !important;
-        border: 1px solid #f59e0b !important;
-        color: #fde68a !important;
+        background: rgba(249, 115, 22, 0.22) !important;
+        border: 1px solid #f97316 !important;
+        color: #fdba74 !important;
         font-weight: 700;
     }
     .cal-day.day-orange:hover {
-        background: rgba(245, 158, 11, 0.42) !important;
-        box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+        background: rgba(249, 115, 22, 0.42) !important;
+        box-shadow: 0 0 8px rgba(249, 115, 22, 0.7);
     }
 
     .cal-day.day-red {
-        background: rgba(239, 68, 68, 0.22) !important;
-        border: 1px solid #ef4444 !important;
+        background: rgba(248, 113, 113, 0.20) !important;
+        border: 1px solid #f87171 !important;
         color: #fca5a5 !important;
         font-weight: 700;
     }
     .cal-day.day-red:hover {
-        background: rgba(239, 68, 68, 0.45) !important;
-        box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+        background: rgba(248, 113, 113, 0.42) !important;
+        box-shadow: 0 0 8px rgba(248, 113, 113, 0.65);
     }
 
     .cal-day.other-month {
@@ -1203,9 +1220,10 @@
         <!-- Performance Benchmark Color Scale Legend Bar (Allotment Particulars Color Code Scale) -->
         <div class="cs-legend-bar" title="Performance Benchmark Color Scale">
             <span class="legend-title"><i class="fas fa-tachometer-alt"></i> Scale:</span>
-            <span class="cs-legend-item leg-red"><i class="fas fa-exclamation-circle"></i> 0 - 35%</span>
-            <span class="cs-legend-item leg-orange"><i class="fas fa-hourglass-half"></i> 36 - 70%</span>
-            <span class="cs-legend-item leg-green"><i class="fas fa-check-circle"></i> 71 - 100%</span>
+            <span class="cs-legend-item leg-red"><i class="fas fa-exclamation-circle"></i> 0 - 50%</span>
+            <span class="cs-legend-item leg-orange"><i class="fas fa-hourglass-half"></i> 51 - 70%</span>
+            <span class="cs-legend-item leg-yellow"><i class="fas fa-clock"></i> 71 - 99%</span>
+            <span class="cs-legend-item leg-green"><i class="fas fa-check-circle"></i> 100%</span>
             <span class="cs-legend-item leg-blue"><i class="fas fa-bolt"></i> &gt; 100%</span>
         </div>
     </div>
@@ -1518,7 +1536,7 @@
                         <th class="col-num" style="padding:6px 8px;">Outstation KM</th>
                         <th class="col-num" style="padding:6px 8px;">Total KM</th>
                         <th class="col-num" style="padding:6px 8px;">Trips (L / OS)</th>
-                        <th class="col-center" style="padding:6px 8px;">Status (&ge; 2375 KM)</th>
+                        <th class="col-center" style="padding:6px 8px;" id="opsVehKmStatusCol">Days Reached (&ge; 92 KM/day)</th>
                     </tr>
                 </thead>
                 <tbody id="opsVehKmModalBody">
@@ -1821,9 +1839,9 @@ $(document).ready(function() {
             desc = `${actual} of ${target} closed Market/Attached vendor trips had vendor bills submitted within 3 days (${Math.max(target - actual, 0)} pending / overdue).`;
         } else if (col === 'own_km') {
             const d = sm.own_util_km || {};
-            title = 'Own Vehicle Utilization (>= 2375 KM)';
+            title = 'Own Vehicle Utilization (Daily Target: >= 92 KM)';
             target = `${d.target || 0} Vehs`; actual = `${d.actual || 0} Vehs`; pct = d.pct || '0%';
-            desc = `${d.actual || 0} of ${d.target || 0} Own vehicles crossed >= 2375 KM across Local + Outstation (Total ${d.total_km || 0} KM). Click card to view Completed vs Incomplete vehicles.`;
+            desc = `${d.actual || 0} of ${d.target || 0} Own vehicles reached the daily >= 92 KM target across Local + Outstation (Total ${d.total_km || 0} KM). Click card to view days reached per vehicle.`;
         } else if (col === 'own_idx') {
             const d = sm.own_util_trip_idx || {};
             title = `Own Vehicle Utilization (Trip Index) [${(sm.trip_type || 'all').toUpperCase()}]`;
@@ -1831,9 +1849,9 @@ $(document).ready(function() {
             desc = `${d.working_days || 0} working days (excl. Sundays) / ${d.trip_count || 0} Own trips = ${d.actual || 0} Trip Index (Target: ${d.target || 1.5}).`;
         } else if (col === 'attc_km') {
             const d = sm.attc_util_km || {};
-            title = 'Attached Vehicle Utilization (>= 2375 KM)';
+            title = 'Attached Vehicle Utilization (Daily Target: >= 92 KM)';
             target = `${d.target || 0} Vehs`; actual = `${d.actual || 0} Vehs`; pct = d.pct || '0%';
-            desc = `${d.actual || 0} of ${d.target || 0} Attached vehicles crossed >= 2375 KM across Local + Outstation (Total ${d.total_km || 0} KM). Click card to view Completed vs Incomplete vehicles.`;
+            desc = `${d.actual || 0} of ${d.target || 0} Attached vehicles reached the daily >= 92 KM target across Local + Outstation (Total ${d.total_km || 0} KM). Click card to view days reached per vehicle.`;
         } else if (col === 'attc_idx') {
             const d = sm.attc_util_trip_idx || {};
             title = `Attached Vehicle Utilization (Trip Index) [${(sm.trip_type || 'all').toUpperCase()}]`;
@@ -1911,8 +1929,8 @@ $(document).ready(function() {
         let rowsHtml = '';
         filtered.forEach(function(v) {
             const badgeHtml = v.completed
-                ? `<span class="ops-badge" style="background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);">Completed (+${v.total_km - 2375} KM)</span>`
-                : `<span class="ops-badge" style="background:rgba(245,158,11,0.16); color:#fbbf24; border:1px solid rgba(245,158,11,0.4);">${v.remaining_km} KM short</span>`;
+                ? `<span class="ops-badge" style="background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);">${v.days_reached} / ${v.active_days} days</span>`
+                : `<span class="ops-badge" style="background:rgba(245,158,11,0.16); color:#fbbf24; border:1px solid rgba(245,158,11,0.4);">0 / ${v.active_days} days</span>`;
             rowsHtml += `
                 <tr>
                     <td style="padding:6px 8px; color:#ffffff; font-weight:700; white-space:nowrap;">${v.vehicle_no}</td>
@@ -1926,8 +1944,8 @@ $(document).ready(function() {
         });
         if (!rowsHtml) {
             const emptyMsg = activeVehKmTab === 'completed'
-                ? 'No vehicles reached >= 2375 KM in this period.'
-                : 'All vehicles reached >= 2375 KM in this period!';
+                ? 'No vehicles reached >= 92 KM on any day in this period.'
+                : 'All vehicles reached >= 92 KM on at least one day in this period!';
             rowsHtml = `<tr><td colspan="6" class="col-center" style="padding:18px; color:#94a3b8; font-weight:600;">${emptyMsg}</td></tr>`;
         }
         $('#opsVehKmModalBody').html(rowsHtml);
@@ -1941,7 +1959,11 @@ $(document).ready(function() {
         activeVehKmTab = 'completed';
         $('#vehKmTabCompleted').addClass('active');
         $('#vehKmTabIncomplete').removeClass('active');
-        $('#opsVehKmModalTitle').text(isOwn ? 'Own Vehicle KM Utilization (>= 2375 KM)' : 'Attached Vehicle KM Utilization (>= 2375 KM)');
+        $('#opsVehKmModalTitle').text(
+            (isOwn ? 'Own Vehicle KM Utilization' : 'Attached Vehicle KM Utilization') +
+            ' (Daily Target: >= 92 KM)'
+        );
+        $('#opsVehKmStatusCol').html('Days Reached (&ge; 92 KM)');
         renderVehKmModalRows();
         $('#opsVehKmModal').css('display', 'flex');
     });
@@ -1971,8 +1993,9 @@ $(document).ready(function() {
 
     function getGaugeStyle(pctVal) {
         const n = parseInt(String(pctVal || '0').replace('%', '')) || 0;
-        if (n <= 35) return { n, color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(239, 68, 68, 0.4)', icon: '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>' };
-        if (n <= 70) return { n, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', border: 'rgba(245, 158, 11, 0.4)', icon: '<i class="fas fa-clock" style="color:#f59e0b;"></i>' };
+        if (n <= 50) return { n, color: '#f87171', bg: 'rgba(248, 113, 113, 0.14)', border: 'rgba(248, 113, 113, 0.4)', icon: '<i class="fas fa-exclamation-circle" style="color:#f87171;"></i>' };
+        if (n <= 70) return { n, color: '#f97316', bg: 'rgba(249, 115, 22, 0.14)', border: 'rgba(249, 115, 22, 0.4)', icon: '<i class="fas fa-hourglass-half" style="color:#f97316;"></i>' };
+        if (n <= 99) return { n, color: '#facc15', bg: 'rgba(250, 204, 21, 0.14)', border: 'rgba(250, 204, 21, 0.4)', icon: '<i class="fas fa-clock" style="color:#facc15;"></i>' };
         if (n <= 100) return { n, color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.4)', icon: '<i class="fas fa-check-circle" style="color:#10b981;"></i>' };
         return { n, color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)', border: 'rgba(59, 130, 246, 0.4)', icon: '<i class="fas fa-bolt" style="color:#3b82f6;"></i>' };
     }
@@ -2024,7 +2047,7 @@ $(document).ready(function() {
                 data: ownKm,
                 tDisp: `${ownKm.target || 0}`,
                 aDisp: `${ownKm.actual || 0}`,
-                criteriaHtml: `&ge; 2375 KM (Click for List)<br><span style="font-size:0.49rem; opacity:0.9;">${ownKm.actual || 0} of ${ownKm.target || 0} Vehs</span>`
+                criteriaHtml: `Daily Target: 92 KM<br><span style="font-size:0.49rem; opacity:0.9;">${ownKm.actual || 0} of ${ownKm.target || 0} Vehs (Click)</span>`
             },
             {
                 col: 'own_idx',
@@ -2040,7 +2063,7 @@ $(document).ready(function() {
                 data: attcKm,
                 tDisp: `${attcKm.target || 0}`,
                 aDisp: `${attcKm.actual || 0}`,
-                criteriaHtml: `&ge; 2375 KM (Click for List)<br><span style="font-size:0.49rem; opacity:0.9;">${attcKm.actual || 0} of ${attcKm.target || 0} Vehs</span>`
+                criteriaHtml: `Daily Target: 92 KM<br><span style="font-size:0.49rem; opacity:0.9;">${attcKm.actual || 0} of ${attcKm.target || 0} Vehs (Click)</span>`
             },
             {
                 col: 'attc_idx',
@@ -2445,6 +2468,7 @@ $(document).ready(function() {
 
             let classes = 'cal-day';
             if (dayStatus === 'green') classes += ' day-green';
+            else if (dayStatus === 'yellow') classes += ' day-yellow';
             else if (dayStatus === 'orange') classes += ' day-orange';
             else if (dayStatus === 'red') classes += ' day-red';
 
@@ -2492,7 +2516,7 @@ $(document).ready(function() {
             $('#tip-s-vendorbill').text('-');
             $('#tip-status-badge').html('<span style="background:#374151; color:#9ca3af; padding:2px 6px; border-radius:3px;">No Bookings Scheduled</span>');
         } else {
-            const pctColor = status === 'green' ? '#34d399' : (status === 'orange' ? '#fbbf24' : '#f87171');
+            const pctColor = status === 'green' ? '#34d399' : (status === 'yellow' ? '#fde047' : (status === 'orange' ? '#fb923c' : '#fca5a5'));
             $('#tip-total-pct').text(`${pct}%`).css('color', pctColor);
             const fmtScore = (obj) => obj ? `${obj.pct || 0}% (${obj.pts || 0}/25)` : '0% (0/25)';
             $('#tip-s-booking').text(fmtScore(sc.booking));
@@ -2503,10 +2527,12 @@ $(document).ready(function() {
             let badgeHtml = '';
             if (status === 'green') {
                 badgeHtml = '<span style="background:#10b981; color:#04081e; padding:2px 6px; border-radius:3px;">&#10003; 100% Consolidated SLA Met</span>';
+            } else if (status === 'yellow') {
+                badgeHtml = `<span style="background:#facc15; color:#04081e; padding:2px 6px; border-radius:3px;">&#9203; ${pct}% Consolidated Score</span>`;
             } else if (status === 'orange') {
-                badgeHtml = `<span style="background:#f59e0b; color:#04081e; padding:2px 6px; border-radius:3px;">&#9203; ${pct}% Consolidated Score</span>`;
+                badgeHtml = `<span style="background:#f97316; color:#04081e; padding:2px 6px; border-radius:3px;">&#9203; ${pct}% Consolidated Score</span>`;
             } else {
-                badgeHtml = `<span style="background:#ef4444; color:#fff; padding:2px 6px; border-radius:3px;">&#9888; ${pct}% Consolidated Score</span>`;
+                badgeHtml = `<span style="background:#f87171; color:#04081e; padding:2px 6px; border-radius:3px;">&#9888; ${pct}% Consolidated Score</span>`;
             }
             $('#tip-status-badge').html(badgeHtml);
         }
