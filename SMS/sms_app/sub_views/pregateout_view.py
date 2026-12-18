@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse
@@ -223,6 +224,8 @@ def ajax_pregateout_details(request):
             'unit': str(g.wh_unit) if g.wh_unit else '',
             'bay': str(g.wh_bay) if g.wh_bay else '',
             'stack': str(getattr(g, 'wh_stack_layer', '') or ''),
+            'checkout_time': timezone.localtime(g.wh_checkout_time).strftime('%b %d, %Y, %I:%M %p') if g.wh_checkout_time else '',
+            'goods_status': str(g.wh_check_in_out) if g.wh_check_in_out else ps.status,
         })
     return JsonResponse({'trucks': trucks, 'stocks': stocks, 'transporter': pgo.pregateout_transporter_name or ''})
 

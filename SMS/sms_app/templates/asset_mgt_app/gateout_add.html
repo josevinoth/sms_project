@@ -272,4 +272,48 @@
         syncHandlingSelection();
     });
 </script>
+<script>
+(function() {
+    function updateGateoutJobWiseStorageCost() {
+        var storageCost = parseFloat($('#gatein_storage_cost').val()) || 0;
+        var invoiceCount = parseInt($('#gatein_invoice_count').val(), 10) || 0;
+        var jobWiseCost = invoiceCount > 0 ? (storageCost / invoiceCount) : storageCost;
+        $('#gatein_job_storage_cost').val(jobWiseCost.toFixed(2));
+    }
+
+    function fetchGateoutStorageCost() {
+        var customerId = "{{ gatein_form.instance.gatein_customer_id|default:'' }}";
+        var vehicleTypeId = $('#gatein_billing_type').val();
+        if (!customerId || !vehicleTypeId) {
+            $('#gatein_storage_cost').val('0.00');
+            updateGateoutJobWiseStorageCost();
+            return;
+        }
+        $.ajax({
+            url: '{% url "load_pregatein_storage_rate" %}',
+            data: { customer_id: customerId, vehicle_type_id: vehicleTypeId },
+            success: function(data) {
+                var rate = parseFloat(data.storage_cost) || 0;
+                $('#gatein_storage_cost').val(rate.toFixed(2));
+                updateGateoutJobWiseStorageCost();
+            },
+            error: function() {
+                $('#gatein_storage_cost').val('0.00');
+                updateGateoutJobWiseStorageCost();
+            }
+        });
+    }
+
+    $(document).ready(function() {
+        $('#gatein_billing_type').on('change', fetchGateoutStorageCost);
+        $('#gatein_invoice_count').on('input change', updateGateoutJobWiseStorageCost);
+        if ($('#gatein_billing_type').val()) {
+            fetchGateoutStorageCost();
+        } else {
+            $('#gatein_storage_cost').val('0.00');
+            $('#gatein_job_storage_cost').val('0.00');
+        }
+    });
+})();
+</script>
 {% endblock content %}

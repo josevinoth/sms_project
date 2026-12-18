@@ -176,10 +176,24 @@ def dispatch_add(request, dispatch_id=0):
                     job_list = [ps.goods.wh_job_no for ps in pgo_qs if ps.goods and ps.goods.wh_job_no]
                     instance.dispatch_invoice_list = str(list(dict.fromkeys(inv_list)))
                     instance.dispatch_job_num_list = str(list(dict.fromkeys(job_list)))
-                    if pgo_truck_id:
-                        pgo_qs.update(truck_id=pgo_truck_id, status='Dispatched')
-                    else:
-                        pgo_qs.update(status='Dispatched')
+                    for ps in pgo_qs:
+                        pcs_val = request.POST.get(f'disp_pcs_{ps.id}')
+                        wt_val = request.POST.get(f'disp_wt_{ps.id}')
+                        if pcs_val not in (None, ''):
+                            ps.dispatch_qty = float(pcs_val)
+                        if wt_val not in (None, ''):
+                            ps.dispatch_weight = float(wt_val)
+                        if pgo_truck_id:
+                            ps.truck_id = pgo_truck_id
+                        ps.status = 'Dispatched'
+                        ps.save()
+                        if ps.goods:
+                            Warehouse_goods_info.objects.filter(pk=ps.goods_id).update(
+                                wh_check_in_out_id=2,
+                                wh_dispatch_id=dispatch,
+                                wh_dispatch_num=dispatch.dispatch_num,
+                                wh_checkout_time=getattr(dispatch, 'dispatch_gate_out_time', None) or getattr(dispatch, 'dispatch_gateout_time', None) or dispatch.dispatch_depature_date or timezone.now(),
+                            )
                 instance.save()
                 if pgo_truck_id:
                     from ..models import PregateoutTruck
@@ -216,10 +230,24 @@ def dispatch_add(request, dispatch_id=0):
                     job_list = [ps.goods.wh_job_no for ps in pgo_qs if ps.goods and ps.goods.wh_job_no]
                     dispatch.dispatch_invoice_list = str(list(dict.fromkeys(inv_list)))
                     dispatch.dispatch_job_num_list = str(list(dict.fromkeys(job_list)))
-                    if pgo_truck_id:
-                        pgo_qs.update(truck_id=pgo_truck_id, status='Dispatched')
-                    else:
-                        pgo_qs.update(status='Dispatched')
+                    for ps in pgo_qs:
+                        pcs_val = request.POST.get(f'disp_pcs_{ps.id}')
+                        wt_val = request.POST.get(f'disp_wt_{ps.id}')
+                        if pcs_val not in (None, ''):
+                            ps.dispatch_qty = float(pcs_val)
+                        if wt_val not in (None, ''):
+                            ps.dispatch_weight = float(wt_val)
+                        if pgo_truck_id:
+                            ps.truck_id = pgo_truck_id
+                        ps.status = 'Dispatched'
+                        ps.save()
+                        if ps.goods:
+                            Warehouse_goods_info.objects.filter(pk=ps.goods_id).update(
+                                wh_check_in_out_id=2,
+                                wh_dispatch_id=dispatch,
+                                wh_dispatch_num=dispatch.dispatch_num,
+                                wh_checkout_time=getattr(dispatch, 'dispatch_gate_out_time', None) or getattr(dispatch, 'dispatch_gateout_time', None) or dispatch.dispatch_depature_date or timezone.now(),
+                            )
                 # Process driver signature
                 driver_data = request.POST.get('driver_signature_data')
                 if driver_data:
@@ -757,6 +785,49 @@ def dispatch_gatepass_pdf(request, dispatch_id=0, download=False):
         'pd_goods__wh_goods_weight'
     )
 
+    grouped_details = list(grouped_details)
+    if not grouped_details:
+        goods_qs = Warehouse_goods_info.objects.filter(Q(wh_dispatch_num=dispatch_num) | Q(wh_dispatch_id=dispatch_id)).select_related('wh_gate_injob_no_id').order_by('wh_goods_invoice', 'id')
+        if goods_qs.exists():
+            for g in goods_qs:
+                pcs = g.wh_goods_pieces or 0
+                wt = g.wh_goods_weight or 0
+                grouped_details.append({
+                    'wh_consigner': g.wh_consigner or '',
+                    'wh_goods_invoice': g.wh_goods_invoice or '',
+                    'pieces_str': f"{pcs}/{pcs}",
+                    'weight_str': f"{wt}/{wt}",
+                    'total_weight': wt,
+                    'gatein_destination': g.wh_gate_injob_no_id.gatein_destination if g.wh_gate_injob_no_id else '',
+                    'gatein_hawb': g.wh_gate_injob_no_id.gatein_hawb if g.wh_gate_injob_no_id else '',
+                    'pd_dispatch_qty': pcs,
+                    'pd_goods__wh_goods_pieces': pcs,
+                    'pd_goods_weight': wt,
+                    'pd_goods__wh_goods_weight': wt,
+                })
+        else:
+            dispatch_obj = Dispatch_info.objects.filter(id=dispatch_id).select_related('dispatch_pregateout').first()
+            if dispatch_obj and dispatch_obj.dispatch_pregateout:
+                for ps in dispatch_obj.dispatch_pregateout.stocks.select_related('goods__wh_gate_injob_no_id').all():
+                    g = ps.goods
+                    pcs = ps.dispatch_qty if ps.dispatch_qty is not None else (g.wh_goods_pieces or 0)
+                    wt = ps.dispatch_weight if ps.dispatch_weight is not None else (g.wh_goods_weight or 0)
+                    tot_pcs = g.wh_goods_pieces or 0
+                    tot_wt = g.wh_goods_weight or 0
+                    grouped_details.append({
+                        'wh_consigner': g.wh_consigner or '',
+                        'wh_goods_invoice': g.wh_goods_invoice or '',
+                        'pieces_str': f"{pcs}",
+                        'weight_str': f"{wt}",
+                        'total_weight': tot_wt,
+                        'gatein_destination': g.wh_gate_injob_no_id.gatein_destination if g.wh_gate_injob_no_id else '',
+                        'gatein_hawb': g.wh_gate_injob_no_id.gatein_hawb if g.wh_gate_injob_no_id else '',
+                        'pd_dispatch_qty': pcs,
+                        'pd_goods__wh_goods_pieces': tot_pcs,
+                        'pd_goods_weight': wt,
+                        'pd_goods__wh_goods_weight': tot_wt,
+                    })
+
     total_dispatch_qty = sum(d['pd_dispatch_qty'] for d in grouped_details)
     total_pieces_sum = sum(d['pd_goods__wh_goods_pieces'] for d in grouped_details)
 
@@ -1042,8 +1113,8 @@ def dispatch_list_ajax(request):
             'dispatch_cargo_picked': str(item.dispatch_cargo_picked) if item.dispatch_cargo_picked else '',
             'dispatch_sticker_pasted_bvm': str(
                 item.dispatch_sticker_pasted_bvm) if item.dispatch_sticker_pasted_bvm else '',
-            'dispatch_invoice_list': f'<div class="scrollable-cell">{item.dispatch_invoice_list or ""}</div>',
-            'dispatch_job_num_list': f'<div class="scrollable-cell">{item.dispatch_job_num_list or ""}</div>',
+            'dispatch_invoice_list': f'<div class="scrollable-cell">{(str(list(dict.fromkeys(ps.goods.wh_goods_invoice for ps in item.dispatch_pregateout.stocks.select_related("goods").all() if ps.goods and ps.goods.wh_goods_invoice))) if (not item.dispatch_invoice_list or item.dispatch_invoice_list == "[]") and getattr(item, "dispatch_pregateout", None) else (item.dispatch_invoice_list or ""))}</div>',
+            'dispatch_job_num_list': f'<div class="scrollable-cell">{(str(list(dict.fromkeys(ps.goods.wh_job_no for ps in item.dispatch_pregateout.stocks.select_related("goods").all() if ps.goods and ps.goods.wh_job_no))) if (not item.dispatch_job_num_list or item.dispatch_job_num_list == "[]") and getattr(item, "dispatch_pregateout", None) else (item.dispatch_job_num_list or ""))}</div>',
             'dispatch_status': str(item.dispatch_status.status_title) if hasattr(item,
                                                                                  'dispatch_status') and item.dispatch_status else 'None',
             'dispatch_updated_by': str(item.dispatch_updated_by) if item.dispatch_updated_by else 'None',

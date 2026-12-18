@@ -450,6 +450,29 @@ def gatein_pdf(request, gatein_id=0, download=False):
     elif gatein.gatein_truck_number_n and getattr(gatein.gatein_truck_number_n, "pregatein_supervisor_signature", None):
         gatein.supervisor_signature_base64 = get_base64_image(gatein.gatein_truck_number_n.pregatein_supervisor_signature)
 
+    # Pull Invoice, Shipper, Consignee, No of Packages, Weight, PO, Destination, HAWB directly from Loadingbay_Info
+    lb_info = Loadingbay_Info.objects.filter(lb_job_no=gatein.gatein_job_no).first()
+    gatein.gatein_invoice = lb_info.lb_invoice if lb_info else None
+    gatein.gatein_shipper = lb_info.lb_shipper if lb_info else None
+    gatein.gatein_consignee = lb_info.lb_consignee if lb_info else None
+    gatein.gatein_no_of_pkg = lb_info.lb_no_of_pkg if lb_info else None
+    gatein.gatein_weight = lb_info.lb_weight if lb_info else None
+    gatein.gatein_po_num = lb_info.lb_po_num if lb_info else None
+    gatein.gatein_destination = lb_info.lb_destination if lb_info else None
+    gatein.gatein_hawb = lb_info.lb_hawb if lb_info else None
+
+    # Pull Transporter, Truck Number, Truck Type, Commodity from Pregateintruckinfo when missing on Gatein_info
+    truck = gatein.gatein_truck_number_n
+    if truck:
+        if not gatein.gatein_transporter:
+            gatein.gatein_transporter = truck.pregatein_transporter_name
+        if not gatein.gatein_truck_number:
+            gatein.gatein_truck_number = truck.pregatein_truck_number
+        if not gatein.gatein_truck_type:
+            gatein.gatein_truck_type = truck.pregatein_truck_type
+        if not gatein.gatein_comodity:
+            gatein.gatein_comodity = truck.pregatein_commodity
+
     # Fetch warehouse goods info (matching by job number)
     warehouse_info = Warehouse_goods_info.objects.filter(
         wh_job_no=gatein.gatein_job_no
@@ -652,7 +675,7 @@ def gatein_list_ajax(request):
             'inward_pod': inward_pod,
             'gatepass': gatepass,
             'gatein_job_no': item.gatein_job_no or '',
-            'gatein_invoice': item.gatein_invoice or '',
+            'gatein_invoice': item.gatein_invoice or (Loadingbay_Info.objects.filter(lb_job_no=item.gatein_job_no).values_list('lb_invoice', flat=True).first() or ''),
             'gatein_customer': str(item.gatein_customer) if item.gatein_customer else 'None',
             'gatein_updated_at': timezone.localtime(item.gatein_updated_at).strftime('%Y-%m-%d %H:%M:%S') if item.gatein_updated_at else '',
             'gatein_updated_by': str(item.gatein_updated_by) if item.gatein_updated_by else 'None',
