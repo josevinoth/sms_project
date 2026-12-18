@@ -26,13 +26,21 @@
         </div>
 
         <!-- Department -->
-        <div class="col-md-4">
+        <div class="col-md-2">
             <label class="form-label-modern font-weight-bold" style="font-size:0.8rem; margin-bottom:0.3rem;">Department</label>
             <select id="departmentFilter" class="form-control custom-select" style="min-height:38px; height:38px; padding:0.35rem 1.75rem 0.35rem 0.75rem; font-size:0.85rem; border-radius:8px; border:1.5px solid var(--input-border); background:var(--input-bg); color:var(--text-main); font-weight:600;">
                 <option value="">All Departments</option>
                 {% for dept in departments %}
                 <option value="{{ dept }}">{{ dept }}</option>
                 {% endfor %}
+            </select>
+        </div>
+
+        <!-- Unit / Plant -->
+        <div class="col-md-2">
+            <label class="form-label-modern font-weight-bold" style="font-size:0.8rem; margin-bottom:0.3rem;">Unit / Plant</label>
+            <select id="unitFilter" class="form-control custom-select" style="min-height:38px; height:38px; padding:0.35rem 1.75rem 0.35rem 0.75rem; font-size:0.85rem; border-radius:8px; border:1.5px solid var(--input-border); background:var(--input-bg); color:var(--text-main); font-weight:600;">
+                <option value="">All Units</option>
             </select>
         </div>
 
@@ -160,7 +168,7 @@
 
         <tbody>
             {% for inv in invoice_list_master %}
-            <tr>
+            <tr data-unit="{% if inv.tr_enquirynumber.en_plant_code %}{{ inv.tr_enquirynumber.en_plant_code }}{% elif inv.tr_enquirynumber.en_sub_customer %}{{ inv.tr_enquirynumber.en_sub_customer.cu_name }}{% endif %}">
 
                 <!-- Select -->
                 <td class="text-center">
@@ -408,7 +416,7 @@
             return isNaN(dateObj.getTime()) ? null : dateObj;
         }
 
-        $.fn.dataTable.ext.search.push(function (settings, data) {
+        $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
 
             if (settings.nTable.id !== 'trans_invoice_master_list') {
                 return true;
@@ -428,22 +436,38 @@
             let fromDate = parseInputDate(fromStr, false);
             let toDate = parseInputDate(toStr, true);
 
+            if (settings.nTable.id !== 'trans_invoice_master_list') return true;
+            let selectedUnit = $('#unitFilter').val();
+            let rowNode = $(settings.nTable).DataTable().row(dataIndex).node();
+            let rowUnit = rowNode ? (($(rowNode).attr('data-unit') || '').trim()) : '';
+
             if (fromDate && rowDate < fromDate) return false;
             if (toDate && rowDate > toDate) return false;
             if (dept && rowDept !== dept) return false;
+            if (selectedUnit && rowUnit !== selectedUnit) return false;
 
             return true;
         });
 
-        $('#fromDate, #toDate, #departmentFilter').on('change', function () {
-            table.draw();
+        let units = new Set();
+        table.rows().nodes().to$().each(function () {
+            let u = ($(this).attr('data-unit') || '').trim();
+            if (u) units.add(u);
+        });
+        Array.from(units).sort().forEach(function (u) {
+            $('#unitFilter').append($('<option>', { value: u, text: u }));
+        });
+
+        $('#fromDate, #toDate, #departmentFilter, #unitFilter').on('change', function () {
+            $('#trans_invoice_master_list').DataTable().draw();
         });
 
         $('#clearFilters').on('click', function () {
             $('#fromDate').val('');
             $('#toDate').val('');
             $('#departmentFilter').val('');
-            table.draw();
+            $('#unitFilter').val('');
+            $('#trans_invoice_master_list').DataTable().draw();
         });
 
         $(document).on('keyup change', '.filter-input', function () {
