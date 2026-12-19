@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse
@@ -56,6 +57,8 @@ def pregateout_add(request, pregateout_id=0):
         pgo.pregateout_no_of_trucks = int(request.POST.get('pregateout_no_of_trucks') or 1)
         pgo.pregateout_dispatch_date = request.POST.get('pregateout_dispatch_date') or None
         pgo.pregateout_mail_recd_date = request.POST.get('pregateout_mail_recd_date') or None
+        if request.FILES.get('pregateout_attachment'):
+            pgo.pregateout_attachment = request.FILES.get('pregateout_attachment')
         if user_id:
             pgo.pregateout_updated_by = MyUser.objects.filter(pk=user_id).first()
         pgo.save()
@@ -124,17 +127,17 @@ def ajax_customer_checkedin_stocks(request):
     customer = CustomerInfo.objects.select_related('cu_businessmodel').filter(pk=customer_id).first()
     customer_model = str(customer.cu_businessmodel) if customer and customer.cu_businessmodel else ''
 
-    # All Checked-In / Partially Check-Out stocks (wh_check_in_out_id in [1, 4]) for this customer
-    qs = Warehouse_goods_info.objects.filter(
-        wh_customer_name_id=customer_id,
-        wh_check_in_out_id__in=[1, 4],
-    ).order_by('-id')
-
-    pgo_id = request.GET.get('pregateout_id')
+    pgo_id = request.GET.get('pregateout_id') or request.GET.get('pgo_id')
     partial_map = {}
     if pgo_id:
         for ps in PregateoutStock.objects.filter(pregateout_id=pgo_id):
             partial_map[ps.goods_id] = (ps.dispatch_qty, ps.dispatch_weight)
+
+    # All Checked-In / Partially Check-Out stocks (wh_check_in_out_id in [1, 4]) plus any stocks already saved on this Pregateout
+    from django.db.models import Q
+    qs = Warehouse_goods_info.objects.filter(
+        Q(wh_customer_name_id=customer_id, wh_check_in_out_id__in=[1, 4]) | Q(id__in=list(partial_map.keys()))
+    ).distinct().order_by('-id')
 
     stocks = []
     for g in qs:
@@ -152,6 +155,12 @@ def ajax_customer_checkedin_stocks(request):
             'partial_qty': pq if pq is not None else '',
             'partial_wt': pw if pw is not None else '',
             'bay': str(g.wh_bay) if g.wh_bay else '—',
+            'customer_name': str(g.wh_customer_name) if g.wh_customer_name else '',
+            'consignee': g.wh_consignee or '',
+            'customer_type': str(g.wh_customer_type) if g.wh_customer_type else '',
+            'branch': str(g.wh_branch) if g.wh_branch else '',
+            'unit': str(g.wh_unit) if g.wh_unit else '',
+            'stack': str(getattr(g, 'wh_stack_layer', '') or ''),
         })
 
     return JsonResponse({
@@ -209,6 +218,16 @@ def ajax_pregateout_details(request):
             'pcs': ps.dispatch_qty if ps.dispatch_qty is not None else (g.wh_goods_pieces or 0),
             'weight': ps.dispatch_weight if ps.dispatch_weight is not None else (g.wh_goods_weight or 0),
             'status': ps.status,
+            'customer_name': str(g.wh_customer_name) if g.wh_customer_name else '',
+            'consigner': g.wh_consigner or '',
+            'consignee': g.wh_consignee or '',
+            'customer_type': str(g.wh_customer_type) if g.wh_customer_type else '',
+            'branch': str(g.wh_branch) if g.wh_branch else '',
+            'unit': str(g.wh_unit) if g.wh_unit else '',
+            'bay': str(g.wh_bay) if g.wh_bay else '',
+            'stack': str(getattr(g, 'wh_stack_layer', '') or ''),
+            'checkout_time': timezone.localtime(g.wh_checkout_time).strftime('%b %d, %Y, %I:%M %p') if g.wh_checkout_time else '',
+            'goods_status': str(g.wh_check_in_out) if g.wh_check_in_out else ps.status,
         })
     return JsonResponse({'trucks': trucks, 'stocks': stocks, 'transporter': pgo.pregateout_transporter_name or ''})
 

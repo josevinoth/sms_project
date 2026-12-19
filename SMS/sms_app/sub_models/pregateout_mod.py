@@ -22,6 +22,7 @@ class Pregateout_info(models.Model):
     pregateout_no_of_trucks = models.IntegerField(default=1)
     pregateout_dispatch_date = models.DateField(blank=True, null=True)
     pregateout_mail_recd_date = models.DateField(blank=True, null=True)
+    pregateout_attachment = models.FileField(upload_to='pregateout_attachments/', blank=True, null=True)
     pregateout_status = models.CharField(max_length=50, default='Ready for Dispatch')
     pregateout_created_at = models.DateTimeField(auto_now_add=True)
     pregateout_updated_at = models.DateTimeField(auto_now=True)

@@ -18,7 +18,7 @@
         </div>
     </div>
 
-    <form id="pregateout_form" method="POST" action="">
+    <form id="pregateout_form" method="POST" action="" enctype="multipart/form-data">
         {% csrf_token %}
         <div class="row">
             <!-- Section 1: Customer & Cargo -->
@@ -112,6 +112,13 @@
                                 <label class="form-label-modern">Date / Mail recd</label>
                                 <input type="date" name="pregateout_mail_recd_date" class="form-control form-control-modern" value="{{ instance.pregateout_mail_recd_date|date:'Y-m-d'|default:'' }}">
                             </div>
+                            <div class="col-md-6 form-group">
+                                <label class="form-label-modern field-label">Approval Mail Attachment</label>
+                                <input type="file" name="pregateout_attachment" class="form-control form-control-modern">
+                                {% if instance and instance.pregateout_attachment %}
+                                    <small class="d-block mt-1"><a href="{{ instance.pregateout_attachment.url }}" target="_blank" class="text-primary"><i class="fas fa-paperclip mr-1"></i>View Attachment</a></small>
+                                {% endif %}
+                            </div>
                         </div>
                 </div>
             </div>
@@ -140,11 +147,17 @@
                     <thead style="background:#1e293b; color:#fff;">
                         <tr>
                             <th style="width:40px;"><input type="checkbox" id="select_all_stocks" onclick="toggleAllStocks(this)"></th>
-                            <th>Stock No</th>
-                            <th>WH Job No</th>
+                            <th>WH Job Number</th>
+                            <th>WH Stock Number</th>
                             <th>Shipper Invoice</th>
-                            <th>Shipper</th>
+                            <th>Customer Name</th>
+                            <th>Consigner</th>
+                            <th>Consignee</th>
+                            <th>Customer Type</th>
+                            <th>Branch</th>
+                            <th>Unit</th>
                             <th>Bay</th>
+                            <th>Stack</th>
                             <th>Pcs</th>
                             <th>Weight</th>
                             <th>Status on Save</th>
@@ -152,7 +165,7 @@
                         </tr>
                     </thead>
                     <tbody id="customer_stocks_tbody">
-                        <tr><td colspan="9" class="text-center text-muted py-3">Select a Customer Name to load Checked-In stocks.</td></tr>
+                        <tr><td colspan="16" class="text-center text-muted py-3">Select a Customer Name to load Checked-In stocks.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -223,11 +236,17 @@ function loadCustomerStocks() {
                 var tr = document.createElement('tr');
                 tr.innerHTML =
                     '<td><input type="checkbox" class="stock-cb" name="selected_stock_ids" value="' + s.id + '" data-pcs="' + s.pcs + '" data-weight="' + s.weight + '" data-shipper="' + (s.shipper || '') + '" ' + checked + ' onchange="recalcStockTotals()"></td>' +
-                    '<td><strong>' + s.stock_no + '</strong></td>' +
                     '<td>' + s.job_no + '</td>' +
+                    '<td><strong>' + s.stock_no + '</strong></td>' +
                     '<td>' + s.invoice_no + '</td>' +
+                    '<td>' + (s.customer_name || '') + '</td>' +
                     '<td>' + s.shipper + '</td>' +
+                    '<td>' + (s.consignee || '') + '</td>' +
+                    '<td>' + (s.customer_type || '') + '</td>' +
+                    '<td>' + (s.branch || '') + '</td>' +
+                    '<td>' + (s.unit || '') + '</td>' +
                     '<td>' + s.bay + '</td>' +
+                    '<td>' + (s.stack || '') + '</td>' +
                     '<td>' + s.pcs + '</td>' +
                     '<td>' + s.weight + '</td>' +
                     '<td><span class="badge badge-warning">Ready for Dispatch</span></td>' +
