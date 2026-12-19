@@ -173,7 +173,7 @@
                                 var otlEl = document.getElementById('gatein_otl');
                                 if (!lockEl || !otlEl) return;
                                 var selectedText = lockEl.options[lockEl.selectedIndex] ? lockEl.options[lockEl.selectedIndex].text.trim().toLowerCase() : '';
-                                if (!lockEl.value || selectedText.indexOf('no lock') !== -1) {
+                                if (!lockEl.value || selectedText.indexOf('no lock') !== -1 || selectedText.indexOf('lock & key') !== -1 || selectedText.indexOf('lock and key') !== -1) {
                                     otlEl.value = 'N/A';
                                     otlEl.classList.add('disable_a_href');
                                     otlEl.setAttribute('readonly', 'readonly');
@@ -775,7 +775,7 @@
         var otlEl = document.getElementById('gatein_otl');
         if (!lockEl || !otlEl) return;
         var selectedText = lockEl.options[lockEl.selectedIndex] ? lockEl.options[lockEl.selectedIndex].text.trim().toLowerCase() : '';
-        if (!lockEl.value || selectedText.indexOf('no lock') !== -1) {
+        if (!lockEl.value || selectedText.indexOf('no lock') !== -1 || selectedText.indexOf('lock & key') !== -1 || selectedText.indexOf('lock and key') !== -1) {
           otlEl.value = 'N/A';
           otlEl.classList.add('disable_a_href');
           otlEl.setAttribute('readonly', 'readonly');

@@ -18,7 +18,7 @@
         </div>
     </div>
 
-    <form id="pregateout_form" method="POST" action="">
+    <form id="pregateout_form" method="POST" action="" enctype="multipart/form-data">
         {% csrf_token %}
         <div class="row">
             <!-- Section 1: Customer & Cargo -->
@@ -111,6 +111,13 @@
                             <div class="col-md-6 mb-3">
                                 <label class="form-label-modern">Date / Mail recd</label>
                                 <input type="date" name="pregateout_mail_recd_date" class="form-control form-control-modern" value="{{ instance.pregateout_mail_recd_date|date:'Y-m-d'|default:'' }}">
+                            </div>
+                            <div class="col-md-6 form-group">
+                                <label class="form-label-modern field-label">Approval Mail Attachment</label>
+                                <input type="file" name="pregateout_attachment" class="form-control form-control-modern">
+                                {% if instance and instance.pregateout_attachment %}
+                                    <small class="d-block mt-1"><a href="{{ instance.pregateout_attachment.url }}" target="_blank" class="text-primary"><i class="fas fa-paperclip mr-1"></i>View Attachment</a></small>
+                                {% endif %}
                             </div>
                         </div>
                 </div>

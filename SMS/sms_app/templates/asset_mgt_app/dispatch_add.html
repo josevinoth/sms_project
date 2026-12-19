@@ -629,6 +629,14 @@ function recalcDispatchTotals() {
     $('input[name="dispatch_total_weight"]').val(wt);
 }
 
+$(document).on('change', '#dispatch_pregateout_truck_id', function() {
+    var $opt = $(this).find('option:selected');
+    var num = $opt.attr('data-num') || '';
+    var typeId = $opt.attr('data-type') || '';
+    if (num) $('input[name="dispatch_truck_number"]').val(num);
+    if (typeId) $('select[name="dispatch_truck_type"]').val(typeId);
+});
+
 function selectPregateoutTruck() {
     checkTruckMismatch();
 }

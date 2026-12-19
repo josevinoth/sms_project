@@ -161,6 +161,7 @@ def dispatch_add(request, dispatch_id=0):
                 prefix = f"{fy}_{branch_code}_DSP_"
                 dispatch_num_next = generate_next_number(Dispatch_info, 'dispatch_num', prefix, 6)
                 instance = dispatch_form.save(commit=False)
+                instance.dispatch_num = dispatch_num_next
                 _sync_dispatch_truck_type(instance)
                 pgo_id = request.POST.get('dispatch_pregateout_id')
                 pgo_truck_id = request.POST.get('dispatch_pregateout_truck_id')
@@ -176,6 +177,7 @@ def dispatch_add(request, dispatch_id=0):
                     job_list = [ps.goods.wh_job_no for ps in pgo_qs if ps.goods and ps.goods.wh_job_no]
                     instance.dispatch_invoice_list = str(list(dict.fromkeys(inv_list)))
                     instance.dispatch_job_num_list = str(list(dict.fromkeys(job_list)))
+                    instance.save()
                     for ps in pgo_qs:
                         pcs_val = request.POST.get(f'disp_pcs_{ps.id}')
                         wt_val = request.POST.get(f'disp_wt_{ps.id}')
@@ -190,11 +192,12 @@ def dispatch_add(request, dispatch_id=0):
                         if ps.goods:
                             Warehouse_goods_info.objects.filter(pk=ps.goods_id).update(
                                 wh_check_in_out_id=2,
-                                wh_dispatch_id=dispatch,
-                                wh_dispatch_num=dispatch.dispatch_num,
-                                wh_checkout_time=getattr(dispatch, 'dispatch_gate_out_time', None) or getattr(dispatch, 'dispatch_gateout_time', None) or dispatch.dispatch_depature_date or timezone.now(),
+                                wh_dispatch_id=instance,
+                                wh_dispatch_num=instance.dispatch_num,
+                                wh_checkout_time=getattr(instance, 'dispatch_gate_out_time', None) or getattr(instance, 'dispatch_gateout_time', None) or instance.dispatch_depature_date or timezone.now(),
                             )
-                instance.save()
+                else:
+                    instance.save()
                 if pgo_truck_id:
                     from ..models import PregateoutTruck
                     PregateoutTruck.objects.filter(pk=pgo_truck_id).update(is_dispatched=True)

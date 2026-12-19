@@ -57,6 +57,8 @@ def pregateout_add(request, pregateout_id=0):
         pgo.pregateout_no_of_trucks = int(request.POST.get('pregateout_no_of_trucks') or 1)
         pgo.pregateout_dispatch_date = request.POST.get('pregateout_dispatch_date') or None
         pgo.pregateout_mail_recd_date = request.POST.get('pregateout_mail_recd_date') or None
+        if request.FILES.get('pregateout_attachment'):
+            pgo.pregateout_attachment = request.FILES.get('pregateout_attachment')
         if user_id:
             pgo.pregateout_updated_by = MyUser.objects.filter(pk=user_id).first()
         pgo.save()
@@ -125,17 +127,17 @@ def ajax_customer_checkedin_stocks(request):
     customer = CustomerInfo.objects.select_related('cu_businessmodel').filter(pk=customer_id).first()
     customer_model = str(customer.cu_businessmodel) if customer and customer.cu_businessmodel else ''
 
-    # All Checked-In / Partially Check-Out stocks (wh_check_in_out_id in [1, 4]) for this customer
-    qs = Warehouse_goods_info.objects.filter(
-        wh_customer_name_id=customer_id,
-        wh_check_in_out_id__in=[1, 4],
-    ).order_by('-id')
-
-    pgo_id = request.GET.get('pregateout_id')
+    pgo_id = request.GET.get('pregateout_id') or request.GET.get('pgo_id')
     partial_map = {}
     if pgo_id:
         for ps in PregateoutStock.objects.filter(pregateout_id=pgo_id):
             partial_map[ps.goods_id] = (ps.dispatch_qty, ps.dispatch_weight)
+
+    # All Checked-In / Partially Check-Out stocks (wh_check_in_out_id in [1, 4]) plus any stocks already saved on this Pregateout
+    from django.db.models import Q
+    qs = Warehouse_goods_info.objects.filter(
+        Q(wh_customer_name_id=customer_id, wh_check_in_out_id__in=[1, 4]) | Q(id__in=list(partial_map.keys()))
+    ).distinct().order_by('-id')
 
     stocks = []
     for g in qs:
