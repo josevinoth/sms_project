@@ -107,6 +107,26 @@ def resolve_followup_question(request, question):
     ):
         return "unassigned assets " + question
 
+    # Case 3: Date-range follow-up for previous consignments.
+    if (
+            last_model == "sms_app.ConsignmentdetailInfo"
+            and isinstance(last_plan, dict)
+            and re.search(
+        r"\b(?:period|between|from)\b",
+        question_lower
+    )
+            and re.search(
+        r"\b\d{1,2}(?:st|nd|rd|th)?\s+"
+        r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)",
+        question_lower
+    )
+    ):
+        if last_plan.get("operation") == "count":
+            return "how many consignments " + question
+
+        elif last_plan.get("operation") == "list":
+            return "show consignments " + question
+
     # Case 2: Follow-up referring to previous TMS enquiries.
     if (
         last_model == "sms_app.EnquirynoteInfo"
@@ -410,8 +430,79 @@ def chatbot_response(request):
         # -------------------------------------------------
         # Preserve previous query context for follow-ups
         # -------------------------------------------------
-
         previous_plan = request.session.get("chatbot_last_plan")
+        # Preserve previous consignment filters for date-range follow-ups.
+        is_consignment_date_followup = (
+                request.session.get("chatbot_last_model")
+                == "sms_app.ConsignmentdetailInfo"
+                and isinstance(previous_plan, dict)
+                and re.search(
+            r"\b(?:period|between|from)\b",
+            original_question.lower()
+        )
+                and re.search(
+            r"\b\d{1,2}(?:st|nd|rd|th)?\s+"
+            r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)",
+            original_question.lower()
+        )
+        )
+
+        if (
+                is_consignment_date_followup
+                and previous_plan.get("models") == query_plan.get("models")
+        ):
+            previous_filters = previous_plan.get("filters", [])
+            current_filters = query_plan.get("filters", [])
+
+            date_filters = [
+                condition for condition in current_filters
+                if condition.get("field") in [
+                    "co_consignmentdate",
+                    "co_created_at"
+                ]
+            ]
+
+            non_date_filters = [
+                condition for condition in previous_filters
+                if condition.get("field") not in [
+                    "co_consignmentdate",
+                    "co_created_at"
+                ]
+            ]
+
+            query_plan["filters"] = non_date_filters + date_filters
+
+            # Preserve the original query operation and settings.
+            query_plan["operation"] = previous_plan.get(
+                "operation",
+                query_plan.get("operation")
+            )
+
+            query_plan["filter_operator"] = previous_plan.get(
+                "filter_operator", "AND"
+            )
+
+            query_plan["fields"] = previous_plan.get(
+                "fields", query_plan.get("fields", {})
+            )
+
+            query_plan["order_by"] = previous_plan.get(
+                "order_by", []
+            )
+
+            query_plan["limit"] = previous_plan.get(
+                "limit", query_plan.get("limit", 20)
+            )
+
+            query_plan["relationships"] = previous_plan.get(
+                "relationships", []
+            )
+
+            query_plan["group_by"] = previous_plan.get(
+                "group_by", []
+            )
+
+            print("DATE FOLLOW-UP CONTEXT APPLIED:", query_plan)
 
         has_reference = any(
             word in original_question.lower().split()
@@ -864,12 +955,47 @@ def chatbot_response(request):
                     )
                 else:
                     answer += f"\nTotal records found: {total_count}."
+
+        export_data = None
+
+        if operation == "list" and result:
+            export_fields = list(result[0].keys())
+
+            export_headers = ["S.No."] + [
+                format_field_label(field, friendly_labels)
+                for field in export_fields
+            ]
+
+            export_rows = []
+
+            for index, record in enumerate(display_results, start=1):
+
+                row = [index]
+
+                for field in export_fields:
+                    value = record.get(field)
+
+                    if value is None or str(value).strip() == "":
+                        value = "N/A"
+                    else:
+                        value = format_display_value(field, value)
+
+                    row.append(str(value))
+
+                export_rows.append(row)
+
+            export_data = {
+                "headers": export_headers,
+                "rows": export_rows
+            }
+
         # -------------------------------------------------
         # 10. Return chatbot response
         # -------------------------------------------------
 
         return JsonResponse({
-            "answer": answer
+            "answer": answer,
+            "export_data": export_data
         })
 
     except Exception as error:

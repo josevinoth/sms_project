@@ -11,6 +11,7 @@ def extract_requested_limit(question, default=10):
         r"\b(?:latest|newest|recent)\s+(\d+)\b",
         r"\b(\d+)\s+(?:latest|newest|most recent|most recently created|recently created|recent)\b",
         r"\blast\s+(\d+)\b",
+        r"\b(?:show|list|display|get)\s+(\d+)\b",
     ]
 
     for pattern in patterns:
@@ -25,13 +26,15 @@ def extract_consignment_date_filter(question):
     """
     Extract date filters for consignment queries.
 
-    Default date field: co_consignmentdate
-    If the question mentions record creation, use co_created_at.
+    Supports:
+    - 01st Dec to 05th Dec
+    - 1 Dec to 5 Dec
+    - Dec 1 to Dec 5
+    - December 1, 2026 to December 5, 2026
     """
 
     question_lower = question.lower()
 
-    # Determine which date field to use
     if any(term in question_lower for term in [
         "created",
         "creation date",
@@ -43,34 +46,41 @@ def extract_consignment_date_filter(question):
 
     filters = []
 
-    # Match dates such as December 1, 2026 or Dec 1, 2026
-    date_pattern = (
-        r"\b("
+    month_pattern = (
         r"January|February|March|April|May|June|July|August|"
         r"September|October|November|December|"
         r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
-        r")\s+(\d{1,2}),?\s+(\d{4})\b"
     )
 
-    matches = re.findall(
-        date_pattern,
-        question,
+    date_pattern = re.compile(
+        rf"\b(?:"
+        rf"(?P<day_first>\d{{1,2}})(?:st|nd|rd|th)?\s+"
+        rf"(?P<month_first>{month_pattern})"
+        rf"|"
+        rf"(?P<month_second>{month_pattern})\s+"
+        rf"(?P<day_second>\d{{1,2}})(?:st|nd|rd|th)?"
+        rf")"
+        rf"(?:,?\s*(?P<year>20\d{{2}}))?\b",
         re.IGNORECASE
     )
 
     dates = []
 
-    for month, day, year in matches:
+    for match in date_pattern.finditer(question):
+        month = match.group("month_first") or match.group("month_second")
+        day = match.group("day_first") or match.group("day_second")
+        year = match.group("year") or datetime.now().year
+
         try:
             parsed_date = datetime.strptime(
-                f"{month} {day} {year}",
-                "%B %d %Y"
+                f"{day} {month} {year}",
+                "%d %b %Y"
             )
         except ValueError:
             try:
                 parsed_date = datetime.strptime(
-                    f"{month} {day} {year}",
-                    "%b %d %Y"
+                    f"{day} {month} {year}",
+                    "%d %B %Y"
                 )
             except ValueError:
                 continue
@@ -80,10 +90,37 @@ def extract_consignment_date_filter(question):
     if not dates:
         return filters
 
-    if len(dates) >= 2 and any(term in question_lower for term in [
-        "between",
-        "from",
-        "to"
+    is_date_range = (
+        len(dates) >= 2
+        and re.search(r"\b(to|between|until|till)\b", question_lower)
+    )
+
+    if is_date_range:
+        start_date = dates[0]
+        end_date = dates[1]
+
+        # Handle a date range crossing December and January.
+        if end_date < start_date:
+            if start_date.month == 12 and end_date.month == 1:
+                end_date = end_date.replace(year=end_date.year + 1)
+
+        filters.extend([
+            {
+                "model": "sms_app.ConsignmentdetailInfo",
+                "field": date_field,
+                "lookup": "gte",
+                "value": start_date.isoformat()
+            },
+            {
+                "model": "sms_app.ConsignmentdetailInfo",
+                "field": date_field,
+                "lookup": "lte",
+                "value": end_date.isoformat()
+            }
+        ])
+
+    elif any(term in question_lower for term in [
+        "from", "after", "since"
     ]):
         filters.append({
             "model": "sms_app.ConsignmentdetailInfo",
@@ -92,29 +129,8 @@ def extract_consignment_date_filter(question):
             "value": dates[0].isoformat()
         })
 
-        filters.append({
-            "model": "sms_app.ConsignmentdetailInfo",
-            "field": date_field,
-            "lookup": "lte",
-            "value": dates[1].isoformat()
-        })
-
     elif any(term in question_lower for term in [
-        "from",
-        "after",
-        "since"
-    ]):
-        filters.append({
-            "model": "sms_app.ConsignmentdetailInfo",
-            "field": date_field,
-            "lookup": "gte",
-            "value": dates[0].isoformat()
-        })
-
-    elif any(term in question_lower for term in [
-        "before",
-        "until",
-        "till"
+        "before", "until", "till"
     ]):
         filters.append({
             "model": "sms_app.ConsignmentdetailInfo",
@@ -283,6 +299,33 @@ ENQUIRY_STATUS_FIELD = "en_status__status_title"
 
 ALLOTMENT_STATUS_FIELD = "va_status__replacement_status"
 
+def extract_vehicle_ownership_filter(question, model_label):
+    question_lower = question.lower()
+
+    if re.search(r"\battached\b", question_lower):
+        ownership = "ATTACHED"
+
+    elif re.search(r"\bmarket\b", question_lower):
+        ownership = "MARKET"
+
+    else:
+        return []
+
+    if model_label == "sms_app.TripdetailInfo":
+        field = "tr_vehiclesource__ow_ownership"
+
+    elif model_label == "sms_app.ConsignmentdetailInfo":
+        field = "tripdetailinfo__tr_vehiclesource__ow_ownership"
+
+    else:
+        return []
+
+    return [{
+        "model": model_label,
+        "field": field,
+        "lookup": "exact",
+        "value": ownership
+    }]
 
 def get_relevant_schema(question, top_k=10):
 
@@ -468,6 +511,13 @@ def build_count_plan(model_label, question):
 
     # Trip operational status
     elif model_label == "sms_app.TripdetailInfo":
+        # Attached / Market vehicle filter
+        filters.extend(
+            extract_vehicle_ownership_filter(
+                question,
+                model_label
+            )
+        )
 
         if "no status" in question_lower or "without status" in question_lower:
             filters.append({
@@ -650,6 +700,13 @@ def build_count_plan(model_label, question):
 
     # Consignment filters
     elif model_label == "sms_app.ConsignmentdetailInfo":
+        # Attached / Market vehicle filter
+        filters.extend(
+            extract_vehicle_ownership_filter(
+                question,
+                model_label
+            )
+        )
 
         # Date filters
         date_filters = extract_consignment_date_filter(question)
@@ -1428,6 +1485,13 @@ def understand_question(question):
 
         # Trip status filters
         elif model_label == "sms_app.TripdetailInfo":
+            # Attached / Market vehicle filter
+            filters.extend(
+                extract_vehicle_ownership_filter(
+                    question,
+                    model_label
+                )
+            )
 
             if "no status" in question_lower or "without status" in question_lower:
                 filters.append({
@@ -1540,8 +1604,16 @@ def understand_question(question):
                 filters = location_plan["filters"]
                 filter_operator = location_plan["filter_operator"]
                 safe_fields = location_plan["fields"][model_label]
+
         # Consignment filters
         elif model_label == "sms_app.ConsignmentdetailInfo":
+            # Attached / Market vehicle filter
+            filters.extend(
+                extract_vehicle_ownership_filter(
+                    question,
+                    model_label
+                )
+            )
 
             # Date filters
             filters.extend(

@@ -57,7 +57,7 @@ from sms_app.sub_views.dmr_report_view import (
 )
 from chatbot_api.models import ChatHistory
 from django.views.decorators.http import require_GET
-from .models import ChatHistory, ChatConversation
+from .models import ChatHistory, ChatConversation, ChatbotUsageLog
 
 # All supported domains
 DOMAIN_NAMES = {
@@ -231,7 +231,7 @@ def normalize_domain(domain):
 
 
 # Domain-based responses
-def get_domain_reply(domain, message, is_staff=False, request=None):
+def get_domain_reply(domain, message, is_staff=False, request=None, export_data=None):
 
     message = message.lower().strip()
 
@@ -287,6 +287,39 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
             "POD, Customer Invoice and Goods Movement / DMR reports."
         )
 
+    # TMS customer ranking - PRIORITY ROUTING
+    if (
+            "top" in message
+            and "customer" in message
+            and "trip" in message
+            and "month" in message
+    ):
+        tms_reply = handle_tms_query(
+            message,
+            is_staff=is_staff,
+            export_data=export_data
+        )
+
+        if tms_reply is not None:
+            return tms_reply
+
+    # TMS branch-wise pending POD ranking - PRIORITY ROUTING
+    if (
+            "branch" in message
+            and "pod" in message
+            and any(
+        word in message
+        for word in ["pending", "most", "highest"]
+    )
+    ):
+        tms_reply = handle_tms_query(
+            message,
+            is_staff=is_staff,
+            export_data=export_data
+        )
+
+        if tms_reply is not None:
+            return tms_reply
 
     # 5. AMS - Asset Management System
     ams_keywords = [
@@ -326,7 +359,8 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
 
         tms_reply = handle_tms_query(
             message,
-            is_staff=is_staff
+            is_staff=is_staff,
+            export_data=export_data
         )
 
         if tms_reply is not None:
@@ -451,7 +485,8 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
     ):
         tms_reply = handle_tms_query(
             message,
-            is_staff=is_staff
+            is_staff=is_staff,
+            export_data=export_data
         )
 
         if tms_reply is not None:
@@ -545,6 +580,17 @@ def get_user_admin_permission(user):
 
 
 # Chatbot API
+def log_chatbot_usage(user, question, domain, reply, status):
+    try:
+        ChatbotUsageLog.objects.create(
+            user=user,
+            question=question,
+            domain=domain,
+            bot_response=reply,
+            status=status
+        )
+    except Exception as error:
+        print("Chatbot Usage Logging Error:", error)
 
 @csrf_exempt
 @require_POST
@@ -596,12 +642,34 @@ def chatbot_response(request):
 
         is_staff = get_user_admin_permission(request.user)
 
+        export_data = {}
+
         reply = get_domain_reply(
             domain,
             message,
             is_staff=is_staff,
-            request=request
+            request=request,
+            export_data=export_data
         )
+        # Track chatbot response status
+        if reply is None:
+            usage_status = None
+
+        elif reply in [
+            (
+                    "AMS (Asset Management System) manages asset records, "
+                    "asset assignments and servicing information."
+            ),
+            (
+                    "Employee Management helps manage employee details, "
+                    "attendance and employee information. "
+                    "You can also ask for the total employee count."
+            )
+        ]:
+            usage_status = "fallback"
+
+        else:
+            usage_status = "answered"
 
         # Layer 2: Dynamic AI pipeline fallback
         if reply is None and is_staff:
@@ -624,6 +692,11 @@ def chatbot_response(request):
                         "Something went wrong.",
                     )):
                         reply = ai_answer
+                        usage_status = "answered"
+                        ai_export_data = ai_payload.get("export_data")
+
+                        if isinstance(ai_export_data, dict) and ai_export_data.get("rows"):
+                            export_data.update(ai_export_data)
 
             except Exception as ai_error:
                 print("AI Query Pipeline Fallback Error:", ai_error)
@@ -640,6 +713,15 @@ def chatbot_response(request):
                 domain,
                 history
             )
+            if reply.startswith((
+                    "I'm unable to connect",
+                    "Unable to connect",
+                    "The AI assistant is taking longer",
+                    "The AI assistant encountered"
+            )):
+                usage_status = "unanswered"
+            else:
+                usage_status = "fallback"
 
             if not reply.startswith((
                 "I'm unable to connect",
@@ -671,6 +753,18 @@ def chatbot_response(request):
                 title=message[:60] or "New Chat"
             )
 
+        # Save chatbot usage log
+        if usage_status is None:
+            usage_status = "unanswered"
+
+        log_chatbot_usage(
+            user=request.user,
+            question=message,
+            domain=domain,
+            reply=reply,
+            status=usage_status
+        )
+
         # Save the message pair under the conversation
         ChatHistory.objects.create(
             conversation=conversation,
@@ -686,7 +780,8 @@ def chatbot_response(request):
             "reply": reply,
             "domain": domain,
             "domain_name": DOMAIN_NAMES[domain],
-            "conversation_id": conversation.id
+            "conversation_id": conversation.id,
+            "export_data": export_data if export_data.get("rows") else None
         })
 
     except json.JSONDecodeError:

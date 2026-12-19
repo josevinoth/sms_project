@@ -142,6 +142,7 @@ def validate_field(model, field_name):
         "sms_app.TripdetailInfo": [
             "tr_operational_status__status",
             "tc_financestatus__status",
+            "tr_vehiclesource__ow_ownership",
         ],
 
         "sms_app.VehiclemasterInfo": [
@@ -172,6 +173,7 @@ def validate_field(model, field_name):
         "sms_app.ConsignmentdetailInfo": [
             "cg_consignmentnumber__cg_consigner__consigner_name",
             "co_customer__cu_name",
+            "tripdetailinfo__tr_vehiclesource__ow_ownership",
         ],
     }
 
