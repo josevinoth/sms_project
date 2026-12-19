@@ -191,6 +191,12 @@ def dispatch_add(request, dispatch_id=0):
                             ps.truck_id = pgo_truck_id
                         ps.status = 'Dispatched'
                         ps.save()
+                        GoodsPartialDispatchInfo.objects.filter(
+                            pd_dispatch_info=dispatch, pd_goods_id=ps.goods_id
+                        ).update(
+                            pd_dispatch_qty=ps.dispatch_qty if ps.dispatch_qty is not None else (ps.goods.wh_goods_pieces or 0),
+                            pd_goods_weight=ps.dispatch_weight if ps.dispatch_weight is not None else (ps.goods.wh_goods_weight or 0),
+                        )
                         if ps.goods:
                             Warehouse_goods_info.objects.filter(pk=ps.goods_id).update(
                                 wh_check_in_out_id=2,
@@ -248,6 +254,12 @@ def dispatch_add(request, dispatch_id=0):
                             ps.truck_id = pgo_truck_id
                         ps.status = 'Dispatched'
                         ps.save()
+                        GoodsPartialDispatchInfo.objects.filter(
+                            pd_dispatch_info=dispatch, pd_goods_id=ps.goods_id
+                        ).update(
+                            pd_dispatch_qty=ps.dispatch_qty if ps.dispatch_qty is not None else (ps.goods.wh_goods_pieces or 0),
+                            pd_goods_weight=ps.dispatch_weight if ps.dispatch_weight is not None else (ps.goods.wh_goods_weight or 0),
+                        )
                         if ps.goods:
                             Warehouse_goods_info.objects.filter(pk=ps.goods_id).update(
                                 wh_check_in_out_id=2,
@@ -757,8 +769,30 @@ def dispatch_gatepass_pdf(request, dispatch_id=0, download=False):
         wh_dispatch_num=dispatch_num
     ).order_by('wh_goods_invoice', 'id')
 
-    # Group by `wh_goods_invoice` and calculate totals
-    grouped_details = GoodsPartialDispatchInfo.objects.filter(
+    dispatch_obj = Dispatch_info.objects.filter(id=dispatch_id).select_related('dispatch_pregateout').first()
+    grouped_details = []
+    if dispatch_obj and dispatch_obj.dispatch_pregateout and dispatch_obj.dispatch_pregateout.stocks.exists():
+        for ps in dispatch_obj.dispatch_pregateout.stocks.select_related('goods__wh_gate_injob_no_id').all():
+            g = ps.goods
+            pcs = ps.dispatch_qty if ps.dispatch_qty is not None else (g.wh_goods_pieces or 0)
+            wt = ps.dispatch_weight if ps.dispatch_weight is not None else (g.wh_goods_weight or 0)
+            tot_pcs = g.wh_goods_pieces or 0
+            tot_wt = g.wh_goods_weight or 0
+            grouped_details.append({
+                'wh_consigner': g.wh_consigner or '',
+                'wh_goods_invoice': g.wh_goods_invoice or '',
+                'pieces_str': f"{pcs}",
+                'weight_str': f"{wt}",
+                'total_weight': wt,
+                'gatein_destination': g.wh_gate_injob_no_id.gatein_destination if g.wh_gate_injob_no_id else '',
+                'gatein_hawb': g.wh_gate_injob_no_id.gatein_hawb if g.wh_gate_injob_no_id else '',
+                'pd_dispatch_qty': pcs,
+                'pd_goods__wh_goods_pieces': tot_pcs,
+                'pd_goods_weight': wt,
+                'pd_goods__wh_goods_weight': tot_wt,
+            })
+    else:
+        grouped_details = list(GoodsPartialDispatchInfo.objects.filter(
         pd_dispatch_info__dispatch_num=dispatch_num
     ).annotate(
         wh_consigner=F('pd_goods__wh_consigner'),
@@ -790,9 +824,8 @@ def dispatch_gatepass_pdf(request, dispatch_id=0, download=False):
         'pd_goods__wh_goods_pieces',
         'pd_goods_weight',
         'pd_goods__wh_goods_weight'
-    )
+    ))
 
-    grouped_details = list(grouped_details)
     for d in grouped_details:
         if d.get('wh_goods_invoice'):
             d['wh_goods_invoice'] = str(d['wh_goods_invoice']).replace('/', '/<br>')
@@ -844,6 +877,11 @@ def dispatch_gatepass_pdf(request, dispatch_id=0, download=False):
     total_dispatch_weight = sum(d['pd_goods_weight'] for d in grouped_details)
     total_weight_sum = sum(d['pd_goods__wh_goods_weight'] for d in grouped_details)
 
+    if dispatch_obj and dispatch_obj.dispatch_total_goods is not None:
+        total_dispatch_qty = dispatch_obj.dispatch_total_goods
+    if dispatch_obj and dispatch_obj.dispatch_total_weight is not None:
+        total_dispatch_weight = dispatch_obj.dispatch_total_weight
+
     total_packages_str = f"{int(total_dispatch_qty)}/{int(total_pieces_sum)}"
     total_weight_str = f"{total_dispatch_weight}/{total_weight_sum}"
 
@@ -867,7 +905,8 @@ def dispatch_gatepass_pdf(request, dispatch_id=0, download=False):
         if d.get('wh_goods_invoice'):
             d['wh_goods_invoice'] = str(d['wh_goods_invoice']).replace('/', '/<br>')
 
-    dispatch_invoice_job_update(dispatch_num)
+    if not (dispatch_obj and dispatch_obj.dispatch_pregateout):
+        dispatch_invoice_job_update(dispatch_num)
     template_path = 'asset_mgt_app/wh_gate_pass.html'
 
     # Render HTML
