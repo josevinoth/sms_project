@@ -169,6 +169,8 @@ def dispatch_add(request, dispatch_id=0):
                     instance.dispatch_pregateout_id = pgo_id
                 if pgo_truck_id:
                     instance.dispatch_pregateout_truck_id = pgo_truck_id
+                if request.FILES.get('dispatch_truck_mismatch_att'):
+                    instance.dispatch_truck_mismatch_att = request.FILES.get('dispatch_truck_mismatch_att')
                 pgo_stock_ids = request.POST.getlist('pregateout_stock_ids')
                 if pgo_stock_ids:
                     from ..models import PregateoutStock
@@ -225,6 +227,8 @@ def dispatch_add(request, dispatch_id=0):
                     dispatch.dispatch_pregateout_id = pgo_id
                 if pgo_truck_id:
                     dispatch.dispatch_pregateout_truck_id = pgo_truck_id
+                if request.FILES.get('dispatch_truck_mismatch_att'):
+                    dispatch.dispatch_truck_mismatch_att = request.FILES.get('dispatch_truck_mismatch_att')
                 pgo_stock_ids = request.POST.getlist('pregateout_stock_ids')
                 if pgo_stock_ids:
                     from ..models import PregateoutStock

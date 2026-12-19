@@ -192,6 +192,13 @@
                         <label class="form-label-modern">Status</label>
                         {% render_field dispatch_form.dispatch_status id="dispatch_status" class="form-control form-control-modern" onchange="SignatureButtons()" %}
                     </div>
+                    <div class="form-group form-group-modern mb-2">
+                        <label class="form-label-modern field-label d-block">Truck Mismatch Attachment</label>
+                        <input type="file" name="dispatch_truck_mismatch_att" class="form-control form-control-modern">
+                        {% if dispatch_form.instance and dispatch_form.instance.dispatch_truck_mismatch_att %}
+                            <small class="d-block mt-1"><a href="{{ dispatch_form.instance.dispatch_truck_mismatch_att.url }}" target="_blank" class="text-primary"><i class="fas fa-paperclip mr-1"></i>View Attachment</a></small>
+                        {% endif %}
+                    </div>
                     
                     <!-- Hidden Fields -->
                     {% render_field dispatch_form.dispatch_updated_by hidden="True" id="dispatch_updated_by" class="form-control"  %}
