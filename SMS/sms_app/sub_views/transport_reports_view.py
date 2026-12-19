@@ -10851,6 +10851,15 @@ def vehicle_log_report_export_view(request):
         closing_km = trip.tr_reportedkm_delivery if trip.tr_reportedkm_delivery else (trip.tr_reportedkm or 0)
         used_km = vehicle_log_used_km(trip)
 
+        def _to_num(val):
+            if val is None or val == "":
+                return 0
+            try:
+                f = float(val)
+                return int(f) if f.is_integer() else f
+            except (ValueError, TypeError):
+                return 0
+
         ws.append([
             idx,
             _fmt_dt(display_date, date_only=True),
@@ -10860,9 +10869,9 @@ def vehicle_log_report_export_view(request):
             _fmt_dt(trip.tr_departeddate),
             _fmt_dt(trip.tr_reporteddate),
             _fmt_dt(trip.tr_reporteddate_pickup),
-            safe_str(start_km),
-            safe_str(closing_km),
-            safe_str(used_km),
+            _to_num(start_km),
+            _to_num(closing_km),
+            _to_num(used_km),
             safe_str(trip.tr_departedlocation),
             safe_str(trip.tr_reportedlocation),
             cnote_val,
