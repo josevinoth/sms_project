@@ -793,6 +793,9 @@ def dispatch_gatepass_pdf(request, dispatch_id=0, download=False):
     )
 
     grouped_details = list(grouped_details)
+    for d in grouped_details:
+        if d.get('wh_goods_invoice'):
+            d['wh_goods_invoice'] = str(d['wh_goods_invoice']).replace('/', '/<br>')
     if not grouped_details:
         goods_qs = Warehouse_goods_info.objects.filter(Q(wh_dispatch_num=dispatch_num) | Q(wh_dispatch_id=dispatch_id)).select_related('wh_gate_injob_no_id').order_by('wh_goods_invoice', 'id')
         if goods_qs.exists():
@@ -859,6 +862,10 @@ def dispatch_gatepass_pdf(request, dispatch_id=0, download=False):
         'total_packages_str': total_packages_str,
         'total_weight_str': total_weight_str,
     }
+
+    for d in grouped_details:
+        if d.get('wh_goods_invoice'):
+            d['wh_goods_invoice'] = str(d['wh_goods_invoice']).replace('/', '/<br>')
 
     dispatch_invoice_job_update(dispatch_num)
     template_path = 'asset_mgt_app/wh_gate_pass.html'

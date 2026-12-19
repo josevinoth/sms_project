@@ -21,8 +21,16 @@
     </div>
 
     <div class="form-section">
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <input type="text" id="filter_pgo_id" class="form-control form-control-modern" placeholder="Filter by Pregateout ID...">
+            </div>
+            <div class="col-md-4">
+                <input type="text" id="filter_pgo_customer" class="form-control form-control-modern" placeholder="Filter by Customer...">
+            </div>
+        </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table id="pregateout_table" class="table table-hover align-middle mb-0">
                 <thead style="background:#1e293b; color:#fff;">
                     <tr>
                         <th>EDIT</th>
@@ -67,4 +75,20 @@
         </div>
     </div>
 </div>
+<script>
+$(document).ready(function() {
+    var table = $('#pregateout_table').DataTable({
+        pageLength: 10,
+        order: [],
+        searching: true,
+        paging: true
+    });
+    $('#filter_pgo_id').on('keyup change', function() {
+        table.column(1).search(this.value).draw();
+    });
+    $('#filter_pgo_customer').on('keyup change', function() {
+        table.column(2).search(this.value).draw();
+    });
+});
+</script>
 {% endblock content %}
