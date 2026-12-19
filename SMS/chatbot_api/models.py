@@ -10,6 +10,7 @@ class ChatConversation(models.Model):
         related_name="chat_conversations"
     )
     title = models.CharField(max_length=255, default="New Chat")
+    context = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

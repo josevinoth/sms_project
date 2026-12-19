@@ -231,7 +231,13 @@ def normalize_domain(domain):
 
 
 # Domain-based responses
-def get_domain_reply(domain, message, is_staff=False, request=None):
+def get_domain_reply(
+            domain,
+            message,
+            is_staff=False,
+            request=None,
+            conversation=None
+    ):
 
     message = message.lower().strip()
 
@@ -410,8 +416,15 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
         keyword in message for keyword in sms_keywords
     )
     ):
-        sms_reply = handle_sms_query(message, is_staff=is_staff)
-
+        print("SMS ROUTING HIT")
+        print("CONVERSATION ID:", conversation.id if conversation else None)
+        print("CONTEXT FROM VIEW:", conversation.context if conversation else None)
+        sms_reply = handle_sms_query(
+            message,
+            is_staff=is_staff,
+            context=conversation.context if conversation else None,
+            conversation=conversation
+        )
         if sms_reply is not None:
             return sms_reply
 
@@ -595,12 +608,17 @@ def chatbot_response(request):
                 )
 
         is_staff = get_user_admin_permission(request.user)
-
+        if conversation is None:
+            conversation = ChatConversation.objects.create(
+                user=request.user,
+                title=message[:60] or "New Chat"
+            )
         reply = get_domain_reply(
             domain,
             message,
             is_staff=is_staff,
-            request=request
+            request=request,
+            conversation=conversation
         )
 
         # Layer 2: Dynamic AI pipeline fallback
@@ -664,12 +682,6 @@ def chatbot_response(request):
         print(reply)
         print("==========================================")
 
-        # Create a new conversation if no existing conversation
-        if conversation is None:
-            conversation = ChatConversation.objects.create(
-                user=request.user,
-                title=message[:60] or "New Chat"
-            )
 
         # Save the message pair under the conversation
         ChatHistory.objects.create(

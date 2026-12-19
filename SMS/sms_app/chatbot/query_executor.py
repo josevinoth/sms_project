@@ -329,6 +329,35 @@ def execute_query_plan(query_plan, user=None):
             if filter_item["model"] != model_label:
                 continue
 
+            # Handle OR conditions inside an AND filter list
+            if "any_of" in filter_item:
+
+                location_conditions = Q()
+
+                for condition in filter_item["any_of"]:
+
+                    field = condition["field"]
+                    lookup = condition.get("lookup", "exact")
+                    value = condition.get("value")
+
+                    if is_sensitive_field(field):
+                        return {
+                            "success": False,
+                            "error": "Sensitive fields cannot be queried."
+                        }
+
+                    filter_expression = (
+                        field if lookup == "exact"
+                        else f"{field}__{lookup}"
+                    )
+
+                    location_conditions |= Q(
+                        **{filter_expression: value}
+                    )
+
+                queryset = queryset.filter(location_conditions)
+                continue
+
             field = filter_item["field"]
             lookup = filter_item.get("lookup", "exact")
             value = filter_item.get("value")
@@ -347,10 +376,15 @@ def execute_query_plan(query_plan, user=None):
                 else f"{field}__{lookup}"
             )
 
-            queryset = queryset.filter(
-                **{filter_expression: value}
-            )
-
+            # Apply normal filters or exclusions
+            if filter_item.get("exclude", False):
+                queryset = queryset.exclude(
+                    **{filter_expression: value}
+                )
+            else:
+                queryset = queryset.filter(
+                    **{filter_expression: value}
+                )
     # Remove duplicate consignment records caused by related-field joins
     if model_label == "sms_app.ConsignmentdetailInfo":
         queryset = queryset.distinct()

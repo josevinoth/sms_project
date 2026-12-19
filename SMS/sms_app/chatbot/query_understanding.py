@@ -651,6 +651,7 @@ def build_count_plan(model_label, question):
     # Consignment filters
     elif model_label == "sms_app.ConsignmentdetailInfo":
 
+
         # Date filters
         date_filters = extract_consignment_date_filter(question)
         filters.extend(date_filters)
@@ -756,7 +757,9 @@ def build_count_plan(model_label, question):
         "group_by": [],
         "order_by": [],
         "limit": 20
+
     }
+
 
 def build_search_plan(model_label, question):
 
@@ -1241,7 +1244,8 @@ def understand_question(question):
         "latest",
         "newest",
         "recent",
-        "most recent"
+        "most recent",
+        "filter by",
     ]
 
     is_list_question = any(
@@ -1548,6 +1552,22 @@ def understand_question(question):
                 extract_consignment_date_filter(question)
             )
 
+            # Consignment status filters
+            if "completed" in question_lower:
+                filters.append({
+                    "model": model_label,
+                    "field": "co_status__status_title",
+                    "lookup": "exact",
+                    "value": "Completed"
+                })
+
+            elif "pending" in question_lower:
+                filters.append({
+                    "model": model_label,
+                    "field": "co_status__status_title",
+                    "lookup": "exact",
+                    "value": "Work In Progress"
+                })
             # Consignor name
             consignor_match = re.search(
                 r"\b(?!(?:how|many)\b)([A-Za-z0-9&.'-]+)\s+consignor\b",
@@ -1565,8 +1585,20 @@ def understand_question(question):
                 )
 
             # Support: Brandix shipments / Brandix shipments from a date
-            if not consignor_match:
-                consignor_match = re.search(
+                if (
+                        not consignor_match
+                        and not re.search(
+                    r"\b(?:from|to|in|filter by)\s+[A-Za-z]+\b",
+                    question,
+                    re.IGNORECASE
+                )
+                        and not re.search(
+                    r"\b(?:all|completed|pending|cancelled|approved|rejected)\s+shipments?\b",
+                    question,
+                    re.IGNORECASE
+                )
+                ):
+                    consignor_match = re.search(
                     r"\b([A-Za-z0-9&.'-]+)\s+shipments?\b",
                     question,
                     re.IGNORECASE
@@ -1603,7 +1635,30 @@ def understand_question(question):
                     "lookup": "icontains",
                     "value": customer_match.group(1).strip()
                 })
+        # Location / City filter
+        location_match = re.search(
+            r"\b(?:filter by|from|to|in)\s+([A-Za-z]+)\b",
+            question,
+            re.IGNORECASE
+        )
+        if location_match:
+            city_name = location_match.group(1).strip()
 
+            filters.append({
+                "model": model_label,
+                "any_of": [
+                    {
+                        "field": "co_enquirynumber__en_fromlocaion__city__city_name",
+                        "lookup": "icontains",
+                        "value": city_name
+                    },
+                    {
+                        "field": "co_enquirynumber__en_tolocation__city__city_name",
+                        "lookup": "icontains",
+                        "value": city_name
+                    }
+                ]
+            })
         # Default sorting
         order_by = []
 

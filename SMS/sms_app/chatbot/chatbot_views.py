@@ -90,7 +90,19 @@ def resolve_followup_question(request, question):
 
     has_reference = any(
         word in question_lower.split()
-        for word in ["their", "them", "those", "these", "it", "its"]
+        for word in [
+            "their", "them", "those", "these",
+            "it", "its", "ones", "one", "there"
+        ]
+    )
+    has_filter_reference = any(
+        phrase in question_lower
+        for phrase in [
+            "filter by",
+            "in ",
+            "from ",
+            "at "
+        ]
     )
 
     has_model_keyword = any(
@@ -116,7 +128,7 @@ def resolve_followup_question(request, question):
 
     # Case 2: Follow-up does not mention the previous model.
     # Example: How many are unassigned?
-    if last_model and not has_model_keyword:
+    if last_model and (not has_model_keyword or has_filter_reference):
 
         previous_subject = CONTEXT_NAMES.get(last_model)
 
@@ -394,6 +406,7 @@ def chatbot_response(request):
         # -------------------------------------------------
 
         understanding = understand_question(question)
+        print("UNDERSTANDING RESULT:", understanding)
 
         query_plan = understanding.get("query_plan")
 
@@ -413,11 +426,31 @@ def chatbot_response(request):
 
         previous_plan = request.session.get("chatbot_last_plan")
 
-        has_reference = any(
-            word in original_question.lower().split()
-            for word in ["their", "them", "those", "these", "it", "its"]
-        )
+        question_lower = original_question.lower()
 
+        has_reference = any(
+            word in question_lower.split()
+            for word in [
+                "their", "them", "those", "these",
+                "it", "its", "ones", "one", "there"
+            ]
+        ) or any(
+            phrase in question_lower
+            for phrase in [
+                "filter by",
+                "how many of those",
+                "how many of them",
+                "count them",
+                "count those",
+                "among those",
+                "how many are there",
+            ]
+        )
+        print("HAS REFERENCE:", has_reference)
+        print("PREVIOUS OPERATION:", previous_plan.get("operation") if previous_plan else None)
+        print("CURRENT OPERATION:", query_plan.get("operation"))
+        print("PREVIOUS MODELS:", previous_plan.get("models") if previous_plan else None)
+        print("CURRENT MODELS:", query_plan.get("models"))
         if (
                 has_reference
                 and isinstance(previous_plan, dict)
@@ -425,12 +458,15 @@ def chatbot_response(request):
                 and query_plan.get("operation") == "list"
                 and previous_plan.get("models") == query_plan.get("models")
         ):
-            # Preserve the previous query conditions.
-            query_plan["filters"] = previous_plan.get("filters", [])
 
-            query_plan["filter_operator"] = previous_plan.get(
-                "filter_operator", "AND"
+            # Preserve the previous query conditions.
+            # Preserve previous filters and append new follow-up filters.
+            query_plan["filters"] = (
+                    list(previous_plan.get("filters", []))
+                    + list(query_plan.get("filters", []))
             )
+
+            query_plan["filter_operator"] = "AND"
 
             query_plan["relationships"] = previous_plan.get(
                 "relationships", []
@@ -453,45 +489,45 @@ def chatbot_response(request):
 
         # Handle count follow-ups on the previously displayed list.
         if (
-            has_reference
-            and isinstance(previous_plan, dict)
-            and previous_plan.get("operation") == "list"
-            and query_plan.get("operation") == "count"
-            and previous_plan.get("models") == query_plan.get("models")
+                has_reference
+                and isinstance(previous_plan, dict)
+                and previous_plan.get("operation") == "list"
+                and query_plan.get("operation") == "count"
+                and previous_plan.get("models") == query_plan.get("models")
         ):
-            previous_result = execute_query_plan(
-                previous_plan,
-                user=request.user
+            # Preserve the previous query filters
+            query_plan["filters"] = list(
+                previous_plan.get("filters", [])
             )
+            # Add previous list filters to the count query
+            followup_filters = list(query_plan.get("filters", []))
 
-            if previous_result.get("success"):
-                previous_records = previous_result.get("results", [])
+            if has_reference and isinstance(previous_plan, dict):
+                previous_filters = previous_plan.get("filters", [])
 
-                followup_filters = query_plan.get("filters", [])
+                query_plan["filters"] = list(followup_filters)
 
-                matching_records = previous_records
+                for previous_filter in previous_filters:
+                    if previous_filter not in query_plan["filters"]:
+                        query_plan["filters"].append(previous_filter)
+            # Exclude Completed shipments
+            if (
+                    query_plan["models"][0] == "sms_app.ConsignmentdetailInfo"
+                    and "pending" in original_question.lower()
+            ):
+                query_plan["filters"].append({
+                    "model": "sms_app.ConsignmentdetailInfo",
+                    "field": "co_status__status_title",
+                    "lookup": "exact",
+                    "value": "Work In Progress"
+                })
+            query_plan["filter_operator"] = "AND"
 
-                for condition in followup_filters:
-                    field = condition.get("field")
-                    lookup = condition.get("lookup", "exact")
-                    value = condition.get("value")
-
-                    if lookup == "exact":
-                        matching_records = [
-                            record for record in matching_records
-                            if str(record.get(field, "")).strip().lower()
-                            == str(value).strip().lower()
-                        ]
-
-                query_plan["_followup_count"] = len(matching_records)
-
-                print(
-                    "FOLLOW-UP COUNT APPLIED:",
-                    query_plan["_followup_count"]
-                )
-
-        print("GENERATED QUERY PLAN:", query_plan)
-
+            print("COMBINED COUNT PLAN:", query_plan)
+            print("PREVIOUS LIST PLAN:", previous_plan)
+            print("FOLLOW-UP QUESTION:", original_question)
+            print("HAS REFERENCE:", has_reference)
+            print("FINAL COUNT PLAN:", query_plan)
         # -------------------------------------------------
         # 5. Execute database query
         # -------------------------------------------------
@@ -522,19 +558,36 @@ def chatbot_response(request):
                     "Please try asking in a different way."
                 )
             })
-
         # -------------------------------------------------
         # 6. Save conversation context
         # -------------------------------------------------
 
-        # Preserve the previous list context after a count follow-up.
-        if not (
+        # Preserve and update previous list context after a count follow-up.
+        if (
                 has_reference
                 and isinstance(previous_plan, dict)
                 and previous_plan.get("operation") == "list"
                 and query_plan.get("operation") == "count"
                 and previous_plan.get("models") == query_plan.get("models")
+                and database_result.get("success")
         ):
+            updated_plan = previous_plan.copy()
+
+            updated_plan["filters"] = list(
+                query_plan.get("filters", [])
+            )
+
+            updated_plan["filter_operator"] = query_plan.get(
+                "filter_operator", "AND"
+            )
+
+            request.session["chatbot_last_model"] = (
+                database_result.get("model")
+            )
+
+            request.session["chatbot_last_plan"] = updated_plan
+
+        else:
             request.session["chatbot_last_model"] = (
                 database_result.get("model")
             )
@@ -719,7 +772,33 @@ def chatbot_response(request):
                     and "consignor" in question.lower()
             ):
                 answer = f"There are {count} matching consignor shipments."
+            elif (
+                    model_name == "ConsignmentdetailInfo"
+                    and has_reference
+                    and any(term in original_question.lower() for term in [
+                "pending", "not completed"
+            ])
+            ):
+                location_name = None
 
+                for filter_item in query_plan.get("filters", []):
+                    if filter_item.get("any_of"):
+                        for location_filter in filter_item["any_of"]:
+                            if "city__city_name" in location_filter.get("field", ""):
+                                location_name = location_filter.get("value")
+                                break
+
+                    if location_name:
+                        break
+
+                if location_name:
+                    answer = (
+                        f"There are {count:,} pending shipments from {location_name}."
+                    )
+                else:
+                    answer = (
+                        f"There are {count:,} pending shipments matching your previous search."
+                    )
             elif (
                     model_name == "AssetInfo"
                     and "unassigned" in question.lower()
@@ -737,6 +816,36 @@ def chatbot_response(request):
                     and "active" in question.lower()
             ):
                 answer = f"There are {count} active vehicles."
+            elif (
+                    model_name == "ConsignmentdetailInfo"
+                    and has_reference
+                    and previous_plan.get("operation") == "list"
+            ):
+                filters = previous_plan.get("filters", [])
+
+                location_name = None
+                is_pending = False
+
+                for filter_item in filters:
+                    if filter_item.get("any_of"):
+                        for location_filter in filter_item["any_of"]:
+                            if "city__city_name" in location_filter.get("field", ""):
+                                location_name = location_filter.get("value")
+
+                    if (
+                            filter_item.get("field") == "co_status__status_title"
+                            and filter_item.get("value") == "Work In Progress"
+                    ):
+                        is_pending = True
+
+                if location_name and is_pending:
+                    answer = f"There are {count:,} pending shipments from {location_name}."
+                elif is_pending:
+                    answer = f"There are {count:,} pending shipments matching your previous search."
+                elif location_name:
+                    answer = f"There are {count:,} shipments from {location_name}."
+                else:
+                    answer = f"There are {count:,} matching consignment shipments."
             else:
                 answer = f"There are {count} {readable_name} in the database."
         # -------------------------------------------------

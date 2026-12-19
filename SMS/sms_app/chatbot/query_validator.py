@@ -172,6 +172,9 @@ def validate_field(model, field_name):
         "sms_app.ConsignmentdetailInfo": [
             "cg_consignmentnumber__cg_consigner__consigner_name",
             "co_customer__cu_name",
+            "co_status__status_title",
+            "co_enquirynumber__en_fromlocaion__city__city_name",
+            "co_enquirynumber__en_tolocation__city__city_name",
         ],
     }
 
@@ -333,6 +336,7 @@ def validate_query_plan(query_plan, user=None):
                 if not is_valid:
                     errors.append(error)
 
+
     # -------------------------------------------------
     # 4. Validate filters
     # -------------------------------------------------
@@ -348,7 +352,6 @@ def validate_query_plan(query_plan, user=None):
 
         if filter_operator not in ["AND", "OR"]:
             errors.append("Invalid filter operator.")
-
         else:
             plan["filter_operator"] = filter_operator
 
@@ -363,8 +366,6 @@ def validate_query_plan(query_plan, user=None):
                 continue
 
             model_label = filter_item.get("model")
-            field_name = filter_item.get("field")
-            lookup = filter_item.get("lookup", "exact")
 
             if model_label not in valid_models:
                 errors.append(
@@ -372,13 +373,55 @@ def validate_query_plan(query_plan, user=None):
                 )
                 continue
 
+            model = valid_models[model_label]
+
+            # Validate nested OR conditions
+            if "any_of" in filter_item:
+
+                any_of = filter_item.get("any_of")
+
+                if not isinstance(any_of, list) or not any_of:
+                    errors.append(
+                        "any_of must be a non-empty list."
+                    )
+                    continue
+
+                for condition in any_of:
+
+                    if not isinstance(condition, dict):
+                        errors.append(
+                            "Each any_of condition must be a dictionary."
+                        )
+                        continue
+
+                    field_name = condition.get("field")
+                    lookup = condition.get("lookup", "exact")
+
+                    if lookup not in ALLOWED_LOOKUPS:
+                        errors.append(
+                            f"Invalid filter lookup: {lookup}"
+                        )
+                        continue
+
+                    is_valid, error = validate_field(
+                        model,
+                        field_name
+                    )
+
+                    if not is_valid:
+                        errors.append(error)
+
+                continue
+
+            # Validate normal filters
+            field_name = filter_item.get("field")
+            lookup = filter_item.get("lookup", "exact")
+
             if lookup not in ALLOWED_LOOKUPS:
                 errors.append(
                     f"Invalid filter lookup: {lookup}"
                 )
                 continue
-
-            model = valid_models[model_label]
 
             is_valid, error = validate_field(
                 model,
@@ -518,3 +561,4 @@ def validate_query_plan(query_plan, user=None):
         "errors": errors,
         "sanitized_plan": plan if not errors else None
     }
+
