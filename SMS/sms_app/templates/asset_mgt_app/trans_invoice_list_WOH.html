@@ -105,7 +105,7 @@
 
         <tbody>
             {% for trip in trans_invoice_list %}
-            <tr data-unit="{{ trip.tr_enquirynumber.en_plant_code|default:trip.tr_enquirynumber.en_sub_customer.cu_name|default:'' }}">
+            <tr data-unit="{% if trip.tr_enquirynumber.en_plant_code %}{{ trip.tr_enquirynumber.en_plant_code }}{% elif trip.tr_enquirynumber.en_sub_customer %}{{ trip.tr_enquirynumber.en_sub_customer.cu_name }}{% endif %}">
 
                 <!-- Select -->
                 <td class="text-center">
