@@ -887,7 +887,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         max_length = len(cell.value)
                 except:
                     pass
-            ws.column_dimensions[column].width = (max_length + 2)
+            ws.column_dimensions[column].width = max(max_length + 4, 20)
 
 
 
