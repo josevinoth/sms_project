@@ -192,7 +192,7 @@ def dispatch_add(request, dispatch_id=0):
                         ps.status = 'Dispatched'
                         ps.save()
                         GoodsPartialDispatchInfo.objects.filter(
-                            pd_dispatch_info=dispatch, pd_goods_id=ps.goods_id
+                            pd_dispatch_info=instance, pd_goods_id=ps.goods_id
                         ).update(
                             pd_dispatch_qty=ps.dispatch_qty if ps.dispatch_qty is not None else (ps.goods.wh_goods_pieces or 0),
                             pd_goods_weight=ps.dispatch_weight if ps.dispatch_weight is not None else (ps.goods.wh_goods_weight or 0),
