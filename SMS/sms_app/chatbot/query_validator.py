@@ -142,6 +142,7 @@ def validate_field(model, field_name):
         "sms_app.TripdetailInfo": [
             "tr_operational_status__status",
             "tc_financestatus__status",
+            "tr_vehiclesource__ow_ownership",
         ],
 
         "sms_app.VehiclemasterInfo": [
@@ -372,13 +373,55 @@ def validate_query_plan(query_plan, user=None):
                 )
                 continue
 
+            model = valid_models[model_label]
+
+            # Validate nested OR conditions
+            if "any_of" in filter_item:
+
+                any_of = filter_item.get("any_of")
+
+                if not isinstance(any_of, list) or not any_of:
+                    errors.append(
+                        "any_of must be a non-empty list."
+                    )
+                    continue
+
+                for condition in any_of:
+
+                    if not isinstance(condition, dict):
+                        errors.append(
+                            "Each any_of condition must be a dictionary."
+                        )
+                        continue
+
+                    field_name = condition.get("field")
+                    lookup = condition.get("lookup", "exact")
+
+                    if lookup not in ALLOWED_LOOKUPS:
+                        errors.append(
+                            f"Invalid filter lookup: {lookup}"
+                        )
+                        continue
+
+                    is_valid, error = validate_field(
+                        model,
+                        field_name
+                    )
+
+                    if not is_valid:
+                        errors.append(error)
+
+                continue
+
+            # Validate normal filters
+            field_name = filter_item.get("field")
+            lookup = filter_item.get("lookup", "exact")
+
             if lookup not in ALLOWED_LOOKUPS:
                 errors.append(
                     f"Invalid filter lookup: {lookup}"
                 )
                 continue
-
-            model = valid_models[model_label]
 
             is_valid, error = validate_field(
                 model,

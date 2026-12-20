@@ -338,6 +338,18 @@ def handle_ams_query(message, is_staff=False):
     if count_reply:
         return count_reply
 
+    # General asset list queries - allow dynamic database pipeline
+    if "asset" in message_lower and any(
+            word in message_lower
+            for word in ["show", "list", "display", "latest", "recent"]
+    ):
+        if not is_staff:
+            return (
+                "Sorry, you do not have permission to view "
+                "individual asset records."
+            )
+
+        return None
     return (
         "AMS (Asset Management System) manages asset records, "
         "asset assignments and servicing information."

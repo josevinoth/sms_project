@@ -14,14 +14,21 @@ from sms_app.models import (
 # CONSIGNMENT QUERYSET
 # --------------------------------------------------
 
-def get_consignment_queryset():
-    return ConsignmentdetailInfo.objects.select_related(
+def get_consignment_queryset(context=None):
+    queryset = ConsignmentdetailInfo.objects.select_related(
         "co_customer",
         "co_status",
         "co_fromlocaion",
         "co_tolocation",
         "co_enquirynumber",
     )
+
+    if context and context.get("plant"):
+        queryset = queryset.filter(
+            co_enquirynumber__en_plant_code__icontains=context["plant"]
+        )
+
+    return queryset
 
 
 # --------------------------------------------------
@@ -64,9 +71,11 @@ def get_sms_general_info():
 # COUNT RECORDS
 # --------------------------------------------------
 
-def get_sms_count_reply(message):
+
+def get_sms_count_reply(message, context=None):
 
     message = message.lower()
+    context = context or {}
 
     if "enquiry" in message or "enquiries" in message:
         count = EnquirynoteInfo.objects.count()
@@ -76,10 +85,10 @@ def get_sms_count_reply(message):
         count = ConsignmentgoodsInfo.objects.count()
         return f"Total consignment goods records: {count}."
 
-    count = ConsignmentdetailInfo.objects.count()
+    queryset = get_consignment_queryset(context)
+    count = queryset.count()
 
-    return f"Total consignment records: {count}."
-
+    return f"Total matching consignment records: {count}."
 
 # --------------------------------------------------
 # EXTRACT RECORD NUMBER
@@ -111,7 +120,7 @@ def extract_record_number(message):
 # SEARCH CONSIGNMENT
 # --------------------------------------------------
 
-def search_consignment(message, is_staff=False):
+def search_consignment(message, is_staff=False, context=None):
 
     if not is_staff:
         return (
@@ -123,8 +132,7 @@ def search_consignment(message, is_staff=False):
 
     if not number:
         return "Please provide a consignment number to search."
-
-    record = get_consignment_queryset().filter(
+    record=get_consignment_queryset(context).filter(
         co_consignmentnumber__iexact=number
     ).first()
 
@@ -367,21 +375,28 @@ def get_consignment_count_by_status(status):
 # MAIN SMS HANDLER
 # --------------------------------------------------
 
-def handle_sms_query(message, is_staff=False):
+def handle_sms_query(message, is_staff=False, context=None, conversation=None):
 
     # IMPORTANT: Initialize before using message_lower
     message_lower = message.lower().strip()
 
-    print("SMS QUERY RECEIVED:", message_lower)
+    if context is None:
+        context = {}
 
-    if not is_sms_query(message_lower):
+    # Detect Brandix filter
+    if "brandix" in message_lower:
+        context["plant"] = "Brandix"
+    print("SMS MESSAGE:", message_lower)
+    print("SMS CONTEXT BEFORE SAVE:", context)
+    print("CONVERSATION ID:", conversation.id if conversation else None)
+
+    if context is not None and conversation:
+        conversation.context = context
+        conversation.save(update_fields=["context"])
+        print("SAVED CONTEXT:", conversation.context)
+
+    if not is_sms_query(message_lower) and not context:
         return None
-
-    # General SMS count questions
-    count_reply = get_sms_count_reply(message_lower)
-
-    if count_reply:
-        return count_reply
 
     # General SMS information
     if any(word in message_lower for word in [
@@ -423,6 +438,19 @@ def handle_sms_query(message, is_staff=False):
         "search enquiry",
     ]):
         return search_enquiry(message, is_staff)
+    # Plant-wise shipment search
+    if (
+            context.get("plant")
+            and any(word in message_lower for word in ["show", "list", "find", "display"])
+            and any(word in message_lower for word in ["shipment", "consignment"])
+    ):
+        queryset = get_consignment_queryset(context)
+        count = queryset.count()
+
+        return (
+            f"Brandix Shipments Found: {count}\n"
+            "Use a follow-up question to filter these shipments further."
+        )
 
     # Customer-wise consignment search and count
     if (
@@ -448,7 +476,12 @@ def handle_sms_query(message, is_staff=False):
         "find consignment",
         "search consignment",
     ]):
-        return search_consignment(message, is_staff)
+        return search_consignment(
+            message,
+            is_staff,
+            context=context
+        )
+
 
     # General record counts
     if any(word in message_lower for word in [
@@ -456,10 +489,11 @@ def handle_sms_query(message, is_staff=False):
         "total",
         "count",
     ]):
-        return get_sms_count_reply(message)
+        return get_sms_count_reply(message, context=context)
 
     return (
         "I can help with shipment information, consignment details, "
         "consignment goods, enquiry records and shipment status. "
         "Please ask a specific question."
     )
+

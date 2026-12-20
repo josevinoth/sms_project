@@ -1,4 +1,3 @@
-
 console.log("MY BVM SCRIPT CHECK 123");
 console.log("BVM UPDATED SCRIPT LOADED - VERSION 2");
 
@@ -44,24 +43,90 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     // Add message to chat
-    function addMessage(message, type) {
+function addMessage(message, type, exportData = null) {
 
-        const div = document.createElement("div");
+    const div = document.createElement("div");
 
-        console.log("BVM addMessage CALLED:", message);
+    console.log("BVM addMessage CALLED:", message);
 
-        div.className = "message " + type;
+    div.className = "message " + type;
+    function addExportButton() {
 
-        const urlRegex = /(Excel|PDF) URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)|URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)/gi;
+    if (
+        type !== "bot-message" ||
+        !exportData ||
+        !exportData.headers ||
+        !exportData.rows ||
+        exportData.rows.length === 0
+    ) {
+        return;
+    }
+
+    const exportButton = document.createElement("button");
+
+    exportButton.type = "button";
+    exportButton.className = "chatbot-export-btn";
+    exportButton.textContent = "📥 Export CSV";
+
+    exportButton.addEventListener("click", function () {
+
+        const escapeCSV = value => {
+            let text = String(value ?? "");
+
+            // Prevent spreadsheet formula injection
+            if (/^[=+\-@\t\r]/.test(text)) {
+                text = "'" + text;
+            }
+
+            return '"' + text.replace(/"/g, '""') + '"';
+        };
+
+        const csvRows = [
+            exportData.headers,
+            ...exportData.rows
+        ];
+
+        const csvContent = "\uFEFF" +
+            csvRows.map(row =>
+                row.map(escapeCSV).join(",")
+            ).join("\r\n");
+
+        const blob = new Blob(
+            [csvContent],
+            { type: "text/csv;charset=utf-8;" }
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = "latest_trips.csv";
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        URL.revokeObjectURL(url);
+    });
+
+    div.appendChild(exportButton);
+}
+
+    const urlRegex = /(Excel|PDF) URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)|URL:\s*(https?:\/\/[^\s]+|\/[^\s]+)/gi;
+
+    function appendTextWithLinks(container, text) {
 
         let lastIndex = 0;
         let match;
 
-        while ((match = urlRegex.exec(message)) !== null) {
+        urlRegex.lastIndex = 0;
 
-            div.appendChild(
+        while ((match = urlRegex.exec(text)) !== null) {
+
+            container.appendChild(
                 document.createTextNode(
-                    message.substring(lastIndex, match.index)
+                    text.substring(lastIndex, match.index)
                 )
             );
 
@@ -76,20 +141,162 @@ document.addEventListener("DOMContentLoaded", function () {
             link.target = "_blank";
             link.rel = "noopener noreferrer";
 
-            div.appendChild(link);
+            container.appendChild(link);
 
             lastIndex = urlRegex.lastIndex;
         }
 
-        div.appendChild(
-            document.createTextNode(
-                message.substring(lastIndex)
-            )
+        container.appendChild(
+            document.createTextNode(text.substring(lastIndex))
         );
-
-        chatBody.appendChild(div);
-        chatBody.scrollTop = chatBody.scrollHeight;
     }
+
+    function createTable(headers, rows) {
+
+        const table = document.createElement("table");
+        table.className = "chatbot-table";
+
+        const thead = document.createElement("thead");
+        const tbody = document.createElement("tbody");
+
+        const headerRow = document.createElement("tr");
+
+        headers.forEach(header => {
+            const th = document.createElement("th");
+            th.textContent = header;
+            headerRow.appendChild(th);
+        });
+
+        thead.appendChild(headerRow);
+
+        rows.forEach(values => {
+
+            const row = document.createElement("tr");
+
+            values.forEach(value => {
+                const td = document.createElement("td");
+                td.textContent = value.trim().replace(/\\\|/g, "|");
+                row.appendChild(td);
+            });
+
+            tbody.appendChild(row);
+        });
+
+        table.appendChild(thead);
+        table.appendChild(tbody);
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "chatbot-table-wrapper";
+        wrapper.appendChild(table);
+
+        div.appendChild(wrapper);
+    }
+
+    // Detect numbered trip records
+    const tripRegex =
+        /(\d+)\.\s+Trip Number:\s*(.*?)\s+Driver:\s*(.*?)\s+Vehicle:\s*(.*?)\s+Departure Date:\s*(.*?)\s+From:\s*(.*?)\s+To:\s*(.*?)(?=\s+\d+\.\s+Trip Number:|$)/gs;
+
+    const tripMatches = [...message.matchAll(tripRegex)];
+
+    if (tripMatches.length > 0) {
+
+        const firstTripIndex = tripMatches[0].index;
+
+        const heading = message.substring(0, firstTripIndex).trim();
+
+        if (heading) {
+            appendTextWithLinks(div, heading + "\n");
+        }
+
+        const headers = [
+            "S.No.",
+            "Trip Number",
+            "Driver",
+            "Vehicle",
+            "Departure Date",
+            "From",
+            "To"
+        ];
+
+        const rows = tripMatches.map(match => [
+            match[1],
+            match[2],
+            match[3],
+            match[4],
+            match[5],
+            match[6],
+            match[7].trim()
+        ]);
+
+        createTable(headers, rows);
+
+addExportButton();
+
+chatBody.appendChild(div);
+        chatBody.scrollTop = chatBody.scrollHeight;
+
+        return;
+    }
+
+    // Existing Markdown table handling
+    const lines = message.split("\n");
+
+    let i = 0;
+
+    while (i < lines.length) {
+
+        if (
+            lines[i].trim().startsWith("|") &&
+            i + 1 < lines.length &&
+            /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1])
+        ) {
+
+            const headers = lines[i]
+                .trim()
+                .replace(/^\|/, "")
+                .replace(/\|$/, "")
+                .split("|")
+                .map(header => header.trim());
+
+            const rows = [];
+
+            i += 2;
+
+            while (
+                i < lines.length &&
+                lines[i].trim().startsWith("|")
+            ) {
+
+                const values = lines[i]
+                    .trim()
+                    .replace(/^\|/, "")
+                    .replace(/\|$/, "")
+                    .split("|")
+                    .map(value => value.trim());
+
+                rows.push(values);
+
+                i++;
+            }
+
+            createTable(headers, rows);
+
+        } else {
+
+            appendTextWithLinks(
+                div,
+                lines[i] + (i < lines.length - 1 ? "\n" : "")
+            );
+
+            i++;
+        }
+    }
+
+    addExportButton();
+
+chatBody.appendChild(div);
+chatBody.scrollTop = chatBody.scrollHeight;
+}
 
     // Load previous chat history from database
     async function loadChatHistory() {
@@ -449,9 +656,10 @@ chatBody.addEventListener("click", function (event) {
             }
 
             addMessage(
-                data.reply || "No response received.",
-                "bot-message"
-            );
+    data.reply || "No response received.",
+    "bot-message",
+    data.export_data
+);
 
         } catch (error) {
 
