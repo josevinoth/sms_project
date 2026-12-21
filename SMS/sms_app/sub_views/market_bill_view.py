@@ -992,11 +992,28 @@ def market_bill_export_tally(request):
     from_date = request.GET.get('from_date', '')
     to_date = request.GET.get('to_date', '')
 
-    bills = MarketBillInfo.objects.all().order_by('mb_bill_date')
-    if from_date:
-        bills = bills.filter(mb_bill_date__gte=from_date)
-    if to_date:
-        bills = bills.filter(mb_bill_date__lte=to_date)
+    bills_qs = MarketBillInfo.objects.all().order_by('mb_bill_date')
+    matching_trip_ids = None
+    if not from_date and not to_date:
+        bills = bills_qs
+    else:
+        trip_filter = TripdetailInfo.objects.all()
+        if from_date:
+            trip_filter = trip_filter.filter(tr_reporteddate__date__gte=from_date)
+        if to_date:
+            trip_filter = trip_filter.filter(tr_reporteddate__date__lte=to_date)
+        matching_trip_ids = set(trip_filter.values_list('id', flat=True))
+
+        bills = []
+        for bill in bills_qs:
+            if not bill.mb_selected_trips:
+                continue
+            try:
+                bill_trip_ids = [int(tid.strip()) for tid in bill.mb_selected_trips.split(',') if tid.strip()]
+            except ValueError:
+                continue
+            if any(tid in matching_trip_ids for tid in bill_trip_ids):
+                bills.append(bill)
 
     wb = Workbook()
     ws = wb.active
@@ -1026,6 +1043,9 @@ def market_bill_export_tally(request):
             except ValueError:
                 pass
         
+        if matching_trip_ids is not None:
+            trip_ids = [tid for tid in trip_ids if tid in matching_trip_ids]
+
         trips = TripdetailInfo.objects.filter(id__in=trip_ids).select_related('tr_enquirynumber')
         
         # Calculate Financial Year and Month for Voucher Number
