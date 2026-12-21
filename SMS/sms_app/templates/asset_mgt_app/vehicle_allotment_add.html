@@ -815,17 +815,20 @@ function setDateFieldValue(selector, value) {
 }
 
 	$(document).ready(function () {
-		document.getElementById("va_updated_by").value = '{{user_id}}';
-		document.getElementById("va_enquirynumber").value = '{{enquiry_num_id}}';
+		var elUpdatedBy = document.getElementById("va_updated_by");
+		if (elUpdatedBy) elUpdatedBy.value = '{{user_id}}';
+		var elEnqNum = document.getElementById("va_enquirynumber");
+		if (elEnqNum) elEnqNum.value = '{{enquiry_num_id}}';
 		
-		var vehicle_type = document.getElementById("va_vehicletype").value;
-		if (vehicle_type == "") {
-			document.getElementById("va_vehicletype").value = '{{vehicle_type_requested}}';
+		var elVehType = document.getElementById("va_vehicletype");
+		if (elVehType && elVehType.value == "") {
+			elVehType.value = '{{vehicle_type_requested}}';
 		}
 
-		market_vehicle_enable_disable();
+		if (typeof market_vehicle_enable_disable === 'function') {
+			market_vehicle_enable_disable();
+		}
 		loadAvailableVehicleNumbers(); // Ensure list is loaded on start if values exist
-
 	});
 
 </script>
@@ -1130,6 +1133,10 @@ function setDateFieldValue(selector, value) {
 				return;
 			}
 
+			const dropdown = $("#va_vehiclenumber");
+			const currentVal = dropdown.val() || currentVehicleId;
+			dropdown.empty().append('<option value="">Loading vehicles...</option>').prop('disabled', true).trigger('change.select2');
+
 			$.ajax({
 				url: "{% url 'load_vehicle_number' %}",
 				data: {
@@ -1139,8 +1146,6 @@ function setDateFieldValue(selector, value) {
 					current_vehicle_id: currentVehicleId
 				},
 				success: function(data) {
-					const dropdown = $("#va_vehiclenumber");
-					const currentVal = dropdown.val() || currentVehicleId;
 					dropdown.empty();
 					dropdown.append(`<option value="">--Select--</option>`);
 					
@@ -1152,10 +1157,13 @@ function setDateFieldValue(selector, value) {
 						dropdown.append(`<option value="${ids[i]}" ${isSelected}>${numbers[i]}</option>`);
 					}
 
-					$('#va_vehiclenumber').removeClass('disable_a_href');
+					$('#va_vehiclenumber').prop('disabled', false).removeClass('disable_a_href');
 					dropdown.trigger('change.select2');
 
 					renderNearestPills(data.nearest_vehicles, data.from_location_name);
+				},
+				error: function() {
+					dropdown.empty().append('<option value="">--Select--</option>').prop('disabled', false).trigger('change.select2');
 				}
 			});
 		}
