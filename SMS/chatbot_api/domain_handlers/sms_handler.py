@@ -1,12 +1,13 @@
 
 import re
 
-from django.db.models import Count
-
+from django.db.models import Count, Q
 from sms_app.models import (
     ConsignmentdetailInfo,
     ConsignmentgoodsInfo,
     EnquirynoteInfo,
+    SalesInfo,
+    CustomerInfo,
 )
 
 
@@ -50,6 +51,10 @@ def is_sms_query(message):
         "goods details",
         "goods information",
         "find goods",
+        "sales",
+        "sale",
+        "customer",
+        "customers",
     ]
 
     return any(keyword in message.lower() for keyword in keywords)
@@ -90,6 +95,121 @@ def get_sms_count_reply(message, context=None):
 
     return f"Total matching consignment records: {count}."
 
+# --------------------------------------------------
+# SALES COUNT
+# --------------------------------------------------
+
+def get_sales_count_reply(message):
+
+    message_lower = message.lower()
+
+    queryset = SalesInfo.objects.select_related(
+        "s_customer_name",
+        "s_status",
+    )
+
+    # Count sales by status
+    if "status" in message_lower:
+        statuses = (
+            queryset.values("s_status__status")
+            .annotate(total=Count("id"))
+            .order_by("s_status__status")
+        )
+
+        if not statuses.exists():
+            return "No sales status records found."
+
+        results = ["Sales Status Summary:"]
+
+        for item in statuses:
+            status = item["s_status__status"] or "Not Assigned"
+            results.append(f"{status}: {item['total']}")
+
+        return "\n".join(results)
+
+    return f"Total sales records: {queryset.count()}."
+
+def search_sales(message, is_staff=False):
+
+    if not is_staff:
+        return "Access restricted. Only Admin users can search individual sales details."
+
+    match = re.search(
+        r"(?:search|find|show|get)\s+(?:sale|sales)\s+(?:number\s+|no\.?\s*)?([A-Za-z0-9_-]+)",
+        message,
+        re.IGNORECASE
+    )
+
+    if not match:
+        return "Please provide a sales number to search."
+
+    sale_number = match.group(1).strip()
+
+    record = SalesInfo.objects.select_related(
+        "s_customer_name",
+        "s_status"
+    ).filter(
+        s_sale_number__iexact=sale_number
+    ).first()
+
+    if not record:
+        return f"No sales record found for {sale_number}."
+
+    return (
+        f"Sales Number: {record.s_sale_number or 'N/A'}\n"
+        f"Customer: {record.s_customer_name or record.s_customer_new_name or 'N/A'}\n"
+        f"Status: {record.s_status or 'N/A'}\n"
+        f"Contact Person: {record.s_Person_name or 'N/A'}\n"
+        f"Department: {record.s_department or 'N/A'}\n"
+        f"Designation: {record.s_designation or 'N/A'}\n"
+        f"Created At: {record.s_created_at or 'N/A'}\n"
+        f"Expected Revenue: {record.s_expected_revenue or 'N/A'}"
+    )
+
+# --------------------------------------------------
+# CUSTOMER COUNT
+# --------------------------------------------------
+
+def get_customer_count_reply():
+
+    total = CustomerInfo.objects.count()
+
+    return f"Total registered customers: {total}."
+
+def search_customer(message, is_staff=False):
+
+    if not is_staff:
+        return "Access restricted. Only Admin users can search individual customer details."
+
+    match = re.search(
+        r"(?:search|find|show|get)\s+(?:customer\s+)?(.+?)(?:\s+details)?$",
+        message,
+        re.IGNORECASE
+    )
+
+    if not match:
+        return "Please provide a customer name or customer code."
+
+    search_term = match.group(1).strip(" ?.")
+
+    record = CustomerInfo.objects.filter(
+        Q(cu_name__icontains=search_term) |
+        Q(cu_customercode__icontains=search_term)
+    ).first()
+
+    if not record:
+        return f"No customer found matching '{search_term}'."
+
+    return (
+        f"Customer Name: {record.cu_name or 'N/A'}\n"
+        f"Customer Code: {record.cu_customercode or 'N/A'}\n"
+        f"Customer Type: {record.cu_type or 'N/A'}\n"
+        f"Contact Person: {record.cu_customerperson or 'N/A'}\n"
+        f"Designation: {record.cu_designation or 'N/A'}\n"
+        f"Contact Number: {record.cu_contactno or 'N/A'}\n"
+        f"Email: {record.cu_email or 'N/A'}\n"
+        f"Address: {record.cu_address or 'N/A'}"
+    )
 # --------------------------------------------------
 # EXTRACT RECORD NUMBER
 # --------------------------------------------------
@@ -482,7 +602,35 @@ def handle_sms_query(message, is_staff=False, context=None, conversation=None):
             context=context
         )
 
+    # Sales search, count and status summary
+    if "sales" in message_lower or "sale" in message_lower:
 
+        # Individual sales search
+        if any(word in message_lower for word in [
+            "search", "find", "show", "get",
+        ]):
+            return search_sales(message, is_staff)
+
+        # Sales count and status summary
+        if any(word in message_lower for word in [
+            "how many", "total", "count", "status", "summary",
+        ]):
+            return get_sales_count_reply(message)
+
+    # Customer search and count
+    if "customer" in message_lower:
+
+        # Individual customer search
+        if any(word in message_lower for word in [
+            "search", "find", "show", "get",
+        ]):
+            return search_customer(message, is_staff)
+
+        # Customer count
+        if any(word in message_lower for word in [
+            "how many", "total", "count", "registered",
+        ]):
+            return get_customer_count_reply()
     # General record counts
     if any(word in message_lower for word in [
         "how many",

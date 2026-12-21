@@ -59,6 +59,16 @@ from chatbot_api.models import ChatHistory
 from django.views.decorators.http import require_GET
 from .models import ChatHistory, ChatConversation, ChatbotUsageLog
 
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load environment variables from the project root .env file
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
+OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "60"))
 # All supported domains
 DOMAIN_NAMES = {
     "ams": "Asset Management System",
@@ -94,6 +104,69 @@ DOMAIN_FAQS = {
         "transport": "Ask me about trips, vehicles, drivers, allocations and settlements.",
 },
 }
+
+def get_ollama_fallback(domain):
+    """
+    Return module-specific help when Ollama is unavailable.
+    """
+
+    fallback_messages = {
+        "ams": (
+            "I can help you with the Asset Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many assets are available?\n"
+            "• Show vendor information.\n"
+            "• How many customers are registered?"
+        ),
+
+        "ems": (
+            "I can help you with the Employee Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many employees are there?\n"
+            "• Search for an employee.\n"
+            "• Show department-wise employee counts."
+        ),
+
+        "fms": (
+            "I can help you with the Finance Management System.\n\n"
+            "You can ask questions about finance-related operations."
+        ),
+
+        "pms": (
+            "I can help you with the Packaging Management System.\n\n"
+            "You can ask questions about packaging management operations."
+        ),
+
+        "tms": (
+            "I can help you with the Transport Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• Show the latest trips.\n"
+            "• Find vehicle information.\n"
+            "• Show pending PODs."
+        ),
+
+        "wms": (
+            "I can help you with the Warehouse Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many warehouse goods are available?\n"
+            "• Show gate-in records.\n"
+            "• Show dispatch information."
+        ),
+
+        "sms": (
+            "I can help you with the Sales Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many sales records are there?\n"
+            "• Show sales status summary.\n"
+            "• How many customers are registered?"
+        )
+    }
+
+    return fallback_messages.get(
+        domain,
+        "The AI assistant is temporarily unavailable. "
+        "Please try again later."
+    )
 
 # Ollama AI response with conversation memory
 def get_ollama_reply(message, domain, history=None):
@@ -156,10 +229,9 @@ def get_ollama_reply(message, domain, history=None):
     try:
 
         response = requests.post(
-            "http://localhost:11434/api/chat",
-
+            f"{OLLAMA_URL}/api/chat",
             json={
-                "model": "qwen2.5:1.5b",
+                "model": OLLAMA_MODEL,
                 "messages": messages,
                 "stream": False,
                 "keep_alive": "10m",
@@ -171,32 +243,24 @@ def get_ollama_reply(message, domain, history=None):
                 }
             },
 
-            timeout=120
+            timeout=OLLAMA_TIMEOUT
         )
 
         response.raise_for_status()
-
         result = response.json()
-
         return result["message"]["content"].strip()
 
     except requests.exceptions.Timeout:
-
         print("Ollama Timeout Error")
-
-        return "The AI assistant is taking longer than expected. Please try again."
+        return get_ollama_fallback(domain)
 
     except requests.exceptions.ConnectionError:
-
         print("Ollama Connection Error")
-
-        return "Unable to connect to Ollama. Please check whether it is running."
+        return get_ollama_fallback(domain)
 
     except requests.exceptions.RequestException as error:
-
-        print("Ollama Error:", error)
-
-        return "The AI assistant encountered an error. Please try again."
+        print("Ollama Request Error:", error)
+        return get_ollama_fallback(domain)
 
 
 # Normalize domain names
@@ -661,8 +725,7 @@ def chatbot_response(request):
             message,
             is_staff=is_staff,
             request=request,
-            conversation=conversation
-            request=request,
+            conversation=conversation,
             export_data=export_data
         )
         # Track chatbot response status
