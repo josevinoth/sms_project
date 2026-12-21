@@ -531,11 +531,14 @@ def get_branch_filter_q(branch_val):
         b_code = 'HYD'
     else:
         b_code = s_val.upper()
+    no_cnote = (
+        Q(tr_consignmentnumber__isnull=True) |
+        Q(tr_consignmentnumber__co_consignmentnumber__isnull=True) |
+        Q(tr_consignmentnumber__co_consignmentnumber='')
+    )
     return (
         Q(tr_consignmentnumber__co_consignmentnumber__icontains=b_code) |
-        Q(tr_tripnumber__icontains=f"_{b_code}_") |
-        Q(tr_tripnumber__icontains=b_code) |
-        Q(tr_enquirynumber__en_customername__cu_name__icontains=b_code)
+        (no_cnote & (Q(tr_tripnumber__icontains=f"_{b_code}_") | Q(tr_tripnumber__icontains=b_code)))
     )
 
 
@@ -557,7 +560,7 @@ def get_trip_branch_display(trip, default=""):
     elif isinstance(trip, dict):
         trip_str = str(trip.get('tr_tripnumber') or '').upper()
 
-    ref = f"{cnote_str} {trip_str}"
+    ref = cnote_str if cnote_str else trip_str
     if 'MAA' in ref:
         return 'MAA'
     if 'BLR' in ref:
@@ -1470,9 +1473,15 @@ def vehicle_log_report_ajax_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -2995,7 +3004,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
     )
 
     if date_from and date_to:
-        trips = trips.filter(resolved_date__date__range=[date_from, date_to])
+        trips = trips.filter(resolved_date__range=[f"{date_from} 00:00:00+00:00", f"{date_to} 23:59:59+00:00"])
     elif date_from:
         trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -3115,6 +3124,20 @@ def vendor_p_l_mkt_report_ajax_view(request):
             t_id = int(search_key)
         if t_id and t_id in trip_id_to_pk:
             expense_map.setdefault(t_id, []).append(e)
+
+    from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
+    trip_numbers = [t.tr_tripnumber for t in trips_list if getattr(t, 'tr_tripnumber', None)]
+    petty_cash_map = {}
+    if trip_numbers:
+        pc_qs = TMSPettyCashInfo.objects.filter(
+            tpc_job_no__in=trip_numbers,
+            tpc_source_driver_expense_id__isnull=True
+        ).exclude(
+            tpc_remarks__icontains='[Auto-generated from Driver Settlement'
+        ).select_related('tpc_expense_type')
+        for pc in pc_qs:
+            if pc.tpc_job_no:
+                petty_cash_map.setdefault(pc.tpc_job_no, []).append(pc)
 
     all_bills = MarketBillInfo.objects.all().only(
         'mb_bill_no', 'mb_selected_trips', 'mb_trip_details',
@@ -3281,6 +3304,24 @@ def vendor_p_l_mkt_report_ajax_view(request):
                 buying_toll += safe_num(trip.tc_tollcost)
                 buying_cancellation += safe_num(trip.tc_cancellation)
 
+        for pc in petty_cash_map.get(getattr(trip, 'tr_tripnumber', ''), []):
+            pc_type = (pc.tpc_expense_type.tms_exp_type_name if pc.tpc_expense_type else '').lower()
+            pc_amt = safe_num(pc.tpc_amount)
+            if 'toll' in pc_type:
+                buying_toll += pc_amt
+            elif 'loading' in pc_type and 'unloading' not in pc_type:
+                buying_loading += pc_amt
+            elif 'unloading' in pc_type:
+                buying_unloading += pc_amt
+            elif 'weighment' in pc_type:
+                buying_weighment += pc_amt
+            elif 'halting' in pc_type:
+                buying_halting += pc_amt
+            elif 'handling' in pc_type or 'supervisor' in pc_type:
+                buying_handling += pc_amt
+            elif 'parking' in pc_type:
+                buying_parking += pc_amt
+
         total_buying = (
                 buying_trip_cost + buying_loading + buying_unloading +
                 buying_weighment + buying_toll + buying_halting +
@@ -3414,7 +3455,7 @@ def vendor_p_l_mkt_report_export_view(request):
         )
 
         if date_from and date_to:
-            trips = trips.filter(resolved_date__date__range=[date_from, date_to])
+            trips = trips.filter(resolved_date__range=[f"{date_from} 00:00:00+00:00", f"{date_to} 23:59:59+00:00"])
         elif date_from:
             trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
         elif date_to:
@@ -4370,7 +4411,7 @@ def vendor_p_l_attached_report_ajax_view(request):
         pass
 
     if date_from and date_to:
-        base_trips = base_trips.filter(resolved_date__date__range=[date_from, date_to])
+        base_trips = base_trips.filter(resolved_date__range=[f"{date_from} 00:00:00+00:00", f"{date_to} 23:59:59+00:00"])
     elif date_from:
         base_trips = base_trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -5099,7 +5140,7 @@ def daily_trip_count_report_ajax_view(request):
     )
 
     if from_date and to_date:
-        trips = trips.filter(resolved_date__date__range=[from_date, to_date])
+        trips = trips.filter(resolved_date__range=[f"{from_date} 00:00:00+00:00", f"{to_date} 23:59:59+00:00"])
     elif from_date:
         trips = trips.filter(resolved_date__gte=_local_day_start(from_date))
     elif to_date:
@@ -5293,7 +5334,7 @@ def own_vehicle_pl_report_view(request):
             trips = trips.filter(tr_vehicletype_id=vehicletype_id)
 
         if date_from and date_to:
-            trips = trips.filter(resolved_date__date__range=[date_from, date_to])
+            trips = trips.filter(resolved_date__range=[f"{date_from} 00:00:00+00:00", f"{date_to} 23:59:59+00:00"])
         elif date_from:
             trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
         elif date_to:
@@ -6536,11 +6577,15 @@ def diesel_vs_revenue_report_ajax_view(request):
             branch_obj = Location_info.objects.get(id=branch_id)
             branch_name = branch_obj.loc_name.upper()
             if "MAA" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='MAA') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='MAA') | Q(tr_tripnumber__icontains='MAA'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='MAA') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='MAA'))
+                )
             elif "BLR" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='BLR') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='BLR') | Q(tr_tripnumber__icontains='BLR'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='BLR') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='BLR'))
+                )
         except Location_info.DoesNotExist:
             pass
 
@@ -7136,9 +7181,9 @@ def driver_balance_report_view(request):
         expenses_qs = Driverexpense.objects.filter(de_driver_id__driver=driver)
 
         if from_date:
-            expenses_qs = expenses_qs.filter(de_date__date__gte=from_date)
+            expenses_qs = expenses_qs.filter(de_date__gte=f"{from_date} 00:00:00+00:00")
         if to_date:
-            expenses_qs = expenses_qs.filter(de_date__date__lte=to_date)
+            expenses_qs = expenses_qs.filter(de_date__lte=f"{to_date} 23:59:59+00:00")
 
         advances_total = expenses_qs.filter(de_expense_type_id=1).aggregate(total=Sum('de_total_cost'))['total'] or 0
         expenses_total = expenses_qs.filter(de_expense_type_id=2).aggregate(total=Sum('de_total_cost'))['total'] or 0
@@ -8671,6 +8716,20 @@ def location_pl_report_view(request):
         if t_id and t_id in trip_id_to_pk:
             expense_map.setdefault(t_id, []).append(e)
 
+    from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
+    trip_numbers = [t.tr_tripnumber for t in trips_list if getattr(t, 'tr_tripnumber', None)]
+    petty_cash_map = {}
+    if trip_numbers:
+        pc_qs = TMSPettyCashInfo.objects.filter(
+            tpc_job_no__in=trip_numbers,
+            tpc_source_driver_expense_id__isnull=True
+        ).exclude(
+            tpc_remarks__icontains='[Auto-generated from Driver Settlement'
+        ).select_related('tpc_expense_type')
+        for pc in pc_qs:
+            if pc.tpc_job_no:
+                petty_cash_map.setdefault(pc.tpc_job_no, []).append(pc)
+
     all_allotments = Vehicle_allotmentInfo.objects.filter(
         va_enquirynumber_id__in=[t.tr_enquirynumber_id for t in all_trips if t.tr_enquirynumber_id]
     ).select_related('va_vendor', 'va_vehiclenumber')
@@ -8771,7 +8830,7 @@ def location_pl_report_view(request):
     if branch_id:
         own_trips_qs = own_trips_qs.filter(get_branch_filter_q(branch_id))
     if date_from and date_to:
-        own_trips_qs = own_trips_qs.filter(resolved_date__date__range=[date_from, date_to])
+        own_trips_qs = own_trips_qs.filter(resolved_date__range=[f"{date_from} 00:00:00+00:00", f"{date_to} 23:59:59+00:00"])
     elif date_from:
         own_trips_qs = own_trips_qs.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -8894,7 +8953,7 @@ def location_pl_report_view(request):
     if branch_id:
         att_base_trips = att_base_trips.filter(get_branch_filter_q(branch_id))
     if date_from and date_to:
-        att_base_trips = att_base_trips.filter(resolved_date__date__range=[date_from, date_to])
+        att_base_trips = att_base_trips.filter(resolved_date__range=[f"{date_from} 00:00:00+00:00", f"{date_to} 23:59:59+00:00"])
     elif date_from:
         att_base_trips = att_base_trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -9229,9 +9288,15 @@ def time_analysis_report_ajax_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -10239,9 +10304,15 @@ def invoice_pending_report_export_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -10681,9 +10752,9 @@ def driver_balance_report_export_view(request):
     for idx, driver in enumerate(drivers_qs.order_by('dm_name'), start=1):
         expenses_qs = Driverexpense.objects.filter(de_driver_id__driver=driver)
         if from_date:
-            expenses_qs = expenses_qs.filter(de_date__date__gte=from_date)
+            expenses_qs = expenses_qs.filter(de_date__gte=f"{from_date} 00:00:00+00:00")
         if to_date:
-            expenses_qs = expenses_qs.filter(de_date__date__lte=to_date)
+            expenses_qs = expenses_qs.filter(de_date__lte=f"{to_date} 23:59:59+00:00")
 
         advances_total = expenses_qs.filter(de_expense_type_id=1).aggregate(total=Sum('de_total_cost'))['total'] or 0
         expenses_total = expenses_qs.filter(de_expense_type_id=2).aggregate(total=Sum('de_total_cost'))['total'] or 0
@@ -10801,9 +10872,15 @@ def vehicle_log_report_export_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -11470,7 +11547,7 @@ def daily_trip_count_report_export_view(request):
     )
 
     if from_date and to_date:
-        trips = trips.filter(resolved_date__date__range=[from_date, to_date])
+        trips = trips.filter(resolved_date__range=[f"{from_date} 00:00:00+00:00", f"{to_date} 23:59:59+00:00"])
     elif from_date:
         trips = trips.filter(resolved_date__gte=_local_day_start(from_date))
     elif to_date:
@@ -11770,9 +11847,15 @@ def time_analysis_report_export_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -12268,11 +12351,15 @@ def diesel_vs_revenue_report_export_view(request):
             branch_obj = Location_info.objects.get(id=branch_id)
             branch_name = branch_obj.loc_name.upper()
             if "MAA" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='MAA') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='MAA') | Q(tr_tripnumber__icontains='MAA'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='MAA') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='MAA'))
+                )
             elif "BLR" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='BLR') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='BLR') | Q(tr_tripnumber__icontains='BLR'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='BLR') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='BLR'))
+                )
         except Location_info.DoesNotExist:
             pass
 
@@ -12755,12 +12842,12 @@ def transport_mis(request):
             budget_filter["bf_unit_reference__unit_name"] = selected_unit
 
     if from_date:
-        expenses_filter["exp_ext_expense_number__exp_service_start_date__date__gte"] = from_date
+        expenses_filter["exp_ext_expense_number__exp_service_start_date__gte"] = f"{from_date} 00:00:00+00:00"
         budget_filter["bf_start_date_year__gte"] = from_date
         income_filter["ti_inv_date__gte"] = from_date
 
     if to_date:
-        expenses_filter["exp_ext_expense_number__exp_service_start_date__date__lte"] = to_date
+        expenses_filter["exp_ext_expense_number__exp_service_start_date__lte"] = f"{to_date} 23:59:59+00:00"
         budget_filter["bf_start_date_year__lte"] = to_date
         income_filter["ti_inv_date__lte"] = to_date
 
@@ -12882,9 +12969,9 @@ def transport_mis(request):
     if selected_branch:
         trip_filter["tr_updated_by__user_extinfo__emp_branch__loc_name"] = selected_branch
     if from_date:
-        trip_filter["tr_departeddate__date__gte"] = from_date
+        trip_filter["tr_departeddate__gte"] = f"{from_date} 00:00:00+00:00"
     if to_date:
-        trip_filter["tr_departeddate__date__lte"] = to_date
+        trip_filter["tr_departeddate__lte"] = f"{to_date} 23:59:59+00:00"
 
     if selected_vehicle_source in ['M-Dept', 'B-Dept']:
         trip_summary = []
@@ -12936,67 +13023,18 @@ def transport_mis(request):
         if month in display_months_indices:
             expense_dict[toll_cat][month] += float(item["total_toll_trip_closure"] or 0)
 
-    # --- Add Driver Settlement & Direct Petty Cash expenses to Actuals ---
+    # --- Add Direct & Driver Settlement Petty Cash expenses to Actuals ---
     betta_cat = "Driver Betta"
-    for cat in [betta_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat]:
+    acting_driver_cat = "Acting Driver"
+    cng_cat = "CNG"
+    incentive_drivers_cat = "Incentive-Drivers"
+    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat]:
         if cat not in expense_dict:
             expense_dict[cat] = {i: 0 for i in display_months_indices}
 
-    # 1. Driver Settlement (Driverexpense)
-    de_qs = Driverexpense.objects.filter(
-        Q(de_battacost__gt=0) | Q(de_parkingcost__gt=0) | Q(de_loadingcost__gt=0) |
-        Q(de_unloadingcost__gt=0) | Q(de_weighmentcost__gt=0) | Q(de_supervisorcost__gt=0) |
-        Q(de_handlingcost__gt=0)
-    ).select_related('de_expense_type', 'driver_name__dm_user_id__user_extinfo__emp_branch')
-    if selected_year:
-        de_qs = de_qs.filter(Q(de_date__year=selected_year) | (Q(de_date__isnull=True) & Q(trip_date__year=selected_year)))
-    if selected_vehicle_source in ['M-Dept', 'B-Dept']:
-        de_qs = de_qs.none()
-    elif selected_vehicle_source and selected_vehicle_source != "BVM - OWN":
-        de_qs = de_qs.none()
-
-    for de in de_qs:
-        dt = de.de_date.date() if de.de_date else de.trip_date
-        if not dt:
-            continue
-        if selected_year and dt.year != selected_year:
-            continue
-        if from_date and str(dt) < from_date:
-            continue
-        if to_date and str(dt) > to_date:
-            continue
-
-        if selected_branch:
-            branch_code = "MAA" if ("MAA" in selected_branch or "Chennai" in selected_branch) else (
-                "BLR" if ("BLR" in selected_branch or "Bangalore" in selected_branch) else selected_branch
-            )
-            emp_br = ''
-            if de.driver_name and de.driver_name.dm_user_id and hasattr(de.driver_name.dm_user_id, 'user_extinfo'):
-                if getattr(de.driver_name.dm_user_id.user_extinfo, 'emp_branch', None):
-                    emp_br = de.driver_name.dm_user_id.user_extinfo.emp_branch.loc_name or ''
-            tr_str = str(de.trip_number or de.de_trip_number or '')
-            if branch_code not in emp_br and branch_code not in tr_str:
-                continue
-
-        if dt.month in display_months_indices:
-            expense_dict[betta_cat][dt.month] += float(de.de_battacost or 0)
-            expense_dict[parking_cat][dt.month] += float(de.de_parkingcost or 0)
-            expense_dict[loading_cat][dt.month] += float(de.de_loadingcost or 0)
-            expense_dict[unloading_cat][dt.month] += float(de.de_unloadingcost or 0)
-            expense_dict[weighment_cat][dt.month] += float(de.de_weighmentcost or 0)
-            handling_val = float(de.de_supervisorcost or 0) + float(getattr(de, 'de_handlingcost', 0) or 0)
-            expense_dict[handling_exp_cat][dt.month] += handling_val
-            exp_type_str = str(getattr(de, 'de_expense_type', '') or '').lower()
-            if ('handling' in exp_type_str or 'supervisor' in exp_type_str) and not handling_val:
-                expense_dict[handling_exp_cat][dt.month] += float(getattr(de, 'de_total_cost', 0) or 0)
-
-    # 2. Direct Petty Cash (TMSPettyCashInfo) - Excluding auto-generated Driver Settlement vouchers
+    # Petty Cash (TMSPettyCashInfo) - Includes all Petty Cash vouchers (including Driver Settlement)
     from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
-    pc_qs = TMSPettyCashInfo.objects.filter(
-        tpc_source_driver_expense_id__isnull=True
-    ).exclude(
-        tpc_remarks__icontains='[Auto-generated from Driver Settlement'
-    ).select_related('tpc_expense_type', 'tpc_branch')
+    pc_qs = TMSPettyCashInfo.objects.all().select_related('tpc_expense_type', 'tpc_branch')
 
     if selected_vehicle_source in ['M-Dept', 'B-Dept']:
         pc_qs = pc_qs.none()
@@ -13013,7 +13051,8 @@ def transport_mis(request):
         )
         pc_qs = pc_qs.filter(
             Q(tpc_branch__loc_name__icontains=branch_code) |
-            Q(tpc_branch__loc_name=selected_branch)
+            Q(tpc_branch__loc_name=selected_branch) |
+            Q(tpc_job_no__icontains=branch_code)
         )
 
     for pc in pc_qs:
@@ -13033,6 +13072,12 @@ def transport_mis(request):
             amt = float(pc.tpc_amount or 0)
             if 'betta' in exp_name or 'batta' in exp_name or 'bata' in exp_name:
                 expense_dict[betta_cat][dt.month] += amt
+            elif 'acting' in exp_name:
+                expense_dict[acting_driver_cat][dt.month] += amt
+            elif 'cng' in exp_name:
+                expense_dict[cng_cat][dt.month] += amt
+            elif 'incentive' in exp_name:
+                expense_dict[incentive_drivers_cat][dt.month] += amt
             elif 'parking' in exp_name:
                 expense_dict[parking_cat][dt.month] += amt
             elif 'loading' in exp_name and 'unloading' not in exp_name:
@@ -13226,7 +13271,9 @@ def transport_mis(request):
         )
 
     for pc in pc_maint_qs:
-        dt = pc.tpc_trip_date if (pc.tpc_trip_date and pc.tpc_trip_date.year >= 2000) else None
+        dt = pc.tpc_trip_date if (pc.tpc_trip_date and pc.tpc_trip_date.year >= 2000) else (
+            pc.tpc_transaction_date if (pc.tpc_transaction_date and pc.tpc_transaction_date.year >= 2000) else None
+        )
         if not dt:
             continue
         if selected_year and dt.year != selected_year:
