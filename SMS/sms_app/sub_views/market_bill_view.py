@@ -999,9 +999,9 @@ def market_bill_export_tally(request):
     else:
         trip_filter = TripdetailInfo.objects.all()
         if from_date:
-            trip_filter = trip_filter.filter(tr_reporteddate__date__gte=from_date)
+            trip_filter = trip_filter.filter(tr_departeddate_pickup__date__gte=from_date)
         if to_date:
-            trip_filter = trip_filter.filter(tr_reporteddate__date__lte=to_date)
+            trip_filter = trip_filter.filter(tr_departeddate_pickup__date__lte=to_date)
         matching_trip_ids = set(trip_filter.values_list('id', flat=True))
 
         bills = []
