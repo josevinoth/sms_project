@@ -238,7 +238,6 @@ urlpatterns = [
     # Delete gatein pre
     path('loadingbay_update/<int:loadingbay_id>/', views.loadingbay_add, name='loadingbay_update'),  # loadingbay update
     path('loadingbay_insert', views.loadingbay_add, name='loadingbay_insert'),  # loadingbay insert
-    path('loadingbay_new_job_same_truck/', views.loadingbay_new_job_same_truck, name='loadingbay_new_job_same_truck'),
     path('load_currency_value/', views.load_currency_value, name='load_currency_value'),
     # Load currency coversion value
     path('wh_job_insert', views.wh_job_add, name='wh_job_insert'),  # wh Job insert
