@@ -661,8 +661,7 @@ def chatbot_response(request):
             message,
             is_staff=is_staff,
             request=request,
-            conversation=conversation
-            request=request,
+            conversation=conversation,
             export_data=export_data
         )
         # Track chatbot response status
@@ -715,18 +714,26 @@ def chatbot_response(request):
             except Exception as ai_error:
                 print("AI Query Pipeline Fallback Error:", ai_error)
 
-        # Layer 3: Ollama fallback with session memory
+        # Layer 3: Ollama tool-calling agent, then plain Ollama fallback
         if reply is None:
             history = request.session.get("bvm_chat_history", [])
 
             if not isinstance(history, list):
                 history = []
 
-            reply = get_ollama_reply(
+            from .services.llm_agent import run_agent
+
+            reply = run_agent(
                 message,
-                domain,
-                history
+                user=request.user,
+                history=history,
             )
+            if reply is None:
+                reply = get_ollama_reply(
+                    message,
+                    domain,
+                    history
+                )
             if reply.startswith((
                     "I'm unable to connect",
                     "Unable to connect",
