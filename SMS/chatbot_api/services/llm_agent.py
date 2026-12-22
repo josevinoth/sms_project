@@ -10,7 +10,8 @@ import requests
 from chatbot_api.tools import TOOL_DEFINITIONS, execute_tool
 import logging
 logger = logging.getLogger(__name__)
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+_raw_ollama_url = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/chat").rstrip("/")
+OLLAMA_URL = _raw_ollama_url if _raw_ollama_url.endswith("/api/chat") else f"{_raw_ollama_url}/api/chat"
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 
 SYSTEM_PROMPT = (
@@ -46,7 +47,7 @@ def run_agent(
                     "tools": TOOL_DEFINITIONS,
                     "stream": False,
                 },
-                timeout=30,
+                timeout=90,
             )
             resp.raise_for_status()
             data = resp.json()
