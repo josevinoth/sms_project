@@ -13,6 +13,10 @@ from sms_app.sub_models.emailmaster_mod import Emailmaster
 
 logger = logging.getLogger(__name__)
 
+# Configure recipient email(s) here (comma-separated)
+DEFAULT_HALT_TO = ""
+DEFAULT_HALT_CC = ""
+
 
 def get_halt_cutoff_datetime() -> datetime.datetime:
     """Return timezone-aware cutoff datetime from HALT_DIGEST_START_DATE."""
@@ -54,29 +58,17 @@ def _parse_email_list(raw: Optional[str]) -> List[str]:
 
 def get_email_master_recipients(customer_ids: Optional[List[int]] = None) -> Tuple[List[str], List[str]]:
     """
-    Fetch deduplicated To and CC recipients from Emailmaster.
-    Prefers Email_type='Halt Alert' if configured, otherwise uses all Emailmaster rows
-    (filtered by customer_ids if provided).
+    Fetch deduplicated To and CC recipients from DEFAULT_HALT_TO / DEFAULT_HALT_CC
+    (or settings.HALT_DIGEST_TO / HALT_DIGEST_CC if set).
     """
-    qs = Emailmaster.objects.all()
-    halt_qs = qs.filter(em_emailtype__email_type__iexact="Halt Alert")
-    if halt_qs.exists():
-        qs = halt_qs
-    elif customer_ids:
-        cust_qs = qs.filter(em_Customer_name_id__in=customer_ids)
-        if cust_qs.exists():
-            qs = cust_qs
-
-    to_list: List[str] = []
-    cc_list: List[str] = []
-    for record in qs:
-        for addr in _parse_email_list(record.em_to_names):
-            if addr not in to_list:
-                to_list.append(addr)
-        for addr in _parse_email_list(record.em_cc_names):
-            if addr not in cc_list and addr not in to_list:
-                cc_list.append(addr)
-    return to_list, cc_list
+    raw_to = getattr(settings, "HALT_DIGEST_TO", "") or DEFAULT_HALT_TO
+    raw_cc = getattr(settings, "HALT_DIGEST_CC", "") or DEFAULT_HALT_CC
+    fixed_to = _parse_email_list(raw_to)
+    fixed_cc = [
+        addr for addr in _parse_email_list(raw_cc)
+        if addr not in fixed_to
+    ]
+    return fixed_to, fixed_cc
 
 
 def _build_trip_row(
