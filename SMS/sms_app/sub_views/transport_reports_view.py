@@ -2707,7 +2707,7 @@ def invoice_pending_report_ajax_view(request):
     order_field = col_map.get(order_col, 'tr_created_at')
     if order_dir == 'desc' and not order_field.startswith('-'):
         order_field = '-' + order_field
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     # -------------------------
     # Slicing for pagination
@@ -3107,7 +3107,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
     # Ordering based on tr_created_at
     order_dir = request.GET.get('order[0][dir]', 'desc')
     order_field = '-tr_created_at' if order_dir == 'desc' else 'tr_created_at'
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     if vendor_id:
         v_id = int(vendor_id)
@@ -4587,7 +4587,7 @@ def vendor_p_l_attached_report_ajax_view(request):
 
     order_dir = request.GET.get('order[0][dir]', 'desc')
     order_field = '-tr_created_at' if order_dir == 'desc' else 'tr_created_at'
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     if length != -1:
         trips_list = list(trips[start:start + length])
@@ -4664,9 +4664,10 @@ def vendor_p_l_attached_report_ajax_view(request):
 
     # VENDOR BILLS
     from datetime import datetime, timedelta
+    from django.utils import timezone
     try:
-        dt_from = datetime.strptime(date_from, "%Y-%m-%d") - timedelta(days=90)
-        dt_to = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=90)
+        dt_from = timezone.make_aware(datetime.strptime(date_from, "%Y-%m-%d") - timedelta(days=90))
+        dt_to = timezone.make_aware(datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=90))
         market_bills = MarketBillInfo.objects.filter(mb_created_at__range=(dt_from, dt_to))
         attached_bills = AttachedBillInfo.objects.filter(ab_bill_date__range=(dt_from, dt_to))
     except Exception:
@@ -7526,7 +7527,7 @@ def pod_pending_report_ajax_view(request):
     order_field = col_map.get(order_col, '-tr_created_at')
     if order_dir == 'desc' and not order_field.startswith('-'):
         order_field = '-' + order_field
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     # Slicing for Pagination
     if length != -1:
@@ -12898,6 +12899,10 @@ def transport_mis(request):
     selected_unit = request.GET.get("unit")
     from_date = request.GET.get("from_date")
     to_date = request.GET.get("to_date")
+    if not from_date and not to_date:
+        today = date.today()
+        from_date = today.replace(day=1).strftime("%Y-%m-%d")
+        to_date = today.strftime("%Y-%m-%d")
     selected_year = request.GET.get("year")
     selected_vehicle_source = request.GET.get("vehicle_source")
 
