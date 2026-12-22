@@ -21,3 +21,15 @@ Requirements/*
 # Do not ignore __init__.py files
 # (No rule here to ignore __init__.py)
 .idea/vcs.xml
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.venv/
