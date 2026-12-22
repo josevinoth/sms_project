@@ -779,8 +779,8 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         format_storage_days_if_over_7(stock_value.wh_storage_time),
                         format_dt_no_seconds(getattr(gate, 'gatein_arrival_date', None)),
                         format_dt_no_seconds(getattr(gate, 'gatein_arrival_date', None)),  # truck reporting time
-                        format_dt_no_seconds(getattr(gatein, 'gatein_unloading_start_time', None)),
-                        format_dt_no_seconds(getattr(gatein, 'gatein_unloading_end_time', None)),
+                        format_dt_no_seconds(getattr(gate, 'gatein_unloading_start_time', None)),
+                        format_dt_no_seconds(getattr(gate, 'gatein_unloading_end_time', None)),
                         getattr(gate, "gatein_truck_number", ""),
                         stock_value.wh_consigner,
                         getattr(gate, "gatein_invoice", ""),

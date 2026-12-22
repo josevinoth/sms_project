@@ -261,8 +261,11 @@
                     <label class="form-label-modern field-label d-block text-muted">GOODS STATUS</label>
                     {% render_field goods_form.wh_check_in_out id="wh_check_in_out" class="form-control form-control-modern disable_a_href" %}
                 </div>
-                <div class="d-none">
+                <div class="form-group form-group-modern">
+                    <label class="form-label-modern field-label d-block text-muted">DESCRIPTION</label>
                     {% render_field goods_form.wh_comments id="wh_comments" class="form-control form-control-modern" %}
+                </div>
+                <div class="d-none">
                     {% render_field goods_form.wh_branch id="wh_branch" class="form-control form-control-modern" %}
                     {% render_field goods_form.wh_unit id="wh_unit" class="form-control form-control-modern disable_a_href" %}
                     {% render_field goods_form.wh_bay id="wh_bay" class="form-control form-control-modern disable_a_href" %}
