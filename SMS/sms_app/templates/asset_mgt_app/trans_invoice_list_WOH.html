@@ -105,7 +105,7 @@
 
         <tbody>
             {% for trip in trans_invoice_list %}
-            <tr>
+            <tr data-unit="{% if trip.tr_enquirynumber.en_plant_code %}{{ trip.tr_enquirynumber.en_plant_code }}{% elif trip.tr_enquirynumber.en_sub_customer %}{{ trip.tr_enquirynumber.en_sub_customer.cu_name }}{% endif %}">
 
                 <!-- Select -->
                 <td class="text-center">
@@ -311,6 +311,26 @@
                     alert(msg);
                 }
             });
+        });
+
+        // Unit / Plant filter
+        var units = new Set();
+        $('#trans_invoice_woh_list tbody tr').each(function () {
+            var u = ($(this).attr('data-unit') || '').trim();
+            if (u) units.add(u);
+        });
+        Array.from(units).sort().forEach(function (u) {
+            $('#unitFilter').append($('<option>', { value: u, text: u }));
+        });
+        $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+            if (settings.nTable.id !== 'trans_invoice_woh_list') return true;
+            var selected = $('#unitFilter').val();
+            if (!selected) return true;
+            var rowNode = settings.aoData[dataIndex].nTr;
+            return (($(rowNode).attr('data-unit') || '').trim() === selected);
+        });
+        $('#unitFilter').on('change', function () {
+            $('#trans_invoice_woh_list').DataTable().draw();
         });
     });
 </script>

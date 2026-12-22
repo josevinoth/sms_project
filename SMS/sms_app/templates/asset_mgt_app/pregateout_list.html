@@ -1,0 +1,94 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% block content %}
+<div class="container-fluid py-4 bvm-modern-layout">
+    <div class="modern-list-header mb-4">
+        <div class="row align-items-center">
+            <div class="col-12 col-md-6 mb-3 mb-md-0">
+                <h3 class="mb-0" style="color: #ffffff; font-weight: 800; font-size: 1.5rem; display: flex; align-items: center;">
+                    <i class="fas fa-list mr-3" style="color: #ffffff; font-size: 1.8rem;"></i>
+                    PRE-GATEOUT LIST
+                </h3>
+            </div>
+            <div class="col-12 col-md-6 d-flex flex-column flex-md-row justify-content-center justify-content-md-end">
+                <a href="{% url 'home_page' %}" class="btn btn-cancel mb-2 mb-md-0 mr-md-2" style="border-radius:10px; display:inline-flex; align-items:center; padding:0.5rem 1.2rem; font-size:0.9rem; text-decoration:none;">
+                    <i class="fas fa-arrow-left mr-1"></i> Back
+                </a>
+                <a href="{% url 'pregateout_insert' %}" class="btn btn-submit" style="border-radius:10px; display:inline-flex; align-items:center; padding:0.5rem 1.2rem; font-size:0.9rem; text-decoration:none; background: linear-gradient(135deg, #fbbf24, #f59e0b); border: none; color: white;">
+                    <i class="fas fa-plus mr-1"></i> Add New
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <input type="text" id="filter_pgo_id" class="form-control form-control-modern" placeholder="Filter by Pregateout ID...">
+            </div>
+            <div class="col-md-4">
+                <input type="text" id="filter_pgo_customer" class="form-control form-control-modern" placeholder="Filter by Customer...">
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table id="pregateout_table" class="table table-hover align-middle mb-0">
+                <thead style="background:#1e293b; color:#fff;">
+                    <tr>
+                        <th>EDIT</th>
+                        <th>PREGATEOUT ID</th>
+                        <th>CUSTOMER</th>
+                        <th>TRANSPORTER</th>
+                        <th>NO OF TRUCKS</th>
+                        <th>TRUCKS</th>
+                        <th>NO OF PCS</th>
+                        <th>WEIGHT</th>
+                        <th>DISPATCH REQUESTED DATE</th>
+                        <th>STATUS</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in pregateouts %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'pregateout_update' p.id %}" class="btn btn-sm btn-warning text-white">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                        </td>
+                        <td><strong>{{ p.pregateout_id }}</strong></td>
+                        <td>{{ p.pregateout_customer }}</td>
+                        <td>{{ p.pregateout_transporter }}</td>
+                        <td>{{ p.pregateout_no_of_trucks }}</td>
+                        <td>
+                            {% for t in p.trucks.all %}
+                                <span class="badge badge-info mr-1">{{ t.truck_number }}</span>
+                            {% empty %}—{% endfor %}
+                        </td>
+                        <td>{{ p.pregateout_no_of_pcs }}</td>
+                        <td>{{ p.pregateout_weight }}</td>
+                        <td>{{ p.pregateout_dispatch_date|default:"—" }}</td>
+                        <td><span class="badge badge-warning">{{ p.pregateout_status }}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" class="text-center text-muted py-4">No Pre-Gateout records yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+$(document).ready(function() {
+    var table = $('#pregateout_table').DataTable({
+        pageLength: 10,
+        order: [],
+        searching: true,
+        paging: true
+    });
+    $('#filter_pgo_id').on('keyup change', function() {
+        table.column(1).search(this.value).draw();
+    });
+    $('#filter_pgo_customer').on('keyup change', function() {
+        table.column(2).search(this.value).draw();
+    });
+});
+</script>
+{% endblock content %}

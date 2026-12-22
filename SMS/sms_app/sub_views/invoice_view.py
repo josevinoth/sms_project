@@ -274,9 +274,9 @@ def calculate_and_apply_invoice_totals(request, invoice, goods_qs):
             handled_job_nos = set()
             for job_no in wh_job_num:
                 job_goods_qs = Warehouse_goods_info.objects.filter(wh_voucher_num=voucher_num, wh_job_no=job_no)
-                first_good = job_goods_qs.select_related('wh_gate_injob_no_id__gatein_truck_number_n').first()
-                truck = first_good.wh_gate_injob_no_id.gatein_truck_number_n if (first_good and first_good.wh_gate_injob_no_id) else None
-                job_rate = float(getattr(truck, 'pregatein_job_storage_cost', 0) or 0) if truck else 0.0
+                first_good = job_goods_qs.select_related('wh_gate_injob_no_id').first()
+                gatein_obj = first_good.wh_gate_injob_no_id if first_good else None
+                job_rate = float(getattr(gatein_obj, 'gatein_job_storage_cost', 0) or 0) if gatein_obj else 0.0
                 if job_rate > 0:
                     handled_job_nos.add(job_no)
                     job_ids = sorted(job_goods_qs.values_list('id', flat=True))

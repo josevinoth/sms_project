@@ -65,38 +65,38 @@
     </table>
     <hr class="report_hrItem"/>
     {% endfor %}
-    <table class='report_details'>
+    <table class='report_details' style="table-layout: fixed; width: 100%; word-wrap: break-word;">
         <tr>
-            <th>Shipper Name</th>
-            <th>Invoice Number</th>
-            <th>No. Of Pieces</th>
-            <th>Weight</th>
-            <th>Destination</th>
-            <th>HAWB</th>
+            <th style="width: 18%;">Shipper Name</th>
+            <th style="width: 28%;">Invoice Number</th>
+            <th style="width: 12%;">No. Of Pieces</th>
+            <th style="width: 12%;">Weight</th>
+            <th style="width: 15%;">Destination</th>
+            <th style="width: 15%;">HAWB</th>
         </tr>
         {% for detail in grouped_dispatch_details %}
         <tr>
-            <td>{{ detail.wh_consigner }}</td>
-            <td>{{ detail.wh_goods_invoice }}</td>
+            <td style="word-wrap: break-word;">{{ detail.wh_consigner }}</td>
+            <td style="word-wrap: break-word;">{{ detail.wh_goods_invoice|safe }}</td>
             <td>{{ detail.pieces_str }}</td>
             <td>{{ detail.weight_str }}</td>
-            <td>{{ detail.gatein_destination }}</td>
-            <td>{{ detail.gatein_hawb }}</td>
+            <td style="word-wrap: break-word;">{{ detail.gatein_destination }}</td>
+            <td style="word-wrap: break-word;">{{ detail.gatein_hawb }}</td>
         </tr>
         {% endfor %}
     </table>
     <div class="left-group">
         {% for dispatch_detail in dispatch_details %}
-        <div style="margin-top: 15px;">
+        <div style="margin-top: 6px;">
             {% if dispatch_detail.driver_signature_base64 %}
-            <img src="{{ dispatch_detail.driver_signature_base64 }}" style="height: 45px; display: block; margin-bottom: 2px;">
+            <img src="{{ dispatch_detail.driver_signature_base64 }}" style="height: 38px; display: block; margin-bottom: 2px;">
             {% endif %}
             <strong>Driver ----------------------------------------------</strong>
         </div>
 
-        <div style="margin-top: 25px;">
+        <div style="margin-top: 8px;">
             {% if dispatch_detail.supervisor_signature_base64 %}
-            <img src="{{ dispatch_detail.supervisor_signature_base64 }}" style="height: 45px; display: block; margin-bottom: 2px;">
+            <img src="{{ dispatch_detail.supervisor_signature_base64 }}" style="height: 38px; display: block; margin-bottom: 2px;">
             {% endif %}
             <strong>BVM Supervisor ----------------------------------------------</strong>
         </div>

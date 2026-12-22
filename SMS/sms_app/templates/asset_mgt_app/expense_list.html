@@ -34,6 +34,15 @@
                     <label class="mb-0 font-weight-bold form-label-modern" style="letter-spacing: 0.5px;">To:</label>
                     <input type="date" class="form-control form-control-modern" name="to_date" value="{{ request.GET.to_date|default_if_none:'' }}" style="height: 38px; width: auto;">
                 </div>
+                <div class="d-flex align-items-center" style="gap: 6px;">
+                    <label class="mb-0 font-weight-bold form-label-modern" style="letter-spacing: 0.5px;">Branch:</label>
+                    <select name="branch" class="form-control form-control-modern" style="height: 38px; width: auto;">
+                        <option value="">-- All Branches --</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}" {% if request.GET.branch == b.id|stringformat:"s" %}selected{% endif %}>{{ b.loc_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 <input type="hidden" name="expense_number" value="{{ request.GET.expense_number|default_if_none:'' }}">
                 <button type="submit" class="btn-modern btn-submit py-1 px-3" id="filter-btn" style="height: 38px;">
                     <i class="fas fa-filter mr-1"></i> Filter

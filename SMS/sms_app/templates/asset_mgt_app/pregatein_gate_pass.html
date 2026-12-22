@@ -15,6 +15,7 @@
 
     table.report_details {
         width: 100%;
+        table-layout: fixed;
         border-collapse: collapse;
         margin-bottom: 15px;
     }
@@ -22,9 +23,13 @@
     table.report_details th,
     table.report_details td {
         border: 1px solid #000;
-        padding: 5px 10px;
+        padding: 5px 8px;
         text-align: left;
+        word-wrap: break-word;
     }
+
+    table.report_details th { width: 40%; }
+    table.report_details td { width: 60%; }
 
     hr.report_hrItem {
         border: 0;
@@ -84,9 +89,9 @@
     <tr>
         <th>Truck Number</th>
         <td>
-            {% if truck.pregatein_job_category.id == 2 %}
+            {% if truck.pregatein_job_category.id == 2 or truck.pregatein_job_category.id == 3 %}
             {{ truck.pregatein_truck_number_CD }}
-            {% elif truck.pregatein_job_category.id == 3 %}
+            {% else %}
             {{ truck.pregatein_truck_number }}
             {% endif %}
         </td>
@@ -95,9 +100,9 @@
     <tr>
         <th>Truck Type</th>
         <td>
-            {% if truck.pregatein_job_category.id == 2 %}
+            {% if truck.pregatein_job_category.id == 2 or truck.pregatein_job_category.id == 3 %}
             {{ truck.pregatein_truck_type_CD }}
-            {% elif truck.pregatein_job_category.id == 3 %}
+            {% else %}
             {{ truck.pregatein_truck_type }}
             {% endif %}
         </td>
@@ -106,9 +111,9 @@
     <tr>
         <th>Driver Name</th>
         <td>
-            {% if truck.pregatein_job_category.id == 2 %}
+            {% if truck.pregatein_job_category.id == 2 or truck.pregatein_job_category.id == 3 %}
             {{ truck.pregatein_driver_CD }}
-            {% elif truck.pregatein_job_category.id == 3 %}
+            {% else %}
             {{ truck.pregatein_driver }}
             {% endif %}
         </td>
@@ -117,9 +122,9 @@
     <tr>
         <th>Driver Contact</th>
         <td>
-            {% if truck.pregatein_job_category.id == 2 %}
+            {% if truck.pregatein_job_category.id == 2 or truck.pregatein_job_category.id == 3 %}
             {{ truck.pregatein_contact_number_CD }}
-            {% elif truck.pregatein_job_category.id == 3 %}
+            {% else %}
             {{ truck.pregatein_contact_number }}
             {% endif %}
         </td>
@@ -128,18 +133,20 @@
     <tr>
         <th>Driving License Number</th>
         <td>
-            {% if truck.pregatein_job_category.id == 2 %}
+            {% if truck.pregatein_job_category.id == 2 or truck.pregatein_job_category.id == 3 %}
             {{ truck.pregatein_dl_number_CD }}
-            {% elif truck.pregatein_job_category.id == 3 %}
+            {% else %}
             {{ truck.pregatein_dl_number }}
             {% endif %}
         </td>
     </tr>
 
+    {% if truck.pregatein_job_category.id != 2 and truck.pregatein_job_category.id != 3 %}
     <tr>
         <th>Quantity</th>
         <td>{{ truck.pregatein_qty }}</td>
     </tr>
+    {% endif %}
     <tr>
         <th>Arrival Date/Time</th>
         <td>{{ truck.pregatein_arrival_date_time }}</td>

@@ -108,14 +108,31 @@ class VehicleallotmentForm(forms.ModelForm):
                     if not has_newer_trips:
                         busy_vehicle_ids.add(a.va_vehiclenumber_id)
 
+            source_id = (
+                self.data.get('va_vehiclesource')
+                or self.initial.get('va_vehiclesource')
+                or (self.instance.va_vehiclesource_id if self.instance else None)
+            )
+            placed_type_id = (
+                self.data.get('va_vehicletype_placed')
+                or self.initial.get('va_vehicletype_placed')
+                or (self.instance.va_vehicletype_placed_id if self.instance else None)
+            )
+            extra_filter = Q()
+            if source_id:
+                extra_filter &= Q(vm_ownership_id=source_id)
+            if placed_type_id:
+                extra_filter &= Q(vm_vehicletype_id=placed_type_id)
+
             if curr_id:
                 busy_vehicle_ids.discard(curr_id)
                 self.fields['va_vehiclenumber'].queryset = VehiclemasterInfo.objects.filter(
-                    (Q(vm_status_id=1) | Q(vm_status__isnull=True) | Q(pk=curr_id))
+                    (Q(vm_status_id=1) | Q(vm_status__isnull=True)) & extra_filter | Q(pk=curr_id)
                 ).exclude(id__in=busy_vehicle_ids)
             else:
                 self.fields['va_vehiclenumber'].queryset = VehiclemasterInfo.objects.filter(
-                    Q(vm_status_id=1) | Q(vm_status__isnull=True)
+                    Q(vm_status_id=1) | Q(vm_status__isnull=True),
+                    extra_filter
                 ).exclude(id__in=busy_vehicle_ids)
         if 'va_vendor' in self.fields:
             self.fields['va_vendor'].empty_label = "--Select--"

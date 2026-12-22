@@ -1,0 +1,440 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% block content %}
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<div class="container-fluid py-4 bvm-modern-layout">
+    <div class="modern-list-header mb-4" style="display: block !important; overflow: hidden;">
+        <div class="row align-items-center">
+            <div class="col-12 col-md-6 text-center text-md-left mb-3 mb-md-0">
+                <h3 class="mb-0 text-white" style="font-size:1.4rem; font-weight:700; letter-spacing:1px; text-transform:uppercase;">
+                    <i class="fas fa-truck-loading mr-2"></i> Add/Update Pre-Gateout
+                </h3>
+            </div>
+            <div class="col-12 col-md-6 d-flex flex-column flex-md-row justify-content-center justify-content-md-end">
+                <a href="{% url 'pregateout_list' %}" class="btn btn-cancel mb-2 mb-md-0" style="border-radius:10px; display:inline-flex; align-items:center; justify-content:center; padding:0.5rem 1.2rem; font-size:0.9rem; font-weight:600; text-transform:uppercase; text-decoration:none;">
+                    <i class="fas fa-arrow-left mr-1"></i> Back
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <form id="pregateout_form" method="POST" action="" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="row">
+            <!-- Section 1: Customer & Cargo -->
+            <div class="col-12 col-lg-6 mb-4">
+                <div class="form-section h-100">
+                    <div class="form-section-title">
+                        <div><i class="fas fa-user text-primary mr-2"></i>PREGATEOUT — CUSTOMER &amp; CARGO</div>
+                    </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Pregateout ID</label>
+                                <input type="text" name="pregateout_id" class="form-control form-control-modern bg-light" value="{{ next_pregateout_id }}" readonly>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Customer Name <span class="text-danger">*</span></label>
+                                <select name="pregateout_customer" id="pregateout_customer" class="form-control form-control-modern" required onchange="loadCustomerStocks()">
+                                    <option value="">-- Select Customer --</option>
+                                    {% for c in customers %}
+                                    <option value="{{ c.id }}" {% if instance and instance.pregateout_customer_id == c.id %}selected{% endif %}>{{ c.cu_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Customer Model</label>
+                                <input type="text" name="pregateout_customer_model" id="pregateout_customer_model" class="form-control form-control-modern bg-light" value="{{ instance.pregateout_customer_model|default:'' }}" readonly>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Customer Dept</label>
+                                <select name="pregateout_customer_dept" class="form-control form-control-modern">
+                                    <option value="">-- Select Dept --</option>
+                                    {% for d in depts %}
+                                    <option value="{{ d.id }}" {% if instance and instance.pregateout_customer_dept_id == d.id %}selected{% endif %}>{{ d }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3" style="display:none;">
+                                <label class="form-label-modern">Shipper / Consignor Name</label>
+                                <input type="text" name="pregateout_shipper" id="pregateout_shipper" class="form-control form-control-modern" value="{{ instance.pregateout_shipper|default:'' }}">
+                            </div>
+                            <div class="col-md-6 mb-3" style="display:none;">
+                                <label class="form-label-modern">Commodity</label>
+                                <select name="pregateout_commodity" class="form-control form-control-modern">
+                                    <option value="">-- Select Commodity --</option>
+                                    {% for cm in commodities %}
+                                    <option value="{{ cm.id }}" {% if instance and instance.pregateout_commodity_id == cm.id %}selected{% endif %}>{{ cm }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">No of Pcs</label>
+                                <input type="number" step="0.01" name="pregateout_no_of_pcs" id="pregateout_no_of_pcs" class="form-control form-control-modern" value="{{ instance.pregateout_no_of_pcs|default:'0' }}">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Weight</label>
+                                <input type="number" step="0.01" name="pregateout_weight" id="pregateout_weight" class="form-control form-control-modern" value="{{ instance.pregateout_weight|default:'0' }}">
+                            </div>
+                        </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Transporter & Trucks -->
+            <div class="col-12 col-lg-6 mb-4">
+                <div class="form-section h-100">
+                    <div class="form-section-title">
+                        <div><i class="fas fa-truck text-primary mr-2"></i>TRANSPORTER &amp; TRUCK DETAILS</div>
+                    </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Transporter By</label>
+                                <select name="pregateout_transporter" id="pregateout_transporter" class="form-control form-control-modern" onchange="toggleTransporterTrucks()">
+                                    <option value="BVM" {% if not instance or instance.pregateout_transporter == 'BVM' %}selected{% endif %}>BVM</option>
+                                    <option value="Customer" {% if instance and instance.pregateout_transporter == 'Customer' %}selected{% endif %}>Customer</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3" id="transporter_name_group">
+                                <label class="form-label-modern">Transporter</label>
+                                <input type="text" name="pregateout_transporter_name" id="pregateout_transporter_name" class="form-control form-control-modern" value="{{ instance.pregateout_transporter_name|default:'' }}" placeholder="Enter Transporter Name">
+                            </div>
+                            <div class="col-md-6 mb-3" id="no_of_trucks_group">
+                                <label class="form-label-modern">No of Trucks</label>
+                                <input type="number" min="1" max="20" name="pregateout_no_of_trucks" id="pregateout_no_of_trucks" class="form-control form-control-modern" value="{{ instance.pregateout_no_of_trucks|default:'1' }}" oninput="renderTruckRows()">
+                            </div>
+                            <div class="col-12 mb-3" id="truck_rows_wrapper">
+                                <div id="truck_rows_container"></div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Dispatch Requested Date</label>
+                                <input type="date" name="pregateout_dispatch_date" class="form-control form-control-modern" value="{{ instance.pregateout_dispatch_date|date:'Y-m-d'|default:'' }}">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label-modern">Date / Mail recd</label>
+                                <input type="date" name="pregateout_mail_recd_date" class="form-control form-control-modern" value="{{ instance.pregateout_mail_recd_date|date:'Y-m-d'|default:'' }}">
+                            </div>
+                            <div class="col-md-6 form-group">
+                                <label class="form-label-modern field-label">Approval Mail Attachment</label>
+                                <input type="file" name="pregateout_attachment" class="form-control form-control-modern">
+                                {% if instance and instance.pregateout_attachment %}
+                                    <small class="d-block mt-1"><a href="{{ instance.pregateout_attachment.url }}" target="_blank" class="text-primary"><i class="fas fa-paperclip mr-1"></i>View Attachment</a></small>
+                                {% endif %}
+                            </div>
+                        </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <button type="submit" class="btn btn-submit" style="background: linear-gradient(135deg, #fbbf24, #f59e0b); border: none; color: white; border-radius:10px; padding:0.5rem 1.5rem; font-weight:600; text-transform:uppercase;">
+                <i class="fas fa-save mr-1"></i> Save
+            </button>
+            <a href="{% url 'pregateout_list' %}" class="btn btn-cancel" style="border-radius:10px; padding:0.5rem 1.5rem; font-weight:600; text-transform:uppercase; text-decoration:none;">
+                <i class="fas fa-times mr-1"></i> Cancel
+            </a>
+        </div>
+
+        <!-- Section 3: Checked-In Stocks for Customer -->
+        <div class="form-section mb-4">
+            <div class="form-section-title d-flex justify-content-between align-items-center">
+                <div><i class="fas fa-boxes text-primary mr-2"></i>CHECKED-IN STOCKS (SELECT TO MARK READY FOR DISPATCH)</div>
+                <div class="d-flex align-items-center">
+                    <input type="text" id="stock_table_search" class="form-control form-control-sm mr-2" style="width:220px;" placeholder="Search stock, job, invoice..." oninput="filterStockRows()">
+                    <span class="badge badge-info" id="selected_stock_count">0 selected</span>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead style="background:#1e293b; color:#fff;">
+                        <tr>
+                            <th style="width:40px;"><input type="checkbox" id="select_all_stocks" onclick="toggleAllStocks(this)"></th>
+                            <th>WH Job Number</th>
+                            <th>WH Stock Number</th>
+                            <th>Shipper Invoice</th>
+                            <th>Customer Name</th>
+                            <th>Consigner</th>
+                            <th>Consignee</th>
+                            <th>Customer Type</th>
+                            <th>Branch</th>
+                            <th>Unit</th>
+                            <th>Bay</th>
+                            <th>Stack</th>
+                            <th>Pcs</th>
+                            <th>Weight</th>
+                            <th>Status on Save</th>
+                            <th>Partial Dispatch</th>
+                        </tr>
+                    </thead>
+                    <tbody id="customer_stocks_tbody">
+                        <tr><td colspan="16" class="text-center text-muted py-3">Select a Customer Name to load Checked-In stocks.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="stock_table_pagination" class="d-flex justify-content-between align-items-center mt-2 px-1"></div>
+        </div>
+
+    </form>
+</div>
+
+<script>
+var vehicleTypes = [
+    {% for vt in vehicle_types %}
+    {id: "{{ vt.id }}", name: "{{ vt|escapejs }}"}{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+var existingTrucks = [
+    {% for t in existing_trucks %}
+    {truck_number: "{{ t.truck_number|escapejs }}", truck_type_id: "{{ t.truck_type_id|default:'' }}"}{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+var existingStockIds = {{ existing_stock_ids|safe }};
+
+function renderTruckRows() {
+    var count = parseInt(document.getElementById('pregateout_no_of_trucks').value) || 1;
+    if (count < 1) count = 1;
+    var container = document.getElementById('truck_rows_container');
+    container.innerHTML = '';
+    for (var i = 0; i < count; i++) {
+        var tNum = (existingTrucks[i] && existingTrucks[i].truck_number) ? existingTrucks[i].truck_number : '';
+        var tType = (existingTrucks[i] && existingTrucks[i].truck_type_id) ? String(existingTrucks[i].truck_type_id) : '';
+        var opts = '<option value="">-- Select Truck Type --</option>';
+        vehicleTypes.forEach(function(vt) {
+            opts += '<option value="' + vt.id + '"' + (vt.id === tType ? ' selected' : '') + '>' + vt.name + '</option>';
+        });
+        var row = document.createElement('div');
+        row.className = 'row mb-2 p-2 rounded bg-light border';
+        row.innerHTML =
+            '<div class="col-md-6 mb-1">' +
+                '<label class="small font-weight-bold mb-1">Truck Number #' + (i + 1) + '</label>' +
+                '<input type="text" name="truck_number[]" class="form-control form-control-modern form-control-sm" value="' + tNum + '" placeholder="Enter Truck Number" required>' +
+            '</div>' +
+            '<div class="col-md-6 mb-1">' +
+                '<label class="small font-weight-bold mb-1">Truck Type #' + (i + 1) + '</label>' +
+                '<select name="truck_type[]" class="form-control form-control-modern form-control-sm">' + opts + '</select>' +
+            '</div>';
+        container.appendChild(row);
+    }
+}
+
+function loadCustomerStocks() {
+    var custId = document.getElementById('pregateout_customer').value;
+    var tbody = document.getElementById('customer_stocks_tbody');
+    if (!custId) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-3">Select a Customer Name to load Checked-In stocks.</td></tr>';
+        document.getElementById('pregateout_customer_model').value = '';
+        return;
+    }
+    fetch('/SMS/ajax/customer_checkedin_stocks/?customer_id=' + encodeURIComponent(custId) + '&pregateout_id={{ instance.id|default:"" }}')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            document.getElementById('pregateout_customer_model').value = data.customer_model || '';
+            if (!data.stocks || data.stocks.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-3">No Checked-In stocks found for this customer.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = '';
+            data.stocks.forEach(function(s) {
+                var checked = existingStockIds.indexOf(s.id) !== -1 ? 'checked' : '';
+                var tr = document.createElement('tr');
+                tr.innerHTML =
+                    '<td><input type="checkbox" class="stock-cb" name="selected_stock_ids" value="' + s.id + '" data-pcs="' + s.pcs + '" data-weight="' + s.weight + '" data-shipper="' + (s.shipper || '') + '" ' + checked + ' onchange="recalcStockTotals()"></td>' +
+                    '<td>' + s.job_no + '</td>' +
+                    '<td><strong>' + s.stock_no + '</strong></td>' +
+                    '<td>' + s.invoice_no + '</td>' +
+                    '<td>' + (s.customer_name || '') + '</td>' +
+                    '<td>' + s.shipper + '</td>' +
+                    '<td>' + (s.consignee || '') + '</td>' +
+                    '<td>' + (s.customer_type || '') + '</td>' +
+                    '<td>' + (s.branch || '') + '</td>' +
+                    '<td>' + (s.unit || '') + '</td>' +
+                    '<td>' + s.bay + '</td>' +
+                    '<td>' + (s.stack || '') + '</td>' +
+                    '<td>' + s.pcs + '</td>' +
+                    '<td>' + s.weight + '</td>' +
+                    '<td><span class="badge badge-warning">Ready for Dispatch</span></td>' +
+                    '<td><a href="/SMS/goods_qr_id/' + s.id + '" target="_blank" class="btn btn-sm btn-success mr-1" title="QR Code"><i class="fas fa-qrcode"></i></a><button type="button" class="btn btn-sm btn-info" onclick="openPartialModal(' + s.id + ', \'' + s.job_no + '\', \'' + s.stock_no + '\', ' + (s.total_pcs || s.pcs) + ', ' + (s.total_wt || s.weight) + ', \'' + s.partial_qty + '\', \'' + s.partial_wt + '\')"><i class="fas fa-external-link-alt mr-1"></i>Partial Dispatch</button></td>';
+                tbody.appendChild(tr);
+            });
+            recalcStockTotals();
+            stockCurrentPage = 1;
+            renderStockPage();
+        });
+}
+
+var stockCurrentPage = 1;
+var stockPageSize = 10;
+
+function filterStockRows() {
+    stockCurrentPage = 1;
+    renderStockPage();
+}
+
+function renderStockPage() {
+    var q = (document.getElementById('stock_table_search').value || '').toLowerCase();
+    var allRows = Array.from(document.querySelectorAll('#customer_stocks_tbody tr'));
+    var matched = [];
+    allRows.forEach(function(tr) {
+        if (!q || tr.textContent.toLowerCase().indexOf(q) !== -1) {
+            matched.push(tr);
+        } else {
+            tr.style.display = 'none';
+        }
+    });
+    var total = matched.length;
+    var totalPages = Math.max(1, Math.ceil(total / stockPageSize));
+    if (stockCurrentPage > totalPages) stockCurrentPage = totalPages;
+    var start = (stockCurrentPage - 1) * stockPageSize;
+    var end = start + stockPageSize;
+    matched.forEach(function(tr, idx) {
+        tr.style.display = (idx >= start && idx < end) ? '' : 'none';
+    });
+    var pagDiv = document.getElementById('stock_table_pagination');
+    if (!pagDiv) return;
+    if (total === 0) {
+        pagDiv.innerHTML = '';
+        return;
+    }
+    var html = '<small class="text-muted">Showing ' + (start + 1) + ' to ' + Math.min(end, total) + ' of ' + total + ' entries</small>';
+    html += '<nav><ul class="pagination pagination-sm mb-0">';
+    html += '<li class="page-item ' + (stockCurrentPage === 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goStockPage(' + (stockCurrentPage - 1) + ')">Prev</a></li>';
+    for (var p = 1; p <= totalPages; p++) {
+        if (totalPages <= 7 || p === 1 || p === totalPages || Math.abs(p - stockCurrentPage) <= 1) {
+            html += '<li class="page-item ' + (p === stockCurrentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goStockPage(' + p + ')">' + p + '</a></li>';
+        } else if (Math.abs(p - stockCurrentPage) === 2) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (stockCurrentPage === totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goStockPage(' + (stockCurrentPage + 1) + ')">Next</a></li>';
+    html += '</ul></nav>';
+    pagDiv.innerHTML = html;
+}
+
+function goStockPage(p) {
+    stockCurrentPage = p;
+    renderStockPage();
+}
+
+function toggleAllStocks(master) {
+    document.querySelectorAll('.stock-cb').forEach(function(cb) { cb.checked = master.checked; });
+    recalcStockTotals();
+}
+
+function recalcStockTotals() {
+    var pcs = 0, wt = 0, cnt = 0, shipper = '';
+    document.querySelectorAll('.stock-cb:checked').forEach(function(cb) {
+        cnt++;
+        pcs += parseFloat(cb.getAttribute('data-pcs')) || 0;
+        wt += parseFloat(cb.getAttribute('data-weight')) || 0;
+        if (!shipper && cb.getAttribute('data-shipper')) shipper = cb.getAttribute('data-shipper');
+    });
+    document.getElementById('selected_stock_count').textContent = cnt + ' selected';
+    if (cnt > 0) {
+        document.getElementById('pregateout_no_of_pcs').value = pcs;
+        document.getElementById('pregateout_weight').value = wt;
+        if (shipper && !document.getElementById('pregateout_shipper').value) {
+            document.getElementById('pregateout_shipper').value = shipper;
+        }
+    }
+}
+
+function toggleTransporterTrucks() {
+    var val = document.getElementById('pregateout_transporter').value;
+    var show = (val === 'Customer');
+    document.getElementById('transporter_name_group').style.display = show ? '' : 'none';
+    document.getElementById('no_of_trucks_group').style.display = show ? '' : 'none';
+    document.getElementById('truck_rows_wrapper').style.display = show ? '' : 'none';
+    document.querySelectorAll('input[name="truck_number[]"]').forEach(function(inp) {
+        inp.required = show;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    renderTruckRows();
+    toggleTransporterTrucks();
+    if (window.jQuery && $.fn.select2) {
+        $('#pregateout_customer').select2({ width: '100%' }).on('change', loadCustomerStocks);
+    }
+    if (document.getElementById('pregateout_customer').value) {
+        loadCustomerStocks();
+    }
+    document.getElementById('pregateout_form').addEventListener('submit', function(e) {
+        if (document.getElementById('pregateout_transporter').value === 'Customer') {
+            var seen = {};
+            var dup = false;
+            document.querySelectorAll('input[name="truck_number[]"]').forEach(function(inp) {
+                var v = (inp.value || '').trim().toUpperCase();
+                if (v) {
+                    if (seen[v]) dup = true;
+                    seen[v] = true;
+                }
+            });
+            if (dup) {
+                e.preventDefault();
+                alert('Truck numbers must be unique — Truck Number #1 and Truck Number #2 cannot match.');
+            }
+        }
+    });
+});
+</script>
+<!-- Partial Dispatch Modal -->
+<div class="modal fade" id="partialDispatchModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Partial Dispatch</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="pd_stock_id">
+                <div class="form-group"><label>WH Job No:</label><input type="text" id="pd_job_no" class="form-control" readonly></div>
+                <div class="form-group"><label>QR Code:</label><input type="text" id="pd_stock_no" class="form-control" readonly></div>
+                <div class="form-group"><label>Total Pieces:</label><input type="text" id="pd_total_pcs" class="form-control" readonly></div>
+                <div class="form-group"><label>Total Weight:</label><input type="text" id="pd_total_wt" class="form-control" readonly></div>
+                <div class="form-group"><label>Dispatch Quantity:</label><input type="number" step="0.01" id="pd_disp_qty" class="form-control"></div>
+                <div class="form-group"><label>Dispatch Weight:</label><input type="number" step="0.01" id="pd_disp_wt" class="form-control"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success" onclick="applyPartialDispatch()">Apply</button>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function openPartialModal(id, jobNo, stockNo, pcs, wt, pQty, pWt) {
+    document.getElementById('pd_stock_id').value = id;
+    document.getElementById('pd_job_no').value = jobNo;
+    document.getElementById('pd_stock_no').value = stockNo;
+    document.getElementById('pd_total_pcs').value = pcs;
+    document.getElementById('pd_total_wt').value = wt;
+    document.getElementById('pd_disp_qty').value = (pQty !== undefined && pQty !== null) ? pQty : '';
+    document.getElementById('pd_disp_wt').value = (pWt !== undefined && pWt !== null) ? pWt : '';
+    $('#partialDispatchModal').modal('show');
+}
+function applyPartialDispatch() {
+    var id = document.getElementById('pd_stock_id').value;
+    var qty = parseFloat(document.getElementById('pd_disp_qty').value) || 0;
+    var wt = parseFloat(document.getElementById('pd_disp_wt').value) || 0;
+    var cb = document.querySelector('.stock-cb[value="' + id + '"]');
+    if (cb) {
+        cb.checked = true;
+        cb.setAttribute('data-pcs', qty);
+        cb.setAttribute('data-weight', wt);
+        var tr = cb.closest('tr');
+        if (tr && tr.cells.length > 7) {
+            tr.cells[6].textContent = qty;
+            tr.cells[7].textContent = wt;
+        }
+        var form = document.getElementById('pregateout_form');
+        var qIn = document.getElementById('partial_qty_' + id);
+        if (!qIn) { qIn = document.createElement('input'); qIn.type = 'hidden'; qIn.id = 'partial_qty_' + id; qIn.name = 'partial_qty_' + id; form.appendChild(qIn); }
+        qIn.value = qty;
+        var wIn = document.getElementById('partial_wt_' + id);
+        if (!wIn) { wIn = document.createElement('input'); wIn.type = 'hidden'; wIn.id = 'partial_wt_' + id; wIn.name = 'partial_wt_' + id; form.appendChild(wIn); }
+        wIn.value = wt;
+        recalcStockTotals();
+    }
+    $('#partialDispatchModal').modal('hide');
+}
+</script>
+{% endblock content %}

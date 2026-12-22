@@ -283,6 +283,19 @@
 {% endif %}
 
 {% block extra_js %}{% endblock %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.nav-pills-modern').forEach(function(nav) {
+        var links = Array.from(nav.querySelectorAll('a'));
+        for (var i = 0; i < links.length - 1; i++) {
+            var arrow = document.createElement('span');
+            arrow.className = 'text-muted mx-1 align-self-center font-weight-bold';
+            arrow.innerHTML = '&rarr;';
+            links[i].parentNode.insertBefore(arrow, links[i].nextSibling);
+        }
+    });
+});
+</script>
 </body>
 </html>
 

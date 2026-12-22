@@ -11,6 +11,10 @@ import json
 @login_required(login_url='login_page')
 def loadingbay_add(request, loadingbay_id=0):
     first_name = request.session.get('first_name')
+    if loadingbay_id and loadingbay_id != 0:
+        _lb_param = Loadingbay_Info.objects.filter(pk=loadingbay_id).first()
+        if _lb_param and _lb_param.lb_job_no:
+            request.session['ses_gatein_id_nam'] = _lb_param.lb_job_no
     ses_gatein_id_nam = request.session.get('ses_gatein_id_nam')
     wh_job_id = request.session.get('ses_gatein_id_nam')
     _gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
@@ -117,7 +121,10 @@ def loadingbay_add(request, loadingbay_id=0):
             loadingbayimg_form = LoadingbayImagesForm(request.FILES, instance=loadingbayimg_info)
             forkift_status = Loadingbay_Info.objects.get(pk=loadingbay_id).lb_mh_forklift
             crane_status = Loadingbay_Info.objects.get(pk=loadingbay_id).lb_mh_crane
-            job_id = Gatein_info.objects.get(gatein_job_no=wh_job_id).id
+            gatein_obj = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first()
+            job_id = gatein_obj.id if gatein_obj else None
+            from ..models import HighvalueInfo
+            high_list = HighvalueInfo.objects.filter(hc_pregatein_number_id=gatein_obj.gatein_pre_id_id) if (gatein_obj and gatein_obj.gatein_pre_id_id) else HighvalueInfo.objects.none()
 
             try:
                 damage_status = Warehouse_goods_info.objects.filter(wh_gate_injob_no_id=job_id).exclude(wh_damages_id=6).values_list('wh_damages_id', flat=True).first()
@@ -147,7 +154,11 @@ def loadingbay_add(request, loadingbay_id=0):
                 'forklift_1st_2hr': forklift_1st_2hr,
                 'forklift_nxt_2hr': forklift_nxt_2hr,
                 'shipper_invoice': shipper_invoice,
+                'can_add_same_truck_invoice': (
+                    bool(_gi and _gi.gatein_truck_number_n_id and (_gi.gatein_invoice_count or 0) > 1 and Gatein_info.objects.filter(gatein_truck_number_n_id=_gi.gatein_truck_number_n_id).count() < (_gi.gatein_invoice_count or 0))
+                ),
                 'damage_status': damage_status,
+                'high_list': high_list,
             }
         return render(request, "asset_mgt_app/loadingbay_add.html", context)
     else:
@@ -182,11 +193,12 @@ def loadingbay_add(request, loadingbay_id=0):
                         messages.success(request, 'Record Updated Successfully')
                 else:
                     print("Loadingbay Main Form Saved")
-                    loadingbay_form.save()
+                    instance = loadingbay_form.save()
                     messages.success(request, 'Record Updated Successfully')
+                    return redirect('loadingbay_update', loadingbay_id=instance.id)
             else:
                 print("Loadingbay Main Form Not saved")
-                messages.error(request, 'Record Not Saved.Please Enter All Required Fields')
+                messages.error(request, f'Record Not Saved: {loadingbay_form.errors.as_text()}')
 
             if loadingbayimg_form.is_valid():
                 if crane_1st_2hr == None or crane_nxt_2hr == None or forklift_1st_2hr == None or forklift_nxt_2hr == None:
@@ -220,16 +232,18 @@ def loadingbay_add(request, loadingbay_id=0):
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay Main Form Saved")
-                    loadingbay_form.save()
+                    instance = loadingbay_form.save()
                     messages.success(request, 'Record Updated Successfully')
+                    return redirect('loadingbay_update', loadingbay_id=instance.id)
             elif crane_status == 1:
                 if crane_1st_2hr == None or crane_nxt_2hr == None:
                     messages.error(request, 'Crane Charges not available in master for selected Job/Stock Number!')
                     return redirect(request.META['HTTP_REFERER'])
                 else:
                     print("Loadingbay Main Form Saved")
-                    loadingbay_form.save()
+                    instance = loadingbay_form.save()
                     messages.success(request, 'Record Updated Successfully')
+                    return redirect('loadingbay_update', loadingbay_id=instance.id)
             else:
                 print("Loadingbay Main Form Saved")
                 loadingbay_form.save()
@@ -272,4 +286,34 @@ def load_currency_value(request):
         'currency_value': currency_value,
     }
     return HttpResponse(json.dumps(data), content_type='application/json')
+
+
+@login_required(login_url='login_page')
+def loadingbay_new_job_same_truck(request):
+    from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id
+    wh_job_id = request.session.get('ses_gatein_id_nam')
+    src_gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
+    if not src_gi:
+        messages.error(request, 'No active Gate-In job found to clone.')
+        return redirect('loadingbay_insert')
+    inv_count = src_gi.gatein_invoice_count or 0
+    if src_gi.gatein_truck_number_n_id:
+        truck_job_count = Gatein_info.objects.filter(gatein_truck_number_n_id=src_gi.gatein_truck_number_n_id).count()
+        if inv_count <= 1 or truck_job_count >= inv_count:
+            messages.error(request, f'Invoice count limit ({inv_count}) reached for this truck.')
+            return redirect(request.META.get('HTTP_REFERER') or 'loadingbay_insert')
+    fy = get_financial_year()
+    branch_id = get_session_branch_id(request)
+    branch_code = get_branch_code(branch_id)
+    prefix = f"{fy}_{branch_code}_WH_"
+    wh_job_num_next = generate_next_number(Gatein_info, 'gatein_job_no', prefix, 6)
+    src_gi.pk = None
+    src_gi.id = None
+    src_gi.gatein_job_no = wh_job_num_next
+    src_gi.gatein_invoice = None
+    src_gi.save()
+    request.session['ses_gatein_id_nam'] = wh_job_num_next
+    request.session['ses_wh_gatein_id'] = src_gi.id
+    messages.success(request, f'New Warehouse Job {wh_job_num_next} created for the same truck.')
+    return redirect('loadingbay_insert')
 

@@ -1,33 +1,43 @@
-{% extends "asset_mgt_app/base.html" %}
+{% extends "asset_mgt_app/base_modern.html" %}
 {% load widget_tweaks %}
 {% block content %}
 {% load crispy_forms_tags %}
-<div class="container-fluid row">
-    <div class="col-md-1">
-        <a href="{% url 'goods_insert' %}" class="btn btn-primary btn-block btn-lg">
-            <i class="fas fa-arrow-left"></i> Back
-        </a>
-    </div>
-    <div class="col-md-1.5">
-        <a href="" class="btn btn-warning btn-block btn-lg" onclick="printDiv()">
-            <i class="fas fa-file-pdf"></i> Print PDF
-        </a>
-    </div>
-</div>
-<hr>
-<div class="container-fluid shadow" style="padding: 1px;background-color:white">
-    <div class="row">
-        <div class="col-2" id="print_div" >
-            {{ svg|safe }}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0 font-weight-bold text-primary"><i class="fas fa-qrcode mr-2"></i>Stock QR Code</h4>
+        <div class="d-flex gap-2">
+            <a href="{% url 'goods_insert' %}" class="btn btn-primary mr-2">
+                <i class="fas fa-arrow-left mr-1"></i> Back
+            </a>
+            <button type="button" class="btn btn-warning" onclick="printDiv()">
+                <i class="fas fa-file-pdf mr-1"></i> Print PDF
+            </button>
         </div>
-        <div class="col-10">
-            <h6>Shipper Invoice Number: {{Invoice_Number}}</h6>
-            <h6>Stock Number: {{Stock_Number}}</h6>
-            <h6>Package_Type: {{Package_Type}}</h6>
-            <h6>Area(Sq.Ft): {{Area}}</h6>
-            <h6>Volume(Cu.Ft): {{Volume}}</h6>
-            <h6>UOM: {{UOM}}</h6>
-            <h6><span>Length: {{L}}</span><span>Width: {{W}}</span><span>Height: {{H}}</span></h6>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+            <div class="row align-items-center">
+                <div class="col-md-3 text-center mb-3 mb-md-0" id="print_div">
+                    {{ svg|safe }}
+                </div>
+                <div class="col-md-9">
+                    <div class="row">
+                        <div class="col-sm-6 mb-2"><strong>Shipper Invoice Number:</strong> {{ Invoice_Number }}</div>
+                        <div class="col-sm-6 mb-2"><strong>Stock Number:</strong> {{ Stock_Number }}</div>
+                        <div class="col-sm-6 mb-2"><strong>Package Type:</strong> {{ Package_Type }}</div>
+                        <div class="col-sm-6 mb-2"><strong>UOM:</strong> {{ UOM }}</div>
+                        <div class="col-sm-6 mb-2"><strong>Area (Sq.Ft):</strong> {{ Area }}</div>
+                        <div class="col-sm-6 mb-2"><strong>Volume (Cu.Ft):</strong> {{ Volume }}</div>
+                        <div class="col-12 mt-1">
+                            <strong>Dimensions:</strong>
+                            <span class="mr-3">Length: {{ L }}</span>
+                            <span class="mr-3">Width: {{ W }}</span>
+                            <span>Height: {{ H }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

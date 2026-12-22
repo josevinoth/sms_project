@@ -165,7 +165,7 @@
 		var truckCount = {{ truck_count|default:0 }};
 		var statusDropdown = document.getElementById("id_gatein_pre_status");
 
-		if (statusDropdown && (truckCount === 0 || jobCount < truckCount)) {
+		if (statusDropdown && truckCount === 0) {
 			// Auto-select 'Work in Progress' option by matching text
 			var opts = statusDropdown.options;
 			for (var i = 0; i < opts.length; i++) {

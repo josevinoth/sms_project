@@ -55,18 +55,18 @@
                 <td> {{arrival_date}}</td>
                 <td> {{unloading_start_time}}</td>
                 <td> {{unloading_end_time}}</td>
-                <td> {{storageinfo.wh_gate_injob_no_id.gatein_transporter}}</td>
-                <td> {{storageinfo.wh_gate_injob_no_id.gatein_truck_number}}</td>
-                <td> {{storageinfo.wh_consigner}}</td>
-                <td> {{storageinfo.wh_consignee}}</td>
+                <td> {{storageinfo.wh_gate_injob_no_id.gatein_transporter|default:storageinfo.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_transporter_name}}</td>
+                <td> {{storageinfo.wh_gate_injob_no_id.gatein_truck_number|default:storageinfo.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_truck_number}}</td>
+                <td> {{storageinfo.wh_lb_job_no_id.lb_shipper|default:storageinfo.wh_consigner}}</td>
+                <td> {{storageinfo.wh_lb_job_no_id.lb_consignee|default:storageinfo.wh_consignee}}</td>
                 <td> {{storageinfo.wh_lb_job_no_id.lb_packing_list}}</td>
-                <td> {{storageinfo.wh_gate_injob_no_id.gatein_hawb}}</td>
-                <td> {{storageinfo.wh_gate_injob_no_id.gatein_destination}}</td>
-                <td> {{storageinfo.wh_gate_injob_no_id.gatein_invoice}}</td>
-                <td> {{storageinfo.wh_po_num}}</td>
+                <td> {{storageinfo.wh_lb_job_no_id.lb_hawb|default:storageinfo.wh_gate_injob_no_id.gatein_hawb}}</td>
+                <td> {{storageinfo.wh_lb_job_no_id.lb_destination|default:storageinfo.wh_gate_injob_no_id.gatein_destination}}</td>
+                <td> {{storageinfo.wh_lb_job_no_id.lb_invoice|default:storageinfo.wh_goods_invoice}}</td>
+                <td> {{storageinfo.wh_lb_job_no_id.lb_po_num|default:storageinfo.wh_po_num}}</td>
                 <td> {{storageinfo.wh_total_qty}}</td>
                 <td> {{storageinfo.wh_gross_weight}}</td>
-                <td> {{storageinfo.wh_invoice_weight_unit}}</td>
+                <td> {{storageinfo.wh_lb_job_no_id.lb_weight|default:storageinfo.wh_invoice_weight_unit}}</td>
                 <td> {{storageinfo.wh_uom}}</td>
                 <td> {{storageinfo.wh_goods_length}}</td>
                 <td> {{storageinfo.wh_goods_width}}</td>
@@ -74,9 +74,9 @@
                 <td> {{storageinfo.wh_goods_pieces}}</td>
                 <td> {{storageinfo.wh_chargeable_weight}}</td>
                 <td> {{storageinfo.wh_cbm}}</td>
-                <td> {{storageinfo.wh_gate_injob_no_id.gatein_invoice_value|default:storageinfo.wh_invoice_value}}</td>
+                <td> {% if forloop.first %}{{storageinfo.wh_lb_job_no_id.lb_stock_invoice_value|default:storageinfo.wh_gate_injob_no_id.gatein_invoice_value|default:storageinfo.wh_invoice_value}}{% else %}0.0{% endif %}</td>
                 <td> {{storageinfo.wh_gate_injob_no_id.gatein_invoice_currency|default:storageinfo.wh_lb_job_no_id.lb_stock_invoice_currency}}</td>
-                <td> {{storageinfo.wh_gate_injob_no_id.gatein_amount_in|default:storageinfo.wh_invoice_amount_inr}}</td>
+                <td> {% if forloop.first %}{{storageinfo.wh_lb_job_no_id.lb_stock_amount_in|default:storageinfo.wh_gate_injob_no_id.gatein_amount_in|default:storageinfo.wh_invoice_amount_inr}}{% else %}0.0{% endif %}</td>
                 <td> {{storageinfo.wh_lb_job_no_id.lb_eway_bill}}</td>
                 <td> {{storageinfo.wh_lb_job_no_id.lb_validity_date}}</td>
                 <td> {{storageinfo.wh_fumigation_process}}</td>

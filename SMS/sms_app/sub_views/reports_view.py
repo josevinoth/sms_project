@@ -493,8 +493,8 @@ def stock_value_reports(request):
                 str(stock_value.wh_customer_name if stock_value.wh_customer_name else ''), # 2 Customer
                 timezone.localtime(gatein.gatein_arrival_date).strftime('%b %d, %Y, %I:%M %p') if gatein and gatein.gatein_arrival_date else '', # 3
                 timezone.localtime(gatein.gatein_created_at).strftime('%b %d, %Y, %I:%M %p') if gatein and gatein.gatein_created_at else '', # 4
-                timezone.localtime(lb.lb_stock_unloading_start_time).strftime('%b %d, %Y, %I:%M %p') if lb and lb.lb_stock_unloading_start_time else '', # 5
-                timezone.localtime(lb.lb_stock_unloading_end_time).strftime('%b %d, %Y, %I:%M %p') if lb and lb.lb_stock_unloading_end_time else '', # 6
+                timezone.localtime(gatein.gatein_unloading_start_time).strftime('%b %d, %Y, %I:%M %p') if gatein and gatein.gatein_unloading_start_time else '', # 5
+                timezone.localtime(gatein.gatein_unloading_end_time).strftime('%b %d, %Y, %I:%M %p') if gatein and gatein.gatein_unloading_end_time else '', # 6
                 str(gatein.gatein_transporter if gatein else ''), # 7 Transporter
                 str(gatein.gatein_truck_number if gatein else ''), # 8 Truck Number
                 str(gatein.gatein_truck_type if gatein else ''), # 9 Truck Type(In)
@@ -1023,9 +1023,9 @@ def export_stockreport_to_csv(request):
     data = base_qs.annotate(
         arrival_date=ExpressionWrapper(F('wh_gate_injob_no_id__gatein_arrival_date'),
                                        output_field=fields.DateTimeField()),
-        unloading_start_time=ExpressionWrapper(F('wh_lb_job_no_id__lb_stock_unloading_start_time'),
+        unloading_start_time=ExpressionWrapper(F('wh_gate_injob_no_id__gatein_unloading_start_time'),
                                                output_field=fields.DateTimeField()),
-        unloading_end_time=ExpressionWrapper(F('wh_lb_job_no_id__lb_stock_unloading_end_time'),
+        unloading_end_time=ExpressionWrapper(F('wh_gate_injob_no_id__gatein_unloading_end_time'),
                                              output_field=fields.DateTimeField()),
         eway_bill_validity=ExpressionWrapper(F('wh_lb_job_no_id__lb_validity_date'),
                                              output_field=fields.DateTimeField()),
@@ -1507,11 +1507,11 @@ def stock_value_send_email_view(request,pre_gatein_id=None,customer_name=None,su
                 date_of_arrival if date_of_arrival else '',  # Index 3: Only Date, no time
                 dock_in_time if dock_in_time else '', # NEW: Dock In Time
 
-                stock_value.wh_lb_job_no_id.lb_stock_unloading_start_time.replace(tzinfo=None)
-                if stock_value.wh_lb_job_no_id and stock_value.wh_lb_job_no_id.lb_stock_unloading_start_time else '',
+                stock_value.wh_gate_injob_no_id.gatein_unloading_start_time.replace(tzinfo=None)
+                if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_unloading_start_time else '',
 
-                stock_value.wh_lb_job_no_id.lb_stock_unloading_end_time.replace(tzinfo=None)
-                if stock_value.wh_lb_job_no_id and stock_value.wh_lb_job_no_id.lb_stock_unloading_end_time else '',
+                stock_value.wh_gate_injob_no_id.gatein_unloading_end_time.replace(tzinfo=None)
+                if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_unloading_end_time else '',
                 # Index 6: gatein_transporter
                 getattr(stock_value.wh_gate_injob_no_id, 'gatein_transporter', ''),
 

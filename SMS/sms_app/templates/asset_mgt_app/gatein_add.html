@@ -5,6 +5,7 @@
 <!-- jQuery UI for Autocomplete -->
 <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
 <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 
 <style>
 /* Make inputs compact only on this page to fit in single screen view */
@@ -59,6 +60,11 @@
         {% if gatein_list %}
             {% for gateininfo in gatein_list %}
             <a id="gatein_btn" class="btn btn-warning active-step disable_a_href" href="{% url 'gatein_update' gateininfo.id %}">Gate-In</a>
+            {% if gatein_form.instance.pk %}
+            <a id="gateout_btn" class="btn" href="{% url 'gateout_update' gateininfo.id %}">Gate-Out</a>
+            {% else %}
+            <a id="gateout_btn" class="btn disable_a_href" href="#">Gate-Out</a>
+            {% endif %}
             {% endfor %}
         {% else %}
             <a id="gatein_btn1" class="btn btn-warning active-step disable_a_href" href="{% url 'gatein_insert' %}">Gate-In</a>
@@ -66,13 +72,13 @@
 
         {% if loadingbay_list %}
             {% for loadingbayinfo in loadingbay_list %}
-            <a id="loadingbay_btn" class="btn disable_a_href" href="{% url 'loadingbay_update' loadingbayinfo.id %}">Goods Receipt</a>
+            <a id="loadingbay_btn" class="btn {% if not gatein_form.instance.pk %}disable_a_href{% endif %}" href="{% url 'loadingbay_update' loadingbayinfo.id %}">Goods Receipt</a>
             {% endfor %}
         {% else %}
-            <a id="loadingbay_btn1" class="btn disable_a_href" href="{% url 'loadingbay_insert' %}">Goods Receipt</a>
+            <a id="loadingbay_btn1" class="btn {% if not gatein_form.instance.pk %}disable_a_href{% endif %}" href="{% url 'loadingbay_insert' %}">Goods Receipt</a>
         {% endif %}
 
-        <a id="damagecheck_before_btn1" class="btn disable_a_href" href="{% url 'goods_insert' %}">Inspection</a>
+        <a id="damagecheck_before_btn1" class="btn {% if not gatein_form.instance.pk %}disable_a_href{% endif %}" href="{% url 'goods_insert' %}">Inspection</a>
 
         {% if damagereport_list %}
             {% for damagecheckinfo in damagereport_list %}
@@ -82,7 +88,7 @@
             <a id="damage_after_btn1" class="btn disable_a_href" href="{% url 'damagereport_insert' %}">Damage/Deviation</a>
         {% endif %}
 
-        <a id="warehousein_btn1" class="btn disable_a_href" href="{% url 'storage_list' %}">Storage</a>
+        <a id="warehousein_btn1" class="btn {% if not gatein_form.instance.pk %}disable_a_href{% endif %}" href="{% url 'storage_list' %}">Storage</a>
     </div>
 
     <!-- Page Header -->
@@ -94,6 +100,11 @@
                 </h3>
             </div>
             <div class="col-12 col-md-6 d-flex justify-content-center justify-content-md-end">
+                {% if gatein_form.instance.gatein_truck_number_n_id %}
+                <a href="{% url 'pregatein_gatepass_pdf_download' gatein_form.instance.gatein_truck_number_n_id %}" target="_blank" class="btn mr-2" style="background: linear-gradient(135deg, #fbbf24, #f59e0b); color: white; border: none; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; padding:0.5rem 1.2rem; font-size:0.9rem; font-weight:600; text-decoration:none;">
+                    <i class="fas fa-file-pdf mr-1"></i> Gate Pass
+                </a>
+                {% endif %}
                 <a href="{% url 'dg_cargo_add' %}" class="btn mr-2" style="background: #f59e0b; color: white; border: 2px solid white; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; padding:0.5rem 1.2rem; font-size:0.9rem; font-weight:600;" id="dg_checklist_btn">
                     <i class="fas fa-plus mr-1"></i> DG Checklist
                 </a>
@@ -105,80 +116,115 @@
     </div>
 
     <div class="form-section mb-4" style="">
-        <form method="POST" id="gate_in" action="" data-load_customer_model-url="{% url 'load_customer_model' %}" >
+        <form method="POST" id="gate_in" action="" enctype="multipart/form-data" data-load_customer_model-url="{% url 'load_customer_model' %}" novalidate>
             {% csrf_token %}
 
             <div class="row">
-                <!-- Column 1 (Identifiers) -->
-                <div class="col-12 col-md-3 col-lg-3">
+                <!-- Column 1 (GATEIN - Part 1) -->
+                <div class="col-12 col-md-4 col-lg-4">
                     <div class="form-section">
                     <div class="form-section-title">
-                        <div><i class="fas fa-info-circle text-primary mr-2"></i> Section 1</div>
+                        <div><i class="fas fa-info-circle text-primary mr-2"></i> GATEIN</div>
                     </div>
 
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">WH Job Number</label>
+                        <label class="form-label-modern field-label d-block">Warehouse Job No </label>
                         {% render_field gatein_form.gatein_job_no id="gatein_id_nam" class="form-control form-control-modern disable_a_href" %}
                     </div>
-
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Shipper Invoice</label>
-                        {% render_field gatein_form.gatein_invoice id="gatein_invoice" class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">PO Number</label>
-                        {% render_field gatein_form.gatein_po_num id="gatein_po_num" class="form-control form-control-modern" %}
-                    </div>
-
-                    <div id="so_number_group" class="form-group form-group-modern" style="display:none;">
-                        <label class="form-label-modern field-label d-block">SO Number</label>
-                        {% render_field gatein_form.gatein_so_number class="form-control form-control-modern" %}
-                    </div>
-
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Customer</label>
+                        <label class="form-label-modern field-label d-block">Customer Name</label>
                         {% render_field gatein_form.gatein_customer id="gatein_customer" class="form-control form-control-modern disable_a_href" %}
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Customer Model</label>
-                        {% render_field gatein_form.gatein_customer_type id="gatein_customer_type" class="form-control form-control-modern disable_a_href" %}
+                        <label class="form-label-modern field-label d-block">Pregatein ID</label>
+                        {% render_field gatein_form.gatein_pre_id class="form-control form-control-modern select2" id="gatein_pre_id" %}
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Customer Department</label>
-                        {% render_field gatein_form.gatein_department id="gatein_department" class="form-control form-control-modern" %}
+                        <label class="form-label-modern field-label d-block">Truck number</label>
+                        {% render_field gatein_form.gatein_truck_number_n id="gatein_truck_number_n" class="form-control form-control-modern disable_a_href" %}
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Commodity</label>
-                        {% render_field gatein_form.gatein_comodity id="gatein_comodity" class="form-control form-control-modern" %}
+                        <label class="form-label-modern field-label d-block">Driver name</label>
+                        {% render_field gatein_form.gatein_driver id="gatein_driver" class="form-control form-control-modern" %}
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">DG Cargo</label>
-                        {% render_field gatein_form.gatein_cargo class="form-control form-control-modern" id="id_gatein_cargo" %}
+                        <label class="form-label-modern field-label d-block">Driver contact number</label>
+                        {% render_field gatein_form.gatein_contact_number id="gatein_contact_number" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Driver License Number</label>
+                        {% render_field gatein_form.gatein_dl_number id="gatein_dl_number" class="form-control form-control-modern" %}
                     </div>
                     </div>
                 </div>
 
-                <!-- Column 2 (Cargo & Origin) -->
-                <div class="col-12 col-md-6 col-lg-3 mt-4 mt-md-0">
+                <!-- Column 2 (GATEIN - Security & Docs) -->
+                <div class="col-12 col-md-4 col-lg-4 mt-4 mt-md-0">
                     <div class="form-section">
                     <div class="form-section-title">
-                        <div><i class="fas fa-box text-primary mr-2"></i> Section 2</div>
+                        <div><i class="fas fa-shield-alt text-primary mr-2"></i> GATEIN (Security &amp; Docs)</div>
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Lock type</label>
+                        {% render_field gatein_form.gatein_lock_type id="gatein_lock_type" class="form-control form-control-modern" onchange="toggleGateinOtl()" %}
+                        <script>
+                            function toggleGateinOtl() {
+                                var lockEl = document.getElementById('gatein_lock_type');
+                                var otlEl = document.getElementById('gatein_otl');
+                                if (!lockEl || !otlEl) return;
+                                var selectedText = lockEl.options[lockEl.selectedIndex] ? lockEl.options[lockEl.selectedIndex].text.trim().toLowerCase() : '';
+                                if (!lockEl.value || selectedText.indexOf('no lock') !== -1 || selectedText.indexOf('lock & key') !== -1 || selectedText.indexOf('lock and key') !== -1) {
+                                    otlEl.value = 'N/A';
+                                    otlEl.classList.add('disable_a_href');
+                                    otlEl.setAttribute('readonly', 'readonly');
+                                } else {
+                                    if (otlEl.value.trim().toUpperCase() === 'N/A') otlEl.value = '';
+                                    otlEl.classList.remove('disable_a_href');
+                                    otlEl.removeAttribute('readonly');
+                                }
+                            }
+                            document.addEventListener('DOMContentLoaded', toggleGateinOtl);
+                        </script>
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">OTL Number</label>
+                        {% render_field gatein_form.gatein_otl id="gatein_otl" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label-modern field-label mb-0">Lock / Closed truck photo</label>
+                            {% if gatein_form.instance.gatein_lock_photo %}
+                            <button type="button" class="btn btn-sm bg-white shadow-sm px-3 py-1" onclick="var el=document.getElementById('gatein-lock-photo-list'); el.style.display = el.style.display === 'none' ? 'block' : 'none';" style="border-radius: 20px; border: 1px solid #e2e8f0; color: #2563eb; font-weight: 700; font-size: 0.75rem;">
+                                <i class="fas fa-paperclip mr-1"></i> FILES (1) <i class="fas fa-chevron-down ml-1"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                        <input type="file" name="{{ gatein_form.gatein_lock_photo.html_name }}" id="gatein_lock_photo" class="form-control form-control-modern">
+                        {% if gatein_form.instance.gatein_lock_photo %}
+                        <input type="checkbox" name="{{ gatein_form.gatein_lock_photo.html_name }}-clear" id="{{ gatein_form.gatein_lock_photo.html_name }}-clear_id" style="display: none;">
+                        <div id="gatein-lock-photo-list" class="mt-2 p-2 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                            <div class="small text-muted font-weight-bold mb-1" style="font-size: 0.75rem;">
+                                <i class="fas fa-paperclip mr-1"></i> Attached Files (1):
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between bg-white px-2 py-1 rounded" style="border: 1px solid #e2e8f0;">
+                                <span class="text-truncate small font-weight-bold text-dark" style="max-width: 170px;" title="{{ gatein_form.instance.gatein_lock_photo.name }}">
+                                    <i class="fas fa-file-alt text-primary mr-1"></i> <span id="gatein-lock-photo-name">{{ gatein_form.instance.gatein_lock_photo.name }}</span>
+                                    <script>(function(){var e=document.getElementById('gatein-lock-photo-name');if(e){e.textContent=e.textContent.trim().split('/').pop();}})();</script>
+                                </span>
+                                <span class="d-flex align-items-center">
+                                    <a href="{{ gatein_form.instance.gatein_lock_photo.url }}" target="_blank" class="text-primary mr-2" title="View Attachment">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="javascript:void(0);" onclick="document.getElementById('{{ gatein_form.gatein_lock_photo.html_name }}-clear_id').checked = true; document.getElementById('gatein-lock-photo-list').style.display = 'none';" class="text-danger" title="Remove Attachment">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </a>
+                                </span>
+                            </div>
+                        </div>
+                        {% endif %}
                     </div>
 
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Dock-In Date & Time</label>
-                        {% render_field gatein_form.gatein_arrival_date id='gatein_arrival_date' type="datetime-local" class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Consignor</label>
-                        {% render_field gatein_form.gatein_shipper id="gatein_shipper" class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Consignee</label>
-                        {% render_field gatein_form.gatein_consignee id="gatein_consignee" class="form-control form-control-modern" %}
-                    </div>
-
-                    <div id="geodis_fields">
+                    <div id="geodis_fields" style="display:none;">
                         <div class="form-group form-group-modern">
                             <label class="form-label-modern field-label d-block">HSN Code</label>
                             {% render_field gatein_form.gatein_HSC id="gatein_HSC" class="form-control form-control-modern" %}
@@ -194,127 +240,375 @@
                     </div>
 
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Total Packages</label>
-                        {% render_field gatein_form.gatein_no_of_pkg id="gatein_no_of_pkg" class="form-control form-control-modern" %}
+                        <label class="form-label-modern field-label d-block">Job category</label>
+                        {% render_field gatein_form.gatein_job_category id="gatein_job_category" class="form-control form-control-modern" onchange="toggleGateinJobCategory()" %}
+                        <script>
+                            function toggleGateinJobCategory() {
+                                var el = document.getElementById('gatein_job_category');
+                                var hvBox = document.getElementById('gatein_highvalue_fields');
+                                var cdBox = document.getElementById('gatein_crossdocking_fields');
+                                if (!el) return;
+                                var txt = el.options[el.selectedIndex] ? el.options[el.selectedIndex].text.trim().toLowerCase() : '';
+                                if (hvBox) hvBox.style.display = (txt.indexOf('cross') !== -1 || txt.indexOf('labelling') !== -1) ? 'block' : 'none';
+                                if (cdBox) cdBox.style.display = (txt.indexOf('cross') !== -1 || txt.indexOf('labelling') !== -1) ? 'block' : 'none';
+                            }
+                            document.addEventListener('DOMContentLoaded', toggleGateinJobCategory);
+                        </script>
                     </div>
-                    <div id="no_of_pcs_group" class="form-group form-group-modern" style="display:none;">
-                        <label class="form-label-modern field-label d-block">No.of Pcs</label>
-                        {% render_field gatein_form.gatein_no_of_pcs id="gatein_no_of_pcs" class="form-control form-control-modern" %}
+                    <div id="gatein_highvalue_fields" class="p-2 mb-2 rounded bg-light border" style="display: none;">
+                        <h6 class="font-weight-bold text-primary mb-2" style="font-size: 0.8rem;">High Value Info</h6>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Invoice No</label>
+                            {% render_field gatein_form.gatein_invoice class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Shipper</label>
+                            {% render_field gatein_form.gatein_shipper class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Consignee</label>
+                            {% render_field gatein_form.gatein_consignee class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">OTL Out</label>
+                            {% render_field gatein_form.gatein_otl_out id="gatein_hv_otl_out" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">No of Pkgs</label>
+                            {% render_field gatein_form.gatein_no_of_pkg class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Invoice Weight</label>
+                            {% render_field gatein_form.gatein_weight class="form-control form-control-modern" %}
+                        </div>
+                    </div>
+                    <div id="gatein_crossdocking_fields" class="p-2 mb-2 rounded bg-light border" style="display: none;">
+                        <h6 class="font-weight-bold text-success mb-2" style="font-size: 0.8rem;">Truck and Driver Details</h6>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Truck Number</label>
+                            {% render_field gatein_form.gatein_cd_truck_number id="gatein_cd_truck_number" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Truck Type</label>
+                            {% render_field gatein_form.gatein_cd_truck_type id="gatein_cd_truck_type" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Driver Name</label>
+                            {% render_field gatein_form.gatein_cd_driver id="gatein_cd_driver" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Driver Number</label>
+                            {% render_field gatein_form.gatein_cd_contact id="gatein_cd_contact" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern mb-1">
+                            <label class="form-label-modern field-label d-block">Driver DL</label>
+                            {% render_field gatein_form.gatein_cd_dl id="gatein_cd_dl" class="form-control form-control-modern" %}
+                        </div>
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Invoice weight-Gross(Kg)</label>
-                        {% render_field gatein_form.gatein_weight class="form-control form-control-modern" %}
+                        <label class="form-label-modern field-label d-block">Original Documents Pouch</label>
+                        {% render_field gatein_form.gatein_orig_doc_pouch id="gatein_orig_doc_pouch" class="form-control form-control-modern" onchange="togglePouchDetails()" %}
+                        <script>
+                            function togglePouchDetails() {
+                                var el = document.getElementById('gatein_orig_doc_pouch');
+                                var grp = document.getElementById('pouch_yes_group');
+                                if (!el || !grp) return;
+                                var val = (el.value || '').trim().toLowerCase();
+                                grp.style.display = (val === 'yes') ? 'block' : 'none';
+                            }
+                            document.addEventListener('DOMContentLoaded', togglePouchDetails);
+                        </script>
                     </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Destination</label>
-                        {% render_field gatein_form.gatein_destination id="gatein_destination" class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Shipper Invoice Value</label>
-                        {% render_field gatein_form.gatein_invoice_value id="gatein_invoice_value" onchange="updateGateinCurrencyConversion()" class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Shipper Invoice Currency</label>
-                        {% render_field gatein_form.gatein_invoice_currency id="gatein_invoice_currency" onchange="updateGateinCurrencyConversion()" class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Conversion Rate</label>
-                        {% render_field gatein_form.gatein_currency_con id="gatein_currency_con" oninput="recalcGateinAmountInr()" class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Amount In (INR)</label>
-                        {% render_field gatein_form.gatein_amount_in id="gatein_amount_in" class="form-control form-control-modern disable_a_href" %}
+                    <div id="pouch_yes_group" class="form-group form-group-modern" style="display: none;">
+                        <label class="form-label-modern field-label d-block">If pouch yes</label>
+                        {% render_field gatein_form.gatein_pouch_details id="gatein_pouch_details" class="form-control form-control-modern" %}
                     </div>
                     </div>
                 </div>
 
-                <!-- Column 3 (Shipping & Docs) -->
-                <div class="col-12 col-md-6 col-lg-3 mt-4 mt-lg-0">
+                <!-- Column 3 (GATEIN - Cargo & Timing) -->
+                <div class="col-12 col-md-4 col-lg-4 mt-4 mt-md-0">
                     <div class="form-section">
                     <div class="form-section-title">
-                        <div><i class="fas fa-file-invoice text-primary mr-2"></i> Section 3</div>
-                    </div>
-
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">HAWB</label>
-                        {% render_field gatein_form.gatein_hawb id="gatein_hawb" class="form-control form-control-modern" %}
+                        <div><i class="fas fa-clock text-primary mr-2"></i> GATEIN (Cargo &amp; Timing)</div>
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">CHA</label>
-                        {% render_field gatein_form.gatein_CHA id="gatein_CHA" class="form-control form-control-modern disable_a_href" %}
+                        <label class="form-label-modern field-label d-block">DG Cargo</label>
+                        {% render_field gatein_form.gatein_cargo class="form-control form-control-modern" id="id_gatein_cargo" onchange="toggleDgChecklistBtn()" %}
+                        <script>
+                            function toggleDgChecklistBtn() {
+                                var sel = document.getElementById('id_gatein_cargo');
+                                var links = document.querySelectorAll('a');
+                                var dgBtn = null;
+                                for (var i = 0; i < links.length; i++) {
+                                    if (links[i].textContent.indexOf('DG Checklist') !== -1) {
+                                        dgBtn = links[i];
+                                        break;
+                                    }
+                                }
+                                if (!sel || !dgBtn) return;
+                                var txt = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text.trim().toLowerCase() : '';
+                                if (txt === 'yes') {
+                                    dgBtn.classList.remove('disable_a_href');
+                                    dgBtn.style.opacity = '1';
+                                    dgBtn.style.pointerEvents = 'auto';
+                                } else {
+                                    dgBtn.classList.add('disable_a_href');
+                                    dgBtn.style.opacity = '0.5';
+                                    dgBtn.style.pointerEvents = 'none';
+                                }
+                            }
+                            document.addEventListener('DOMContentLoaded', toggleDgChecklistBtn);
+                        </script>
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Customer Service Name</label>
-                        {% render_field gatein_form.gatein_customer_service_name id="gatein_customer_service_name" class="form-control form-control-modern disable_a_href" %}
+                        <label class="form-label-modern field-label d-block">E-Way bill#</label>
+                        <select id="gatein_eway_toggle" class="form-control form-control-modern" onchange="toggleGateinEwayFields()">
+                            <option value="">--Select--</option>
+                            <option value="YES">YES</option>
+                            <option value="NO">NO</option>
+                        </select>
+                    </div>
+                    <div id="gatein_eway_extra" style="display: none;">
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">E-Way Bill Number#</label>
+                            {% render_field gatein_form.gatein_eway_bill id="gatein_eway_bill" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">E-Way Bill Validity</label>
+                            {% render_field gatein_form.gatein_eway_validity id="gatein_eway_validity" type="datetime-local" class="form-control form-control-modern" %}
+                        </div>
+                    </div>
+                    <script>
+                        function toggleGateinEwayFields() {
+                            var sel = document.getElementById('gatein_eway_toggle');
+                            var extra = document.getElementById('gatein_eway_extra');
+                            if (!sel || !extra) return;
+                            extra.style.display = (sel.value === 'YES') ? 'block' : 'none';
+                        }
+                        document.addEventListener('DOMContentLoaded', function() {
+                            var numEl = document.getElementById('gatein_eway_bill');
+                            var sel = document.getElementById('gatein_eway_toggle');
+                            if (numEl && sel && numEl.value.trim() !== '') {
+                                sel.value = 'YES';
+                            }
+                            toggleGateinEwayFields();
+                        });
+                    </script>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Gate-in (Date &amp; Time) (Auto generated)</label>
+                        <input type="text" id="gatein_auto_datetime" class="form-control form-control-modern disable_a_href" value="{{ gatein_form.instance.gatein_created_at|date:'d-m-Y H:i'|default:'' }}" readonly tabindex="-1">
+                        {% if not gatein_form.instance.gatein_created_at %}
+                        <script>
+                            (function() {
+                                var d = new Date();
+                                var pad = function(n) { return n < 10 ? '0' + n : n; };
+                                var formatted = pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+                                var el = document.getElementById('gatein_auto_datetime');
+                                if (el) el.value = formatted;
+                            })();
+                        </script>
+                        {% endif %}
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Date & Mail Received</label>
-                        {% render_field gatein_form.gatein_date_mail_received id='gatein_date_mail_received' type="datetime-local" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block text-danger">Pre-GateIn</label>
-                        {% render_field gatein_form.gatein_pre_id class="form-control form-control-modern" id="gatein_pre_id" %}
-                    </div>
-
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Pre-GateIn Truck Number</label>
-                        {% render_field gatein_form.gatein_truck_number_n id="gatein_truck_number_n" class="form-control form-control-modern disable_a_href" %}
+                        <label class="form-label-modern field-label d-block">Dock-in (Date &amp; Time)</label>
+                        {% render_field gatein_form.gatein_arrival_date id='gatein_arrival_date' type="datetime-local" class="form-control form-control-modern" %}
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Driver Name</label>
-                        {% render_field gatein_form.gatein_driver id="gatein_driver" class="form-control form-control-modern disable_a_href" %}
+                        <label class="form-label-modern field-label d-block">Unloading Start time</label>
+                        {% render_field gatein_form.gatein_unloading_start_time id="gatein_unloading_start_time" type="datetime-local" class="form-control form-control-modern" %}
                     </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Driver Contact</label>
-                        {% render_field gatein_form.gatein_contact_number id="gatein_contact_number" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-                    </div>
-                </div>
-
-                <!-- Column 4 (Driver & Transport) -->
-                <div class="col-12 col-md-6 col-lg-3 mt-4 mt-lg-0">
-                    <div class="form-section">
-                    <div class="form-section-title">
-                        <div><i class="fas fa-truck-moving text-primary mr-2"></i> Section 4</div>
-                    </div>
-
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Driver License</label>
-                        {% render_field gatein_form.gatein_dl_number id="gatein_dl_number" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">OTL</label>
-                        {% render_field gatein_form.gatein_otl id="gatein_otl" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Transporter</label>
-                        {% render_field gatein_form.gatein_transporter id="gatein_transporter" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Truck Number</label>
-                        {% render_field gatein_form.gatein_truck_number id="gatein_truck_number" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Truck Type</label>
-                        {% render_field gatein_form.gatein_truck_type id="gatein_truck_type" class="form-control form-control-modern disable_a_href" %}
-                    </div>
-
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">Attachment</label>
-                        {% render_field gatein_form.gatein_invoice_att id="gatein_invoice_att" class="form-control form-control-modern" %}
-                    </div>
-
                     <div class="form-group form-group-modern">
                         <label class="form-label-modern field-label d-block">Status</label>
                         {% render_field gatein_form.gatein_status class="form-control form-control-modern" id="gatein_status" %}
                     </div>
-
-                    <!-- Hidden fields -->
-                    {% render_field gatein_form.gatein_updated_by id="gatein_updated_by" hidden="True" class="form-control" %}
-                    {% render_field gatein_form.gatein_job_status id="gatein_job_status" hidden="True" class="form-control" %}
                     </div>
                 </div>
+
+                <!-- Column 3 (GATEOUT - Part 1) -->
+                <div class="col-12 col-md-6 col-lg-3 mt-4 mt-lg-0" style="display: none;">
+                    <div class="form-section">
+                    <div class="form-section-title">
+                        <div><i class="fas fa-file-invoice text-primary mr-2"></i> GATEOUT</div>
+                    </div>
+
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Unloading End Time</label>
+                        {% render_field gatein_form.gatein_unloading_end_time id="gatein_unloading_end_time" type="datetime-local" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Dock-out (Date &amp; Time)</label>
+                        {% render_field gatein_form.gatein_dock_out_date id="gatein_dock_out_date" type="datetime-local" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Invoice count</label>
+                        {% render_field gatein_form.gatein_invoice_count id="gatein_invoice_count" class="form-control form-control-modern" %}
+                    </div>
+                    <div id="gatein_case_to_case_billing_fields">
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">BillingType</label>
+                        {% render_field gatein_form.gatein_billing_type id="gatein_billing_type" class="form-control form-control-modern" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Storage Cost</label>
+                        {% render_field gatein_form.gatein_storage_cost id="gatein_storage_cost" class="form-control form-control-modern" readonly="readonly" tabindex="-1" %}
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Job wise Storage Cost</label>
+                        {% render_field gatein_form.gatein_job_storage_cost id="gatein_job_storage_cost" class="form-control form-control-modern" readonly="readonly" tabindex="-1" %}
+                    </div>
+                    </div>
+                    </div>
+                </div>
+
+                <!-- Column 4 (GATEOUT - Part 2) -->
+                <div class="col-12 col-md-6 col-lg-3 mt-4 mt-lg-0" style="display: none;">
+                    <div class="form-section">
+                    <div class="form-section-title">
+                        <div><i class="fas fa-truck-moving text-primary mr-2"></i> GATEOUT (Charges &amp; POD)</div>
+                    </div>
+
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Handling (Forklift / Crane)</label>
+                        <input type="hidden" name="{{ gatein_form.gatein_handling.html_name }}" id="gatein_handling" value="{{ gatein_form.gatein_handling.value|default:'' }}">
+                        <div class="d-flex align-items-center gap-3 pt-1">
+                            <label class="mr-3 mb-0 d-inline-flex align-items-center" style="cursor: pointer;">
+                                <input type="checkbox" id="handling_forklift_cb" class="mr-1" onchange="syncHandlingSelection()"> Forklift
+                            </label>
+                            <label class="mb-0 d-inline-flex align-items-center" style="cursor: pointer;">
+                                <input type="checkbox" id="handling_crane_cb" class="mr-1" onchange="syncHandlingSelection()"> Crane
+                            </label>
+                        </div>
+                        <script>
+                            function calcForkliftCharges() {
+                                var hrs = parseFloat(document.getElementById('gatein_forklift_hours').value) || 0;
+                                var cnt = parseInt(document.getElementById('gatein_no_of_forklifts').value) || 1;
+                                var lt2Mod = parseFloat(document.getElementById('fl_lt2_mod').value) || 0;
+                                var gt2Mod = parseFloat(document.getElementById('fl_gt2_mod').value) || 0;
+                                var lt2Rate = lt2Mod > 0 ? lt2Mod : 1500;
+                                var gt2Rate = gt2Mod > 0 ? gt2Mod : 750;
+                                var charge = 0;
+                                if (hrs > 0) {
+                                    charge = (lt2Rate + (hrs > 2 ? Math.ceil(hrs - 2) * gt2Rate : 0)) * cnt;
+                                }
+                                document.getElementById('gatein_forklift_charges').value = charge.toFixed(1);
+                            }
+                            function calcCraneCharges() {
+                                var hrs = parseFloat(document.getElementById('gatein_crane_hours').value) || 0;
+                                var cnt = parseInt(document.getElementById('gatein_no_of_cranes').value) || 1;
+                                var lt2Mod = parseFloat(document.getElementById('cr_lt2_mod').value) || 0;
+                                var gt2Mod = parseFloat(document.getElementById('cr_gt2_mod').value) || 0;
+                                var lt2Rate = lt2Mod > 0 ? lt2Mod : 2500;
+                                var gt2Rate = gt2Mod > 0 ? gt2Mod : 1000;
+                                var charge = 0;
+                                if (hrs > 0) {
+                                    charge = (lt2Rate + (hrs > 2 ? Math.ceil(hrs - 2) * gt2Rate : 0)) * cnt;
+                                }
+                                document.getElementById('gatein_crane_charges').value = charge.toFixed(1);
+                            }
+                            function syncHandlingSelection() {
+                                var fCb = document.getElementById('handling_forklift_cb');
+                                var cCb = document.getElementById('handling_crane_cb');
+                                var hIn = document.getElementById('gatein_handling');
+                                var fDiv = document.getElementById('forklift_fields');
+                                var cDiv = document.getElementById('crane_fields');
+                                if (!fCb || !cCb) return;
+                                var parts = [];
+                                if (fCb.checked) parts.push('Forklift');
+                                if (cCb.checked) parts.push('Crane');
+                                if (hIn) hIn.value = parts.join(', ');
+                                if (fDiv) fDiv.style.display = fCb.checked ? 'block' : 'none';
+                                if (cDiv) cDiv.style.display = cCb.checked ? 'block' : 'none';
+                            }
+                        </script>
+                    </div>
+
+                    <div id="forklift_fields" style="display: none;">
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">Forklift Hours</label>
+                            {% render_field gatein_form.gatein_forklift_hours id="gatein_forklift_hours" class="form-control form-control-modern" oninput="calcForkliftCharges()" %}
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">No of Forklifts</label>
+                            {% render_field gatein_form.gatein_no_of_forklifts id="gatein_no_of_forklifts" class="form-control form-control-modern" oninput="calcForkliftCharges()" %}
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label-modern field-label mb-0">Forklift Charges</label>
+                                <a href="javascript:void(0);" onclick="var e=document.getElementById('forklift-rate-details'); e.style.display = e.style.display === 'none' ? 'block' : 'none';" class="text-primary" title="View Forklift Rate Breakdown">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                            </div>
+                            {% render_field gatein_form.gatein_forklift_charges id="gatein_forklift_charges" class="form-control form-control-modern" %}
+                            <div id="forklift-rate-details" class="mt-2 p-2 rounded bg-light border small" style="display: none;">
+                                <div class="row">
+                                    <div class="col-6"><strong>&lt;2HR:</strong> <span id="fl_lt2">1500.0</span></div>
+                                    <div class="col-6"><strong>&lt;2HR (MOD):</strong> <input type="number" step="0.1" id="fl_lt2_mod" class="form-control form-control-sm d-inline-block" style="width: 70px; height: 24px; padding: 2px 4px;" value="0" oninput="calcForkliftCharges()"></div>
+                                    <div class="col-6 mt-1"><strong>&gt;2HR:</strong> <span id="fl_gt2">750.0</span></div>
+                                    <div class="col-6 mt-1"><strong>&gt;2HR (MOD):</strong> <input type="number" step="0.1" id="fl_gt2_mod" class="form-control form-control-sm d-inline-block" style="width: 70px; height: 24px; padding: 2px 4px;" value="0" oninput="calcForkliftCharges()"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="crane_fields" style="display: none;">
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">Crane Hours</label>
+                            {% render_field gatein_form.gatein_crane_hours id="gatein_crane_hours" class="form-control form-control-modern" oninput="calcCraneCharges()" %}
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">No of Cranes</label>
+                            {% render_field gatein_form.gatein_no_of_cranes id="gatein_no_of_cranes" class="form-control form-control-modern" oninput="calcCraneCharges()" %}
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label-modern field-label mb-0">Crane Charges</label>
+                                <a href="javascript:void(0);" onclick="var e=document.getElementById('crane-rate-details'); e.style.display = e.style.display === 'none' ? 'block' : 'none';" class="text-primary" title="View Crane Rate Breakdown">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                            </div>
+                            {% render_field gatein_form.gatein_crane_charges id="gatein_crane_charges" class="form-control form-control-modern" %}
+                            <div id="crane-rate-details" class="mt-2 p-2 rounded bg-light border small" style="display: none;">
+                                <div class="row">
+                                    <div class="col-6"><strong>&lt;2HR:</strong> <span id="cr_lt2">2500.0</span></div>
+                                    <div class="col-6"><strong>&lt;2HR (MOD):</strong> <input type="number" step="0.1" id="cr_lt2_mod" class="form-control form-control-sm d-inline-block" style="width: 70px; height: 24px; padding: 2px 4px;" value="0" oninput="calcCraneCharges()"></div>
+                                    <div class="col-6 mt-1"><strong>&gt;2HR:</strong> <span id="cr_gt2">1000.0</span></div>
+                                    <div class="col-6 mt-1"><strong>&gt;2HR (MOD):</strong> <input type="number" step="0.1" id="cr_gt2_mod" class="form-control form-control-sm d-inline-block" style="width: 70px; height: 24px; padding: 2px 4px;" value="0" oninput="calcCraneCharges()"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">Inbound POD (Milstone/POD)</label>
+                        {% render_field gatein_form.gatein_inbound_pod id="gatein_inbound_pod" class="form-control form-control-modern" %}
+                    </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hidden fields preserved for form submission and existing JS -->
+            <div style="display: none;">
+                {% render_field gatein_form.gatein_po_num id="gatein_po_num" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_so_number class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_customer_type id="gatein_customer_type" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_department id="gatein_department" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_comodity id="gatein_comodity" class="form-control form-control-modern" %}
+
+                {% render_field gatein_form.gatein_no_of_pcs id="gatein_no_of_pcs" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_destination id="gatein_destination" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_invoice_value id="gatein_invoice_value" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_invoice_currency id="gatein_invoice_currency" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_currency_con id="gatein_currency_con" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_amount_in id="gatein_amount_in" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_hawb id="gatein_hawb" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_CHA id="gatein_CHA" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_customer_service_name id="gatein_customer_service_name" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_date_mail_received id='gatein_date_mail_received' type="datetime-local" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_transporter id="gatein_transporter" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_truck_number id="gatein_truck_number" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_truck_type id="gatein_truck_type" class="form-control form-control-modern disable_a_href" %}
+                {% render_field gatein_form.gatein_invoice_att id="gatein_invoice_att" class="form-control form-control-modern" %}
+                {% render_field gatein_form.gatein_updated_by id="gatein_updated_by" hidden="True" class="form-control" %}
+                {% render_field gatein_form.gatein_job_status id="gatein_job_status" hidden="True" class="form-control" %}
             </div>
 
             <div class="row mt-4 pt-3 mb-5 pb-4 position-relative" style="border-top: 1px solid var(--border-light);">
@@ -337,7 +631,77 @@
                 </div>
                 {% endif %}
             </div>
+            <!-- Driver & Supervisor Signatures -->
+            <div class="form-section mb-3" id="gi_signatures_section">
+                <div class="row">
+                    <div class="col-md-6 d-flex flex-column align-items-center justify-content-center">
+                        <label class="form-label-modern mb-2">Driver Signature</label>
+                        {% if gatein_form.instance.gatein_truck_number_n and gatein_form.instance.gatein_truck_number_n.pregatein_driver_signature %}
+                        <img src="{{ gatein_form.instance.gatein_truck_number_n.pregatein_driver_signature.url }}" alt="Driver Signature" class="img-fluid mb-2 border rounded p-1" style="max-height: 70px; background:#fff;">
+                        {% endif %}
+                        <canvas id="giDriverCanvas" width="320" height="120" style="border:1px solid #cbd5e1; border-radius:8px; background:#fff; touch-action:none;"></canvas>
+                        <button type="button" id="gi_driver_sign_btn" class="btn btn-sm btn-outline-secondary mt-2" onclick="clearGiPad('giDriverCanvas', 'gi-driver-sign-data')">Clear</button>
+                        <input type="hidden" name="driver_signature_data" id="gi-driver-sign-data">
+                    </div>
+                    <div class="col-md-6 d-flex flex-column align-items-center justify-content-center mt-3 mt-md-0">
+                        <label class="form-label-modern mb-2">Supervisor Signature</label>
+                        {% if gatein_form.instance.gatein_truck_number_n and gatein_form.instance.gatein_truck_number_n.pregatein_supervisor_signature %}
+                        <img src="{{ gatein_form.instance.gatein_truck_number_n.pregatein_supervisor_signature.url }}" alt="Supervisor Signature" class="img-fluid mb-2 border rounded p-1" style="max-height: 70px; background:#fff;">
+                        {% endif %}
+                        <canvas id="giSupervisorCanvas" width="320" height="120" style="border:1px solid #cbd5e1; border-radius:8px; background:#fff; touch-action:none;"></canvas>
+                        <button type="button" id="gi_supervisor_sign_btn" class="btn btn-sm btn-outline-secondary mt-2" onclick="clearGiPad('giSupervisorCanvas', 'gi-supervisor-sign-data')">Clear</button>
+                        <input type="hidden" name="supervisor_signature_data" id="gi-supervisor-sign-data">
+                    </div>
+                </div>
+            </div>
+            <div class="mb-3">
+                <button type="submit" class="btn btn-warning font-weight-bold text-white" style="border-radius:10px; padding:0.5rem 1.5rem;">
+                    <i class="fas fa-save mr-1"></i> SAVE
+                </button>
+            </div>
         </form>
+
+        <script>
+        function initGiPad(canvasId, inputId) {
+            var c = document.getElementById(canvasId);
+            if (!c) return;
+            var ctx = c.getContext('2d');
+            var drawing = false;
+            function pos(e) {
+                var r = c.getBoundingClientRect();
+                var t = e.touches ? e.touches[0] : e;
+                return { x: t.clientX - r.left, y: t.clientY - r.top };
+            }
+            function sync() {
+                document.getElementById(inputId).value = c.toDataURL('image/png');
+            }
+            c.addEventListener('mousedown', function(e){ drawing = true; ctx.beginPath(); var p = pos(e); ctx.moveTo(p.x, p.y); });
+            c.addEventListener('mousemove', function(e){ if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+            window.addEventListener('mouseup', function(){ if (drawing) { drawing = false; sync(); } });
+            c.addEventListener('touchstart', function(e){ e.preventDefault(); drawing = true; ctx.beginPath(); var p = pos(e); ctx.moveTo(p.x, p.y); });
+            c.addEventListener('touchmove', function(e){ e.preventDefault(); if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+            c.addEventListener('touchend', function(){ if (drawing) { drawing = false; sync(); } });
+        }
+        function clearGiPad(canvasId, inputId) {
+            var c = document.getElementById(canvasId);
+            if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+            if (inputId) document.getElementById(inputId).value = '';
+        }
+        function toggleGiSignatures() {
+            var catEl = document.querySelector('select[name="gatein_job_category"]');
+            var text = catEl && catEl.options[catEl.selectedIndex] ? catEl.options[catEl.selectedIndex].text.toLowerCase() : '';
+            var allow = (text.indexOf('cross') !== -1 || text.indexOf('label') !== -1);
+            var sec = document.getElementById('gi_signatures_section');
+            if (sec) sec.style.display = allow ? '' : 'none';
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            initGiPad('giDriverCanvas', 'gi-driver-sign-data');
+            initGiPad('giSupervisorCanvas', 'gi-supervisor-sign-data');
+            toggleGiSignatures();
+            var catEl = document.querySelector('select[name="gatein_job_category"]');
+            if (catEl) catEl.addEventListener('change', toggleGiSignatures);
+        });
+        </script>
     </div>
 </div>
 
@@ -381,18 +745,112 @@
 			$('#gatein_invoice_currency').val('1');
 			updateGateinCurrencyConversion();
 		}
+      // Initialize Select2 on Pregatein ID
+      if ($.fn.select2) {
+        $('#gatein_pre_id').select2({ width: '100%', placeholder: '--Select--', allowClear: true });
+      }
+
       // Shipper autocomplete
       $("#gatein_shipper").autocomplete({
         source: "{% url 'get_shippers' %}",
         minLength: 2
       });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 
       // Consignee autocomplete
       $("#gatein_consignee").autocomplete({
         source: "{% url 'get_consignees' %}",
         minLength: 2
       });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
     });
+
+      // Enable/disable OTL Number based on Lock Type
+      function toggleGateinOtl() {
+        var lockEl = document.getElementById('gatein_lock_type');
+        var otlEl = document.getElementById('gatein_otl');
+        if (!lockEl || !otlEl) return;
+        var selectedText = lockEl.options[lockEl.selectedIndex] ? lockEl.options[lockEl.selectedIndex].text.trim().toLowerCase() : '';
+        if (!lockEl.value || selectedText.indexOf('no lock') !== -1 || selectedText.indexOf('lock & key') !== -1 || selectedText.indexOf('lock and key') !== -1) {
+          otlEl.value = 'N/A';
+          otlEl.classList.add('disable_a_href');
+          otlEl.setAttribute('readonly', 'readonly');
+        } else {
+          if (otlEl.value === 'N/A') otlEl.value = '';
+          otlEl.classList.remove('disable_a_href');
+          otlEl.removeAttribute('readonly');
+        }
+      }
+      toggleGateinOtl();
+      $('#gatein_lock_type').on('change', toggleGateinOtl);
+
+      // Show/hide High Value & Cross Docking fields based on Job Category
+      function toggleGateinJobCategory() {
+        var el = document.getElementById('gatein_job_category');
+        var hvBox = document.getElementById('gatein_highvalue_fields');
+        var cdBox = document.getElementById('gatein_crossdocking_fields');
+        if (!el) return;
+        var txt = el.options[el.selectedIndex] ? el.options[el.selectedIndex].text.trim().toLowerCase() : '';
+        if (hvBox) hvBox.style.display = (txt.indexOf('cross') !== -1 || txt.indexOf('labelling') !== -1) ? 'block' : 'none';
+        if (cdBox) cdBox.style.display = (txt.indexOf('cross') !== -1 || txt.indexOf('labelling') !== -1) ? 'block' : 'none';
+      }
+      toggleGateinJobCategory();
+      $('#gatein_job_category').on('change', toggleGateinJobCategory);
+
+      // Show/hide "If pouch yes" based on Original Documents Pouch
+      function togglePouchDetails() {
+        var val = ($('#gatein_orig_doc_pouch').val() || '').trim().toLowerCase();
+        $('#pouch_yes_group').toggle(val === 'yes');
+      }
+      togglePouchDetails();
+      $('#gatein_orig_doc_pouch').on('change', togglePouchDetails);
+
+      // Initialize Handling (Forklift / Crane) checkboxes from saved value
+      (function initHandlingCheckboxes() {
+        var val = ($('#gatein_handling').val() || '').toLowerCase();
+        if (val.indexOf('forklift') !== -1) $('#handling_forklift_cb').prop('checked', true);
+        if (val.indexOf('crane') !== -1) $('#handling_crane_cb').prop('checked', true);
+        syncHandlingSelection();
+      })();
+    });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
+
+    function syncHandlingSelection() {
+      var hasForklift = $('#handling_forklift_cb').is(':checked');
+      var hasCrane = $('#handling_crane_cb').is(':checked');
+      var parts = [];
+      if (hasForklift) parts.push('Forklift');
+      if (hasCrane) parts.push('Crane');
+      $('#gatein_handling').val(parts.join(', '));
+      $('#forklift_fields').toggle(hasForklift);
+      $('#crane_fields').toggle(hasCrane);
+    }
 </script>
 
 <script>
@@ -462,7 +920,7 @@
             $('#damagecheck_before_btn1').addClass('disable_a_href');
         }
 
-        if (warehousein_status_id =="Completed")
+        if (warehousein_status_id =="Completed" || damage_after_status_id == "Completed" || loadingbay_status_id == "Completed")
         {
             $('#warehousein_btn').removeClass('disable_a_href');
             $('#storage_btn').removeClass('disable_a_href');
@@ -479,6 +937,16 @@
         document.getElementById("gatein_updated_by").value ='{{user_id}}';
 
       });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 </script>
 <script>
 	$("#gatein_customer").change(function () {
@@ -494,7 +962,27 @@
             document.getElementById("gatein_customer_type").value =customer_model;
         }
       });
+      }
 
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
+
+    });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
     });
 </script>
 <script>
@@ -518,6 +1006,26 @@
             }
         }
       });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
+    });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
     });
 </script>
 <script>
@@ -531,28 +1039,58 @@
               'pre_gatein_id': pre_gatein_id,
         },
         success: function (data) {
-            var Transporter=data.Transporter;
-            var Driver_Name=data.Driver_Name;
-            var Driver_Contact=data.Driver_Contact;
-            var Driver_License=data.Driver_License;
-            var OTL=data.OTL;
-            var Truck_Number=data.Truck_Number;
-            var Truck_Type=data.Truck_Type;
-            var dock_in_time=data.dock_in_time;
-            document.getElementById("gatein_transporter").value =Transporter;
-            document.getElementById("gatein_truck_type").value =Truck_Type;
-            document.getElementById("gatein_truck_number").value =Truck_Number;
-            document.getElementById("gatein_otl").value =OTL;
-            document.getElementById("gatein_dl_number").value =Driver_License;
-            document.getElementById("gatein_contact_number").value =Driver_Contact;
-            document.getElementById("gatein_driver").value =Driver_Name;
-            document.getElementById("gatein_arrival_date").value =dock_in_time;
+            var setVal = function(id, val) {
+                var el = document.getElementById(id);
+                if (el && val !== undefined && val !== null) {
+                    el.value = Array.isArray(val) ? (val[0] !== undefined && val[0] !== null ? val[0] : '') : val;
+                }
+            };
+            setVal("gatein_transporter", data.Transporter);
+            setVal("gatein_truck_type", data.Truck_Type);
+            setVal("gatein_truck_number", data.Truck_Number);
+            setVal("gatein_otl", data.OTL);
+            setVal("gatein_dl_number", data.Driver_License);
+            setVal("gatein_contact_number", data.Driver_Contact);
+            setVal("gatein_driver", data.Driver_Name);
+            if (data.dock_in_time && data.dock_in_time[0]) {
+                setVal("gatein_arrival_date", data.dock_in_time[0].replace(' ', 'T').substring(0, 16));
+            }
             if (data.Customer_Id && data.Customer_Id[0]) {
                 $('#gatein_customer').val(data.Customer_Id[0]).trigger('change');
             }
+            if (data.existing_gatein) {
+                var eg = data.existing_gatein;
+                var fillFields = [
+                    'gatein_driver', 'gatein_contact_number', 'gatein_dl_number',
+                    'gatein_lock_type', 'gatein_otl', 'gatein_job_category',
+                    'gatein_orig_doc_pouch', 'gatein_pouch_details',
+                    'gatein_eway_bill', 'gatein_eway_validity',
+                    'gatein_unloading_start_time', 'gatein_unloading_end_time',
+                    'gatein_dock_out_date', 'gatein_invoice_count',
+                    'gatein_billing_type', 'gatein_forklift_hours', 'gatein_no_of_forklifts'
+                ];
+                fillFields.forEach(function (fid) {
+                    var el = document.getElementById(fid);
+                    if (el && eg[fid] !== undefined && eg[fid] !== '') {
+                        el.value = eg[fid];
+                    }
+                });
+                if (typeof toggleGateinOtl === 'function') toggleGateinOtl();
+                if (typeof toggleGateinJobCategory === 'function') toggleGateinJobCategory();
+                if (typeof togglePouchDetails === 'function') togglePouchDetails();
+                if (typeof calcForkliftCharges === 'function') calcForkliftCharges();
+            }
         }
       });
+    });
 
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
     });
 </script>
 
@@ -577,13 +1115,43 @@
             checkinTimeInput.value = formattedNowIST; // Set current time as default value
         }
     });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 </script>
 <script>
 	$(window).on('load', function () {
         $('#gatein_pre_id').select2({
         width: '100%',
         placeholder: 'Search Pre-GateIn'
+    });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
     });    });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 </script>
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
@@ -607,6 +1175,16 @@
 
         // Check again when field changes
         dgCargoField.addEventListener("change", toggleDGChecklist);
+    });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
     });
 </script>
 <script>
@@ -687,6 +1265,26 @@ $(document).ready(function () {
         $("#gatein_customer").change(function() {
             toggleCustomerSpecificFields();
         });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
+    });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
     });
 </script>
 
@@ -706,6 +1304,16 @@ $(document).ready(function () {
             }, 0);
         }
     });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 </script>
 
 <script>
@@ -716,22 +1324,208 @@ $(document).ready(function () {
         $(document).on('focus', '.form-section .disable_a_href, .form-section select[readonly]', function () {
             $(this).blur();
         });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 
         $('#gatein_department, #gatein_comodity').select2({
             width: '100%',
             placeholder: '--Select--',
             allowClear: true
         });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 
         $('#gatein_customer').select2({
             width: '100%',
             placeholder: '--Select--',
             allowClear: false
         });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
         var $custSelect2 = $('#gatein_customer').next('.select2-container');
         $custSelect2.addClass('disable_a_href').css('pointer-events', 'none');
         $custSelect2.find('.select2-selection').attr('tabindex', '-1');
     });
+      }
+
+      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
+      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
+      if ($('#gatein_customer').val()) {
+        fetchGateinStorageCost();
+      } else {
+        updateGateinJobWiseStorageCost();
+      }
+    });
 </script>
 
+<script>
+.ready(function() {
+      // Case-to-case BillingType, Storage Cost & Job wise Storage Cost
+      function updateGateinJobWiseStorageCost() {
+        var storageCost = parseFloat($('#gatein_storage_cost').val()) || 0;
+        var invoiceCount = parseFloat($('#gatein_invoice_count').val()) || 0;
+        var jobWiseCost = invoiceCount > 0 ? (storageCost / invoiceCount) : 0;
+        $('#gatein_job_storage_cost').val(jobWiseCost.toFixed(2));
+      }
+
+      function fetchGateinStorageCost() {
+        var customerId = $('#gatein_customer').val();
+        var vehicleTypeId = $('#gatein_billing_type').val();
+        if (!customerId) {
+          $('#gatein_case_to_case_billing_fields').show();
+          $('#gatein_storage_cost').val('0.00');
+          updateGateinJobWiseStorageCost();
+          return;
+        }
+        $.ajax({
+          url: '{% url "load_pregatein_storage_rate" %}',
+          cache: false,
+          data: {
+            'customer_id': customerId,
+            'vehicle_type_id': vehicleTypeId
+          },
+          success: function(data) {
+            if (data.customer_type_id === 2 || data.customer_type_id === 3) {
+              $('#gatein_case_to_case_billing_fields').hide();
+              $('#gatein_billing_type').val('');
+              $('#gatein_storage_cost').val('0.00');
+              $('#gatein_job_storage_cost').val('0.00');
+              return;
+            }
+            $('#gatein_case_to_case_billing_fields').show();
+            if (!vehicleTypeId || !data.rate_found) {
+              $('#gatein_storage_cost').val('0.00');
+            } else {
+              $('#gatein_storage_cost').val((parseFloat(data.rate) || 0).toFixed(2));
+            }
+            updateGateinJobWiseStorageCost();
+          }
+        });
+</script>
 {% endblock content %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+    $(document).ready(function() {
+        if ($.fn.select2) {
+            $('#gatein_pre_id').select2({ width: '100%', placeholder: '--Select--', allowClear: true });
+            $('#gatein_pre_id').on('select2:select change', function() {
+                var pre_gatein_val = $(this).find(':selected').text().trim();
+                if (!pre_gatein_val || pre_gatein_val === '--Select--') return;
+                $.ajax({
+                    url: '{% url "load_pre_gate_in" %}',
+                    data: { 'pre_gatein_val': pre_gatein_val },
+                    success: function(data) {
+                        var truck_numbers = data.truck_numbers || [];
+                        var truck_numbers_id = data.truck_numbers_id || [];
+                        $('#gatein_truck_number_n').removeClass('disable_a_href').removeAttr('tabindex');
+                        $('#gatein_truck_number_n').empty().append("<option value=''>--Select--</option>");
+                        for (var i = 0; i < truck_numbers.length; i++) {
+                            $('#gatein_truck_number_n').append("<option value='" + truck_numbers_id[i] + "'>" + truck_numbers[i] + "</option>");
+                        }
+                        if (truck_numbers.length === 1) {
+                            $('#gatein_truck_number_n').val(truck_numbers_id[0]).trigger('change');
+                        }
+                    }
+                });
+            });
+            $('#gatein_truck_number_n').on('change', function() {
+                var truck_id = $(this).val();
+                var pre_gatein_id = $('#gatein_pre_id').val();
+                var truck_text = $(this).find('option:selected').text().trim();
+                if (!truck_id || truck_id === '0' || !pre_gatein_id) return;
+                $.ajax({
+                    url: '{% url "load_pre_gate_in_truck_details" %}',
+                    data: {
+                        'pre_gatein_id': pre_gatein_id,
+                        'gatein_truck_number_val': truck_text
+                    },
+                    success: function(data) {
+                        var setVal = function(id, val) {
+                            var el = document.getElementById(id);
+                            if (el && val !== undefined && val !== null) {
+                                el.value = Array.isArray(val) ? (val[0] !== undefined && val[0] !== null ? val[0] : '') : val;
+                            }
+                        };
+                        var cid = (data.Customer_Id && data.Customer_Id[0]) || data.customer_id;
+                        if (cid) {
+                            $('#gatein_customer').val(cid).trigger('change');
+                        }
+                        setVal('gatein_driver', data.Driver_Name);
+                        setVal('gatein_contact_number', data.Driver_Contact);
+                        setVal('gatein_dl_number', data.Driver_License);
+                        setVal('gatein_otl', data.OTL);
+                        setVal('gatein_transporter', data.Transporter);
+                        setVal('gatein_truck_type', data.Truck_Type);
+                        setVal('gatein_truck_number', data.Truck_Number);
+                        if (data.dock_in_time && data.dock_in_time[0]) {
+                            setVal('gatein_arrival_date', data.dock_in_time[0].replace(' ', 'T').substring(0, 16));
+                        }
+                        if (data.existing_gatein) {
+                            var eg = data.existing_gatein;
+                            var fillFields = [
+                                'gatein_driver', 'gatein_contact_number', 'gatein_dl_number',
+                                'gatein_lock_type', 'gatein_otl', 'gatein_job_category',
+                                'gatein_orig_doc_pouch', 'gatein_pouch_details',
+                                'gatein_eway_bill', 'gatein_eway_validity',
+                                'gatein_unloading_start_time', 'gatein_unloading_end_time',
+                                'gatein_dock_out_date', 'gatein_invoice_count',
+                                'gatein_billing_type', 'gatein_forklift_hours', 'gatein_no_of_forklifts'
+                            ];
+                            fillFields.forEach(function (fid) {
+                                var el = document.getElementById(fid);
+                                if (el && eg[fid] !== undefined && eg[fid] !== '') {
+                                    el.value = eg[fid];
+                                }
+                            });
+                            if (typeof toggleGateinOtl === 'function') toggleGateinOtl();
+                            if (typeof toggleGateinJobCategory === 'function') toggleGateinJobCategory();
+                            if (typeof togglePouchDetails === 'function') togglePouchDetails();
+                            if (typeof calcForkliftCharges === 'function') calcForkliftCharges();
+                        }
+                    }
+                });
+            });
+        }
+    });
+
+    $(document).ready(function() {
+        function toggleGeodisFields() {
+            var custText = ($('#gatein_customer option:selected').text() || '').trim().toUpperCase();
+            if (custText.indexOf('GEODIS') !== -1 && custText.indexOf('H&M') !== -1) {
+                $('#geodis_fields').show();
+                $('#gatein_HSC, #gatein_GST, #gatein_GST_percent').prop('required', true);
+            } else {
+                $('#geodis_fields').hide();
+                $('#gatein_HSC, #gatein_GST, #gatein_GST_percent').prop('required', false);
+            }
+        }
+        toggleGeodisFields();
+        $('#gatein_customer').on('change', toggleGeodisFields);
+    });
+</script>
+{% endblock extra_js %}

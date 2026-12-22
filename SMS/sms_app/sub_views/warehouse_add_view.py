@@ -20,6 +20,10 @@ def warehouse_jobs_add(request, gatein_id=0):
     user_id = request.session.get('ses_userID')
     user_branch = User_extInfo.objects.get(user_id=user_id).emp_branch
     user_branch_id = Location_info.objects.get(loc_name=user_branch).id
+    if gatein_id and gatein_id != 0:
+        _gi_param = Gatein_info.objects.filter(pk=gatein_id).first()
+        if _gi_param and _gi_param.gatein_job_no:
+            request.session['ses_gatein_id_nam'] = _gi_param.gatein_job_no
     ses_gatein_id_nam = request.session.get('ses_gatein_id_nam')
     wh_job_id = ses_gatein_id_nam
     tot_package = request.POST.get('gatein_no_of_pkg')
@@ -193,6 +197,10 @@ def warehouse_jobs_add(request, gatein_id=0):
 @login_required(login_url='login_page')
 def warehousein_add(request, warehousein_id=0):
     first_name = request.session.get('first_name')
+    if gatein_id and gatein_id != 0:
+        _gi_param = Gatein_info.objects.filter(pk=gatein_id).first()
+        if _gi_param and _gi_param.gatein_job_no:
+            request.session['ses_gatein_id_nam'] = _gi_param.gatein_job_no
     ses_gatein_id_nam = request.session.get('ses_gatein_id_nam')
     wh_job_id = ses_gatein_id_nam
     # get branch name & ID

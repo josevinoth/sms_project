@@ -25,6 +25,58 @@ from ..sub_models.DG_cargo_checklist_mod import DGcargovalueInfo
 
 
 # Add WH Job
+def _save_gatein_signatures(request, instance):
+    truck = getattr(instance, 'gatein_truck_number_n', None)
+    if not truck:
+        return
+    import base64
+    from django.core.files.base import ContentFile
+    changed = False
+    for post_key, field_name in (('driver_signature_data', 'pregatein_driver_signature'), ('supervisor_signature_data', 'pregatein_supervisor_signature')):
+        data_url = request.POST.get(post_key, '')
+        if data_url and 'base64,' in data_url:
+            _, b64 = data_url.split('base64,', 1)
+            getattr(truck, field_name).save(f'{field_name}_{truck.id}.png', ContentFile(base64.b64decode(b64)), save=False)
+            changed = True
+    if instance.gatein_job_category_id and truck.pregatein_job_category_id != instance.gatein_job_category_id:
+        truck.pregatein_job_category_id = instance.gatein_job_category_id
+        changed = True
+    cd_map = {
+        'gatein_cd_truck_number': 'pregatein_truck_number_CD',
+        'gatein_cd_driver': 'pregatein_driver_CD',
+        'gatein_cd_contact': 'pregatein_contact_number_CD',
+        'gatein_cd_dl': 'pregatein_dl_number_CD',
+        'gatein_shipper': 'pregatein_consigner',
+        'gatein_consignee': 'pregatein_consignee',
+        'gatein_otl_out': 'pregatein_otl_out',
+    }
+    for post_k, truck_f in cd_map.items():
+        if post_k in request.POST and request.POST.get(post_k):
+            setattr(truck, truck_f, request.POST.get(post_k))
+            changed = True
+    if request.POST.get('gatein_cd_truck_type'):
+        truck.pregatein_truck_type_CD_id = request.POST.get('gatein_cd_truck_type')
+        changed = True
+    if request.POST.get('gatein_no_of_pkg'):
+        truck.pregatein_no_of_pcs = float(request.POST.get('gatein_no_of_pkg'))
+        truck.pregatein_qty = int(float(request.POST.get('gatein_no_of_pkg')))
+        changed = True
+    if instance.gatein_arrival_date:
+        truck.pregatein_dock_in_date_time = instance.gatein_arrival_date
+        changed = True
+    if instance.gatein_otl:
+        truck.pregatein_otl = instance.gatein_otl
+        changed = True
+    if instance.gatein_invoice:
+        truck.pregatein_invoice_ref = instance.gatein_invoice
+        changed = True
+    if request.POST.get('gatein_weight'):
+        truck.pregatein_total_weight = float(request.POST.get('gatein_weight'))
+        changed = True
+    if changed:
+        truck.save()
+
+
 @transaction.atomic
 @login_required(login_url='login_page')
 def gatein_add(request, gatein_id=0):
@@ -59,7 +111,7 @@ def gatein_add(request, gatein_id=0):
             wh_customer_name = Gatein_info.objects.get(pk=gatein_id).gatein_customer
             wh_customer_name_id = Gatein_info.objects.get(pk=gatein_id).gatein_customer.id
             wh_customer_type = Gatein_info.objects.get(pk=gatein_id).gatein_customer_type
-            wh_customer_type_id = Gatein_info.objects.get(pk=gatein_id).gatein_customer_type.id
+            wh_customer_type_id = wh_customer_type.id if wh_customer_type else None
             wh_invoice = Gatein_info.objects.get(pk=gatein_id).gatein_invoice
             wh_total_packages = Gatein_info.objects.get(pk=gatein_id).gatein_no_of_pkg
             wh_invoice_weight = Gatein_info.objects.get(pk=gatein_id).gatein_weight
@@ -165,10 +217,11 @@ def gatein_add(request, gatein_id=0):
     else:
         if gatein_id == 0:
             print("I am inside post add Gatein")
-            gatein_form = GateinaddForm(request.POST)
+            gatein_form = GateinaddForm(request.POST, request.FILES)
             if gatein_form.is_valid():
                 print("Form is Valid")
                 instance = gatein_form.save()
+                _save_gatein_signatures(request, instance)
                 # Determine branch code using centralized utility
                 fy = get_financial_year()
                 branch_id = get_session_branch_id(request)
@@ -188,16 +241,18 @@ def gatein_add(request, gatein_id=0):
                 url = 'gatein_update/' + str(instance.id)
                 return redirect(url)
             else:
-                print("Form is In-Valid")
+                print("Form is In-Valid", gatein_form.errors)
+                messages.error(request, f"Form Errors: {gatein_form.errors.as_text()}")
                 messages.error(request, 'Record Not Saved.Please Enter All Required Fields')
                 return redirect(request.META['HTTP_REFERER'])
         else:
             print("I am inside post edit Gatein")
             gatein_info = Gatein_info.objects.get(pk=gatein_id)
-            gatein_form = GateinaddForm(request.POST, instance=gatein_info)
+            gatein_form = GateinaddForm(request.POST, request.FILES, instance=gatein_info)
             if gatein_form.is_valid():
                 print("Form is Valid")
                 instance = gatein_form.save(commit=False)
+                _save_gatein_signatures(request, instance)
                 if not instance.gatein_job_no or str(instance.gatein_job_no).lower() == 'none':
                     fy = get_financial_year()
                     branch_id = get_session_branch_id(request)
@@ -206,12 +261,13 @@ def gatein_add(request, gatein_id=0):
                     wh_job_num_next = generate_next_number(Gatein_info, 'gatein_job_no', prefix, 6)
                     instance.gatein_job_no = wh_job_num_next
                 instance.save()
-                Loadingbay_Info.objects.filter(lb_job_no=instance.gatein_job_no).update(
-                    lb_stock_invoice_value=instance.gatein_invoice_value or 0.0,
-                    lb_stock_invoice_currency=instance.gatein_invoice_currency,
-                    lb_stock_currency_con=instance.gatein_currency_con or 1.0,
-                    lb_stock_amount_in=instance.gatein_amount_in or 0.0,
-                )
+                if instance.gatein_invoice_value:
+                    Loadingbay_Info.objects.filter(lb_job_no=instance.gatein_job_no).update(
+                        lb_stock_invoice_value=instance.gatein_invoice_value,
+                        lb_stock_invoice_currency=instance.gatein_invoice_currency,
+                        lb_stock_currency_con=instance.gatein_currency_con or 1.0,
+                        lb_stock_amount_in=instance.gatein_amount_in or 0.0,
+                    )
 
                 # Sync customer & customer model to all existing warehouse goods and dispatches for this job
                 if instance.gatein_job_no and instance.gatein_customer:
@@ -232,7 +288,8 @@ def gatein_add(request, gatein_id=0):
 
                 messages.success(request, 'Record Updated Successfully')
             else:
-                print("Form is In-Valid")
+                print("Form is In-Valid", gatein_form.errors)
+                messages.error(request, f"Form Errors: {gatein_form.errors.as_text()}")
                 messages.error(request, 'Record Not Saved.Please Enter All Required Fields')
             return redirect(request.META['HTTP_REFERER'])
         # return redirect('/SMS/gatein_list')
@@ -362,6 +419,38 @@ def load_pre_gate_in_truck_details(request):
     Truck_Name=[]
     for i in Truck_Type:
         Truck_Name.append(VehicletypeInfo.objects.get(id=i).vt_vehicletype)
+
+    existing_gatein_data = None
+    existing_gi = Gatein_info.objects.filter(
+        gatein_truck_number_n__pregatein_number=pre_gatein_id,
+        gatein_truck_number_n__pregatein_truck_number=pre_gatein_truck_number_val
+    ).order_by('-id').first()
+    if existing_gi:
+        def _fmt_dt_local(dt):
+            if not dt:
+                return ''
+            return dt.astimezone(ist).strftime('%Y-%m-%dT%H:%M')
+        existing_gatein_data = {
+            'job_no': existing_gi.gatein_job_no or '',
+            'gatein_driver': existing_gi.gatein_driver or '',
+            'gatein_contact_number': existing_gi.gatein_contact_number or '',
+            'gatein_dl_number': existing_gi.gatein_dl_number or '',
+            'gatein_lock_type': existing_gi.gatein_lock_type_id or '',
+            'gatein_otl': existing_gi.gatein_otl or '',
+            'gatein_job_category': existing_gi.gatein_job_category_id or '',
+            'gatein_orig_doc_pouch': getattr(existing_gi.gatein_orig_doc_pouch, 'pk', existing_gi.gatein_orig_doc_pouch) or '',
+            'gatein_pouch_details': getattr(existing_gi.gatein_pouch_details, 'pk', existing_gi.gatein_pouch_details) or '',
+            'gatein_eway_bill': existing_gi.gatein_eway_bill or '',
+            'gatein_eway_validity': _fmt_dt_local(existing_gi.gatein_eway_validity),
+            'gatein_unloading_start_time': _fmt_dt_local(existing_gi.gatein_unloading_start_time),
+            'gatein_unloading_end_time': _fmt_dt_local(existing_gi.gatein_unloading_end_time),
+            'gatein_dock_out_date': _fmt_dt_local(existing_gi.gatein_dock_out_date),
+            'gatein_invoice_count': existing_gi.gatein_invoice_count if existing_gi.gatein_invoice_count is not None else '',
+            'gatein_billing_type': existing_gi.gatein_billing_type or '',
+            'gatein_forklift_hours': existing_gi.gatein_forklift_hours if existing_gi.gatein_forklift_hours is not None else '',
+            'gatein_no_of_forklifts': existing_gi.gatein_no_of_forklifts if existing_gi.gatein_no_of_forklifts is not None else '',
+        }
+
     data = {
             'Transporter': list(Transporter),
             'Driver_Name': list(Driver_Name),
@@ -372,6 +461,7 @@ def load_pre_gate_in_truck_details(request):
             'Truck_Type': list(Truck_Name),
             'dock_in_time': formatted_dock_in_time,
             'Customer_Id': list(Customer_Id),
+            'existing_gatein': existing_gatein_data,
         }
     # return HttpResponse(json.dumps(data))
     return JsonResponse((data))
@@ -392,6 +482,29 @@ def gatein_pdf(request, gatein_id=0, download=False):
         gatein.supervisor_signature_base64 = get_base64_image(gatein.gatein_supervisor_signature)
     elif gatein.gatein_truck_number_n and getattr(gatein.gatein_truck_number_n, "pregatein_supervisor_signature", None):
         gatein.supervisor_signature_base64 = get_base64_image(gatein.gatein_truck_number_n.pregatein_supervisor_signature)
+
+    # Pull Invoice, Shipper, Consignee, No of Packages, Weight, PO, Destination, HAWB directly from Loadingbay_Info
+    lb_info = Loadingbay_Info.objects.filter(lb_job_no=gatein.gatein_job_no).first()
+    gatein.gatein_invoice = lb_info.lb_invoice if lb_info else None
+    gatein.gatein_shipper = lb_info.lb_shipper if lb_info else None
+    gatein.gatein_consignee = lb_info.lb_consignee if lb_info else None
+    gatein.gatein_no_of_pkg = lb_info.lb_no_of_pkg if lb_info else None
+    gatein.gatein_weight = lb_info.lb_weight if lb_info else None
+    gatein.gatein_po_num = lb_info.lb_po_num if lb_info else None
+    gatein.gatein_destination = lb_info.lb_destination if lb_info else None
+    gatein.gatein_hawb = lb_info.lb_hawb if lb_info else None
+
+    # Pull Transporter, Truck Number, Truck Type, Commodity from Pregateintruckinfo when missing on Gatein_info
+    truck = gatein.gatein_truck_number_n
+    if truck:
+        if not gatein.gatein_transporter:
+            gatein.gatein_transporter = truck.pregatein_transporter_name
+        if not gatein.gatein_truck_number:
+            gatein.gatein_truck_number = truck.pregatein_truck_number
+        if not gatein.gatein_truck_type:
+            gatein.gatein_truck_type = truck.pregatein_truck_type
+        if not gatein.gatein_comodity:
+            gatein.gatein_comodity = truck.pregatein_commodity
 
     # Fetch warehouse goods info (matching by job number)
     warehouse_info = Warehouse_goods_info.objects.filter(
@@ -518,6 +631,21 @@ def gatein_list_ajax(request):
             Q(gatein_customer__cu_name__icontains=search_value)
         )
 
+    col_search_fields = {
+        1: 'id',
+        2: 'gatein_created_at',
+        3: 'gatein_pre_id__gatein_pre_number',
+        6: 'gatein_job_no',
+        7: 'gatein_invoice',
+        8: 'gatein_customer__cu_name',
+        9: 'gatein_updated_at',
+        10: 'gatein_updated_by__username',
+    }
+    for col_idx, field_name in col_search_fields.items():
+        col_val = request.GET.get(f'columns[{col_idx}][search][value]', '').strip()
+        if col_val:
+            queryset = queryset.filter(**{f'{field_name}__icontains': col_val})
+
     total_records = Gatein_info.objects.count()
     filtered_records = queryset.count()
     
@@ -595,7 +723,7 @@ def gatein_list_ajax(request):
             'inward_pod': inward_pod,
             'gatepass': gatepass,
             'gatein_job_no': item.gatein_job_no or '',
-            'gatein_invoice': item.gatein_invoice or '',
+            'gatein_invoice': item.gatein_invoice or (Loadingbay_Info.objects.filter(lb_job_no=item.gatein_job_no).values_list('lb_invoice', flat=True).first() or ''),
             'gatein_customer': str(item.gatein_customer) if item.gatein_customer else 'None',
             'gatein_updated_at': timezone.localtime(item.gatein_updated_at).strftime('%Y-%m-%d %H:%M:%S') if item.gatein_updated_at else '',
             'gatein_updated_by': str(item.gatein_updated_by) if item.gatein_updated_by else 'None',
@@ -607,4 +735,29 @@ def gatein_list_ajax(request):
         'recordsTotal': total_records,
         'recordsFiltered': filtered_records,
         'data': data
+    })
+
+
+@login_required(login_url='login_page')
+def gateout_update(request, gatein_id):
+    gatein = Gatein_info.objects.get(pk=gatein_id)
+    if request.method == 'POST':
+        gatein_form = GateinaddForm(request.POST, request.FILES, instance=gatein)
+        for fname in list(gatein_form.fields.keys()):
+            if fname not in request.POST and fname not in request.FILES:
+                del gatein_form.fields[fname]
+        if gatein_form.is_valid():
+            gatein_form.save()
+            messages.success(request, "Gate-Out Updated Successfully")
+            return redirect('gateout_update', gatein_id=gatein_id)
+    else:
+        gatein_form = GateinaddForm(instance=gatein)
+    from ..sub_models.loadingbay_mod import Loadingbay_Info
+    from django.db.models import Q
+    loadingbay_obj = Loadingbay_Info.objects.filter(Q(lb_job_no_id_id=gatein_id) | Q(lb_job_no=gatein.gatein_job_no)).first()
+    return render(request, "asset_mgt_app/gateout_add.html", {
+        'gatein_form': gatein_form,
+        'gatein_id': gatein_id,
+        'gatein_obj': gatein,
+        'loadingbay_obj': loadingbay_obj,
     })

@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
 from django.db.models import Q, Sum
-from ..models import ExpenseInfo, ExpenseExtinfo
+from ..models import ExpenseInfo, ExpenseExtinfo, Location_info
 from django.shortcuts import render, redirect
 from ..forms import ExpenseaddForm,ExpenseextaddForm
 from datetime import datetime, time
@@ -147,6 +147,7 @@ def expense_search(request):
     role_id = request.session.get('ses_role_id')
     from_date = request.GET.get('from_date')
     to_date = request.GET.get('to_date')
+    branch_id = request.GET.get('branch')
     show_all = request.GET.get('show_all') == 'true'
 
     filters = Q()
@@ -172,11 +173,14 @@ def expense_search(request):
         except (ValueError, TypeError):
             pass
 
-    expense_list_qs = ExpenseInfo.objects.filter(filters).order_by('-id')
+    if branch_id:
+        filters &= Q(expenseextinfo__exp_ext_branch_id=branch_id)
+
+    expense_list_qs = ExpenseInfo.objects.filter(filters).distinct().order_by('-id')
 
     # If date filter is applied OR show_all, return all matching records (no pagination)
     # This ensures DataTables can search across ALL filtered results
-    if show_all or from_date or to_date:
+    if show_all or from_date or to_date or branch_id:
         page_obj = expense_list_qs
     else:
         paginator = Paginator(expense_list_qs, 50)
@@ -190,6 +194,8 @@ def expense_search(request):
         'role': request.session.get('ses_role'),
         'role_id': role_id,
         'show_all': show_all,
+        'branches': Location_info.objects.all(),
+        'selected_branch': branch_id,
     }
     return render(request, "asset_mgt_app/expense_list.html", context)
 

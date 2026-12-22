@@ -22,11 +22,6 @@
                     <th>Transporter</th>
                     <th>Truck Number</th>
                     <th>Truck Type</th>
-                    <th>Driver Name</th>
-                    <th>Driver Number</th>
-                    <th>Driver DL Number</th>
-                    <th>OTL Type</th>
-                    <th>OTL Number</th>
                     <th>Updated On</th>
                     <th>Updated By</th>
                     <th style="width: 60px; text-align: center;">Delete</th>
@@ -47,11 +42,6 @@
                     <td>{{ pregateintruckinfo.pregatein_transporter_name }}</td>
                     <td><span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 600; font-size: 0.85rem; padding: 4px 8px; border-radius: 6px;">{{ pregateintruckinfo.pregatein_truck_number }}</span></td>
                     <td>{{ pregateintruckinfo.pregatein_truck_type }}</td>
-                    <td>{{ pregateintruckinfo.pregatein_driver }}</td>
-                    <td>{{ pregateintruckinfo.pregatein_contact_number }}</td>
-                    <td>{{ pregateintruckinfo.pregatein_dl_number }}</td>
-                    <td>{{ pregateintruckinfo.pregatein_otl_type }}</td>
-                    <td>{{ pregateintruckinfo.pregatein_otl }}</td>
                     <td>{{ pregateintruckinfo.pregatein_updated_at|date:'d-m-Y h:i A'|default:pregateintruckinfo.pregatein_updated_at }}</td>
                     <td>{{ pregateintruckinfo.pregatein_updated_by }}</td>
                     <td style="text-align: center;">

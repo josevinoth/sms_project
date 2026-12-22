@@ -49,6 +49,9 @@ class Dispatch_info(models.Model):
     driver_sign_b64 = models.TextField(null=True, blank=True)
     supervisor_sign_b64 = models.TextField(null=True, blank=True)
     dispatch_gatepass_att = models.FileField(upload_to=user_directory_path, null=True, blank=True)
+    dispatch_pregateout = models.ForeignKey('sms_app.Pregateout_info', on_delete=models.SET_NULL, null=True, blank=True, related_name='dispatches')
+    dispatch_pregateout_truck = models.ForeignKey('sms_app.PregateoutTruck', on_delete=models.SET_NULL, null=True, blank=True, related_name='dispatches')
+    dispatch_truck_mismatch_att = models.FileField(upload_to='dispatch_attachments/', null=True, blank=True)
 
     def __str__(self):
         return str(self.dispatch_num) if self.dispatch_num else "N/A"
