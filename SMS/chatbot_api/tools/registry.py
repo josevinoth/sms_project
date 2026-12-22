@@ -4,6 +4,10 @@ from typing import Any, Dict, List
 
 from .domain_tools import query_domain_module
 from .tms_tools import count_consignments, get_pending_pods, list_consignments
+from .ams_tools import query_assets, query_vendors, query_customers
+from .wms_tools import query_warehouse, query_gatein, query_dispatch
+from .sms_tools import query_sales, query_sms_customers
+from .ems_tools import query_employees
 
 TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     {
@@ -53,6 +57,159 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "query_assets",
+            "description": "Get asset counts, asset lists and asset information from AMS.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language asset query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_vendors",
+            "description": "Get vendor counts, vendor lists and vendor information from AMS.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language vendor query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_customers",
+            "description": "Get customer counts, customer lists and customer information from AMS.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language customer query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_warehouse",
+            "description": "Get warehouse goods, stock counts and warehouse information.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language warehouse query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_gatein",
+            "description": "Get gate-in counts and gate-in record information.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language gate-in query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_dispatch",
+            "description": "Get dispatch counts, records and dispatch status information.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language dispatch query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_sales",
+            "description": "Retrieve sales counts, sales records and sales status summaries.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language sales query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_sms_customers",
+            "description": "Retrieve customer counts and customer information from SMS.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language customer query."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+{
+    "type": "function",
+    "function": {
+        "name": "query_employees",
+        "description": "Retrieve employee counts, search employee records and get department-wise employee information from EMS.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Natural language employee query."
+                }
+            },
+            "required": ["query"]
+        }
+    }
+},
+    {
+        "type": "function",
+        "function": {
             "name": "query_domain_module",
             "description": "Query any BVM ERP module (ams, ems, pms, sms, tms, wms, reports) for counts, lists, or summaries.",
             "parameters": {
@@ -76,6 +233,15 @@ _TOOL_MAP = {
     "list_consignments": list_consignments,
     "get_pending_pods": get_pending_pods,
     "query_domain_module": query_domain_module,
+    "query_assets": query_assets,
+    "query_vendors": query_vendors,
+    "query_customers": query_customers,
+    "query_warehouse": query_warehouse,
+    "query_gatein": query_gatein,
+    "query_dispatch": query_dispatch,
+    "query_sales": query_sales,
+    "query_sms_customers": query_sms_customers,
+    "query_employees": query_employees,
 }
 
 

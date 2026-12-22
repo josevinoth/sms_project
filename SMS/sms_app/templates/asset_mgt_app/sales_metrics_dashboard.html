@@ -1320,6 +1320,431 @@
     .col-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
     .col-center { text-align: center; }
     .val-dim { color: rgba(255, 255, 255, 0.18); }
+    /* =====================================================================
+       SALES DASHBOARD - WARM BEIGE / OFF-WHITE LIGHT MODE ([data-theme="light"])
+       ===================================================================== */
+    [data-theme="light"] .cs-dashboard-root {
+        background: #f0ebe1 !important;
+        color: #1c1917 !important;
+    }
+
+    [data-theme="light"] .cs-top-bar {
+        background: #faf7f0;
+        border-color: #ddd4c4;
+        box-shadow: 0 2px 8px rgba(41, 37, 36, 0.06);
+    }
+
+    [data-theme="light"] .filter-pill {
+        background: #f4efe4;
+        border-color: #d6ccba;
+    }
+
+    [data-theme="light"] .filter-pill label {
+        color: #0369a1;
+    }
+
+    [data-theme="light"] .filter-pill select,
+    [data-theme="light"] .filter-date-range input[type="date"] {
+        color: #1c1917 !important;
+    }
+
+    [data-theme="light"] .filter-pill select option {
+        background: #faf7f0;
+        color: #1c1917;
+    }
+
+    [data-theme="light"] .filter-date-range input[type="date"]::-webkit-calendar-picker-indicator {
+        filter: none;
+        opacity: 0.75;
+    }
+
+    [data-theme="light"] .date-arrow { color: #78716c; }
+
+    [data-theme="light"] .view-switch-pill {
+        background: #e9e2d3;
+        border-color: #d6ccba;
+    }
+
+    [data-theme="light"] .view-switch-btn { color: #57534e; }
+    [data-theme="light"] .view-switch-btn:hover { color: #1c1917; }
+    [data-theme="light"] .view-switch-btn.active {
+        background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+        color: #ffffff;
+    }
+
+    [data-theme="light"] .btn-export-pill {
+        background: #f4efe4;
+        border-color: #d6ccba;
+        color: #1c1917;
+    }
+
+    [data-theme="light"] .cs-legend-bar {
+        background: #f4efe4;
+        border-color: #d6ccba;
+        box-shadow: none;
+    }
+
+    [data-theme="light"] .cs-legend-bar .legend-title { color: #334155 !important; }
+    [data-theme="light"] .cs-legend-item.leg-red { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+    [data-theme="light"] .cs-legend-item.leg-orange { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
+    [data-theme="light"] .cs-legend-item.leg-green { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    [data-theme="light"] .cs-legend-item.leg-blue { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+
+    /* Top KPI Cards */
+    [data-theme="light"] .top-kpi-card {
+        box-shadow: 0 2px 6px rgba(41, 37, 36, 0.06);
+    }
+    [data-theme="light"] .top-kpi-title { color: #334155 !important; }
+    [data-theme="light"] .top-kpi-main-val { color: #0f172a !important; }
+    [data-theme="light"] .top-kpi-subtext { color: #475569 !important; }
+    [data-theme="light"] .top-kpi-icon { opacity: 0.14; color: #0f172a !important; }
+
+    [data-theme="light"] .card-bg-demand { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-color: #93c5fd; }
+    [data-theme="light"] .card-bg-allot { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border-color: #a5b4fc; }
+    [data-theme="light"] .card-bg-cnote { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-color: #fcd34d; }
+    [data-theme="light"] .card-bg-transit { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-color: #6ee7b7; }
+    [data-theme="light"] .card-bg-closed { background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%); border-color: #5eead4; }
+    [data-theme="light"] .card-bg-billing { background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border-color: #7dd3fc; }
+    [data-theme="light"] .card-bg-custmet { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%); border-color: #67e8f9; }
+    [data-theme="light"] .card-bg-newcust { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border-color: #fdba74; }
+    [data-theme="light"] .card-bg-pod { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-color: #93c5fd; }
+    [data-theme="light"] .card-bg-revenue { background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%); border-color: #d8b4fe; }
+
+    /* Cockpit Panels & Headers */
+    [data-theme="light"] .cs-cockpit-card,
+    [data-theme="light"] #matrix-view-panel {
+        background: #faf7f0;
+        border-color: #ddd4c4;
+        box-shadow: 0 2px 10px rgba(41, 37, 36, 0.06);
+    }
+
+    [data-theme="light"] .cs-card-header {
+        background: linear-gradient(90deg, #f5f0e5 0%, #ede6d8 100%);
+        border-bottom-color: #dcd3c2;
+    }
+
+    [data-theme="light"] .cs-card-header h6 { color: #1c1917; }
+    [data-theme="light"] .cs-card-header h6 i { color: #0369a1; }
+
+    /* Leaderboard & Inline Stage Panel */
+    [data-theme="light"] .rep-row,
+    [data-theme="light"] .rep-card-item,
+    [data-theme="light"] .stage-inline-row {
+        background: rgba(252, 250, 245, 0.78) !important;
+        border: 1px solid #d6ccba !important;
+        box-shadow: 0 2px 8px rgba(41, 37, 36, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    [data-theme="light"] .rep-card-item:hover,
+    [data-theme="light"] .rep-card-item.selected {
+        background: rgba(224, 242, 254, 0.85) !important;
+        border-color: #0284c7 !important;
+        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.16);
+    }
+
+    [data-theme="light"] .rep-name,
+    [data-theme="light"] .rep-stat-val { color: #0f172a !important; }
+
+    [data-theme="light"] .rep-tag,
+    [data-theme="light"] .rep-stat-sub { color: #57534e !important; }
+
+    [data-theme="light"] .stage-inline-panel { border-top-color: #dcd3c2; color: #57534e; }
+    [data-theme="light"] .stage-inline-card {
+        background: rgba(252, 250, 245, 0.85) !important;
+        border: 1px solid #d6ccba !important;
+        color: #1c1917 !important;
+        box-shadow: 0 2px 6px rgba(41, 37, 36, 0.05);
+    }
+    [data-theme="light"] .stage-inline-card:hover {
+        background: rgba(224, 242, 254, 0.88) !important;
+        border-color: #0284c7 !important;
+    }
+    [data-theme="light"] .stage-inline-card *,
+    [data-theme="light"] .stage-inline-card span,
+    [data-theme="light"] .stage-inline-card strong {
+        color: #1c1917 !important;
+    }
+    [data-theme="light"] .stage-inline-empty { color: #57534e !important; }
+    [data-theme="light"] .stage-inline-toolbar {
+        background: #f4efe4;
+        border-bottom-color: #dcd3c2;
+    }
+    [data-theme="light"] .stage-inline-pill,
+    [data-theme="light"] .stage-comp-pill {
+        background: #efe8d8;
+        border-color: #d6ccba;
+        color: #292524;
+    }
+    [data-theme="light"] .stage-inline-pill.active,
+    [data-theme="light"] .stage-comp-pill.active {
+        background: #0284c7;
+        border-color: #0284c7;
+        color: #ffffff;
+    }
+
+    /* Center & Right Split Panels, Gauges, Won Card */
+    [data-theme="light"] .center-top-split,
+    [data-theme="light"] .center-bottom-split,
+    [data-theme="light"] .right-top-box,
+    [data-theme="light"] .right-bottom-box,
+    [data-theme="light"] .channel-donut-box {
+        border-color: #dcd3c2;
+    }
+
+    [data-theme="light"] #donut-center-total { color: #0f172a !important; }
+    [data-theme="light"] #donut-center-total + div { color: #57534e !important; }
+
+    [data-theme="light"] .channel-legend-row {
+        background: rgba(252, 250, 245, 0.75) !important;
+        border: 1px solid #d6ccba !important;
+        color: #1c1917 !important;
+    }
+    [data-theme="light"] .channel-legend-row span,
+    [data-theme="light"] .channel-legend-row strong {
+        color: #1c1917 !important;
+    }
+
+    [data-theme="light"] .btn-won-clients-pill {
+        background: #fef3c7 !important;
+        border-color: #f59e0b !important;
+        color: #92400e !important;
+    }
+
+    [data-theme="light"] .kpi-target-card,
+    [data-theme="light"] .won-card-box {
+        background: linear-gradient(180deg, #fcfaf5 0%, #f4efe4 100%);
+        border-color: #d6ccba;
+        box-shadow: 0 2px 6px rgba(41, 37, 36, 0.05);
+    }
+
+    [data-theme="light"] .kpi-target-card:hover,
+    [data-theme="light"] .won-card-box:hover {
+        border-color: #0284c7;
+        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.15);
+    }
+
+    [data-theme="light"] .kpi-target-card-title { color: #1c1917; }
+    [data-theme="light"] .kpi-target-card-divider { background: #e5ddd0; }
+    [data-theme="light"] .kpi-target-card-sub { color: #57534e; }
+    [data-theme="light"] .kpi-target-card-sub strong { color: #1c1917 !important; }
+    [data-theme="light"] .kpi-gauge-svg text {
+        fill: #0f172a !important;
+    }
+    [data-theme="light"] .kpi-gauge-svg path[stroke="rgba(255, 255, 255, 0.12)"],
+    [data-theme="light"] .kpi-gauge-svg path[stroke="rgba(255,255,255,0.12)"] {
+        stroke: rgba(41, 37, 36, 0.14);
+    }
+
+    [data-theme="light"] .badge-red { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+    [data-theme="light"] .badge-orange { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
+    [data-theme="light"] .badge-green { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    [data-theme="light"] .badge-blue { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+
+    [data-theme="light"] .won-client-name-ticker,
+    [data-theme="light"] .won-rotator-text {
+        color: #1c1917;
+    }
+
+    /* Matrix Table */
+    [data-theme="light"] #matrix-view-panel input {
+        background: #faf7f0 !important;
+        border-color: #d6ccba !important;
+        color: #1c1917 !important;
+    }
+    [data-theme="light"] .matrix-tbl th.sub-hdr {
+        background: #f4efe4 !important;
+        color: #475569 !important;
+        border-color: #dcd3c2 !important;
+    }
+    [data-theme="light"] .matrix-tbl td,
+    [data-theme="light"] .matrix-tbl td.sticky-col-1,
+    [data-theme="light"] .matrix-tbl td.sticky-col-2 {
+        background: #faf7f0 !important;
+        color: #1e293b !important;
+        border-color: #e5ddd0 !important;
+    }
+    [data-theme="light"] .matrix-tbl td.sticky-col-2 {
+        color: #0369a1 !important;
+    }
+    [data-theme="light"] .matrix-tbl td.col-num[style*="#fef08a"],
+    [data-theme="light"] .matrix-tbl td.col-num[style*="#fde047"],
+    [data-theme="light"] .matrix-tbl td.col-num[style*="#fde68a"] {
+        color: #b45309 !important;
+    }
+    [data-theme="light"] .matrix-tbl td.col-num[style*="#86efac"] {
+        color: #047857 !important;
+    }
+    [data-theme="light"] .matrix-tbl td.col-num[style*="#93c5fd"] {
+        color: #0369a1 !important;
+    }
+    [data-theme="light"] .matrix-tbl td[style*="#94a3b8"] {
+        color: #57534e !important;
+    }
+    [data-theme="light"] .matrix-tbl tbody tr:hover td,
+    [data-theme="light"] .matrix-tbl tbody tr:hover td.sticky-col-1,
+    [data-theme="light"] .matrix-tbl tbody tr:hover td.sticky-col-2 {
+        background: #f1eadc !important;
+    }
+    [data-theme="light"] .matrix-tbl tr.row-total-footer td,
+    [data-theme="light"] .matrix-tbl tr.row-total-footer td.sticky-col-1,
+    [data-theme="light"] .matrix-tbl tr.row-total-footer td.sticky-col-2 {
+        background: #efe8d8 !important;
+        color: #0f172a !important;
+        border-top: 2px solid #d97706 !important;
+        border-bottom: 2px solid #d97706 !important;
+    }
+    [data-theme="light"] .val-dim { color: rgba(41, 37, 36, 0.25) !important; }
+
+    /* Won Clients Modal */
+    [data-theme="light"] .won-modal-dialog {
+        background: #faf7f0;
+        border-color: #d6ccba;
+        color: #1c1917;
+        box-shadow: 0 12px 32px rgba(41, 37, 36, 0.2);
+    }
+    [data-theme="light"] .won-modal-header,
+    [data-theme="light"] .won-modal-toolbar,
+    [data-theme="light"] .won-modal-footer {
+        background: #f4efe4;
+        border-color: #dcd3c2;
+    }
+    [data-theme="light"] .won-modal-title { color: #1c1917; }
+    [data-theme="light"] .won-modal-subtitle,
+    [data-theme="light"] .won-modal-info { color: #57534e; }
+    [data-theme="light"] .won-search-box input {
+        background: #faf7f0;
+        border-color: #d6ccba;
+        color: #1c1917;
+    }
+    [data-theme="light"] .won-modal-table th {
+        background: #f4efe4;
+        color: #57534e;
+        border-bottom-color: #dcd3c2;
+    }
+    [data-theme="light"] .won-modal-table td {
+        color: #292524;
+        border-bottom-color: #ede6d8;
+    }
+    [data-theme="light"] .won-modal-table tr:hover td { background: #f1eadc; }
+    [data-theme="light"] .won-btn-close {
+        background: #efe8d8;
+        border-color: #d6ccba;
+        color: #1c1917;
+    }
+    /* =====================================================================
+       SALES DASHBOARD - GLASSMORPHISM LAYER (DARK & WARM BEIGE LIGHT MODE)
+       ===================================================================== */
+    .cs-dashboard-root {
+        background:
+            radial-gradient(circle at 10% 15%, rgba(14, 165, 233, 0.42) 0%, transparent 36%),
+            radial-gradient(circle at 88% 18%, rgba(139, 92, 246, 0.36) 0%, transparent 36%),
+            radial-gradient(circle at 52% 85%, rgba(16, 185, 129, 0.28) 0%, transparent 40%),
+            radial-gradient(circle at 35% 50%, rgba(37, 99, 235, 0.24) 0%, transparent 45%),
+            #030718 !important;
+    }
+
+    .cs-top-bar,
+    .cs-cockpit-card,
+    #matrix-view-panel,
+    .won-modal-dialog {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(15, 28, 70, 0.36) 45%, rgba(10, 20, 54, 0.44) 100%) !important;
+        backdrop-filter: blur(20px) saturate(180%);
+        -webkit-backdrop-filter: blur(20px) saturate(180%);
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
+    }
+
+    .cs-card-header,
+    .stage-inline-toolbar,
+    .won-modal-header {
+        background: rgba(255, 255, 255, 0.06) !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+    }
+
+    .filter-pill,
+    .view-switch-pill,
+    .btn-export-pill,
+    .rep-row,
+    .stage-inline-row,
+    .kpi-target-card,
+    .won-card-box {
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(12, 24, 64, 0.34) 100%) !important;
+        backdrop-filter: blur(14px) saturate(160%);
+        -webkit-backdrop-filter: blur(14px) saturate(160%);
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .kpi-target-card:hover,
+    .won-card-box:hover {
+        background: linear-gradient(145deg, rgba(56, 189, 248, 0.16) 0%, rgba(20, 38, 92, 0.48) 100%) !important;
+        border-color: rgba(125, 211, 252, 0.55) !important;
+    }
+
+    .matrix-tbl th.sub-hdr,
+    .won-modal-table th {
+        background: rgba(8, 17, 48, 0.72) !important;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+
+    [data-theme="light"] .cs-dashboard-root {
+        background:
+            radial-gradient(circle at 10% 15%, rgba(217, 159, 94, 0.42) 0%, transparent 40%),
+            radial-gradient(circle at 88% 16%, rgba(56, 189, 248, 0.28) 0%, transparent 38%),
+            radial-gradient(circle at 50% 88%, rgba(52, 211, 153, 0.22) 0%, transparent 42%),
+            radial-gradient(circle at 38% 48%, rgba(251, 191, 36, 0.18) 0%, transparent 45%),
+            #e8dfd0 !important;
+    }
+
+    [data-theme="light"] .cs-top-bar,
+    [data-theme="light"] .cs-cockpit-card,
+    [data-theme="light"] #matrix-view-panel,
+    [data-theme="light"] .won-modal-dialog {
+        background: linear-gradient(135deg, rgba(255, 253, 248, 0.58) 0%, rgba(250, 246, 238, 0.40) 100%) !important;
+        backdrop-filter: blur(20px) saturate(165%);
+        -webkit-backdrop-filter: blur(20px) saturate(165%);
+        border: 1px solid rgba(255, 255, 255, 0.85) !important;
+        box-shadow: 0 8px 32px rgba(41, 37, 36, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
+    }
+
+    [data-theme="light"] .cs-card-header,
+    [data-theme="light"] .stage-inline-toolbar,
+    [data-theme="light"] .won-modal-header {
+        background: rgba(255, 255, 255, 0.35) !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.65) !important;
+    }
+
+    [data-theme="light"] .filter-pill,
+    [data-theme="light"] .view-switch-pill,
+    [data-theme="light"] .btn-export-pill,
+    [data-theme="light"] .rep-row,
+    [data-theme="light"] .stage-inline-row,
+    [data-theme="light"] .kpi-target-card,
+    [data-theme="light"] .won-card-box {
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.55) 0%, rgba(248, 243, 233, 0.38) 100%) !important;
+        backdrop-filter: blur(14px) saturate(150%);
+        -webkit-backdrop-filter: blur(14px) saturate(150%);
+        border: 1px solid rgba(255, 255, 255, 0.82) !important;
+        box-shadow: 0 4px 16px rgba(41, 37, 36, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
+
+    [data-theme="light"] .kpi-target-card:hover,
+    [data-theme="light"] .won-card-box:hover {
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(240, 249, 255, 0.62) 100%) !important;
+        border-color: rgba(2, 132, 199, 0.55) !important;
+    }
+
+    [data-theme="light"] .matrix-tbl th.sub-hdr,
+    [data-theme="light"] .won-modal-table th {
+        background: rgba(246, 241, 231, 0.78) !important;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
 </style>
 
 <div class="cs-dashboard-root">
@@ -2178,6 +2603,7 @@ $(document).ready(function() {
                 };
             });
 
+            const isLightPipe = document.documentElement.getAttribute('data-theme') === 'light';
             pipelineChart = new Chart(pipeCtx.getContext('2d'), {
                 type: 'bar',
                 data: {
@@ -2191,13 +2617,13 @@ $(document).ready(function() {
                     scales: {
                         x: {
                             stacked: true,
-                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                            ticks: { color: '#94a3b8', font: { size: 9 } }
+                            grid: { color: isLightPipe ? 'rgba(120, 113, 108, 0.14)' : 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: isLightPipe ? '#334155' : '#94a3b8', font: { size: 9 } }
                         },
                         y: {
                             stacked: true,
                             grid: { display: false },
-                            ticks: { color: '#ffffff', font: { size: 9, weight: 'bold' } }
+                            ticks: { color: isLightPipe ? '#1e293b' : '#ffffff', font: { size: 9, weight: 'bold' } }
                         }
                     },
                     plugins: {
@@ -2208,7 +2634,7 @@ $(document).ready(function() {
                             labels: {
                                 boxWidth: 8,
                                 boxHeight: 8,
-                                color: '#cbd5e1',
+                                color: isLightPipe ? '#334155' : '#cbd5e1',
                                 font: { size: 9, weight: 'bold' },
                                 padding: 6
                             }
@@ -2800,5 +3226,21 @@ $(document).ready(function() {
             $('#matrix-tfoot').html(tfootHtml);
         }
     }
+
+    // Re-theme Sales Pipeline Chart when header Light/Dark toggle is clicked
+    if (window.salesThemeObserver) window.salesThemeObserver.disconnect();
+    window.salesThemeObserver = new MutationObserver(function(mutations) {
+        for (const m of mutations) {
+            if (m.attributeName === 'data-theme' && pipelineChart) {
+                const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+                pipelineChart.options.scales.x.ticks.color = isLight ? '#334155' : '#94a3b8';
+                pipelineChart.options.scales.x.grid.color = isLight ? 'rgba(120, 113, 108, 0.14)' : 'rgba(255, 255, 255, 0.05)';
+                pipelineChart.options.scales.y.ticks.color = isLight ? '#1e293b' : '#ffffff';
+                pipelineChart.options.plugins.legend.labels.color = isLight ? '#334155' : '#cbd5e1';
+                pipelineChart.update('none');
+            }
+        }
+    });
+    window.salesThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 });
 </script>

@@ -1444,3 +1444,62 @@ button.bvm-history-item:hover {
         right: 12px !important;
     }
 }
+/* Responsive chatbot table */
+.message {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.chatbot-table-wrapper {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
+    margin: 10px 0;
+}
+
+.message .chatbot-table {
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin: 0;
+}
+
+.message .chatbot-table th,
+.message .chatbot-table td {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 8px 5px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    vertical-align: top;
+    box-sizing: border-box;
+}
+
+.message .chatbot-table th {
+    background: rgba(255, 255, 255, 0.12);
+    font-weight: bold;
+}
+
+.message .chatbot-table tr:nth-child(even) {
+    background: rgba(255, 255, 255, 0.04);
+}
+.chatbot-export-btn {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 7px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    color: inherit;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.chatbot-export-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+}

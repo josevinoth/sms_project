@@ -1,0 +1,106 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+
+{% block content %}
+<style>
+  .bvm-header-bar {
+    background: linear-gradient(90deg, #1cc8c8 0%, #36a2eb 100%);
+    color: #fff;
+    border-radius: 8px 8px 0 0;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .bvm-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .bvm-section-card {
+    background: #fff;
+    border: 1px solid #e3e6f0;
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .bvm-section-title {
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #4e73df;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bvm-field-label {
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #5a5c69;
+    margin-bottom: 4px;
+  }
+</style>
+
+<div class="container-fluid py-3">
+  <div class="card shadow-sm border-0" style="border-radius: 8px;">
+    <div class="bvm-header-bar">
+      <div class="bvm-header-title">
+        <i class="fa fa-undo"></i>
+        <span>Reached Destination B — Courier Return Details ({{ elock.elock_id }})</span>
+      </div>
+      <a href="{% url 'elock_management' %}" class="btn btn-light btn-sm font-weight-bold">
+        <i class="fa fa-arrow-left"></i> BACK TO LIST
+      </a>
+    </div>
+
+    <div class="card-body bg-white">
+      {% if active_trip %}
+        <div class="alert alert-info py-2 small">
+          <strong>Trip:</strong> {{ active_trip.trip_number }} &nbsp;|&nbsp;
+          <strong>Vehicle:</strong> {{ active_trip.vehicle_number }} &nbsp;|&nbsp;
+          <strong>Route:</strong> {{ active_trip.from_location }} → {{ active_trip.to_location }}
+          {% if elock.branch %} &nbsp;|&nbsp; <strong>Return To Branch:</strong> {{ elock.branch.loc_name }}{% endif %}
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'elock_mark_returning' elock.id %}">
+        {% csrf_token %}
+        <div class="bvm-section-card">
+          <div class="bvm-section-title"><i class="fa fa-box"></i> COURIER / RETURN TRANSIT DETAILS</div>
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label class="bvm-field-label">COURIER NAME / PARTNER *</label>
+              <input type="text" name="return_courier_name" class="form-control form-control-sm" placeholder="e.g. BlueDart, DTDC, Self Vehicle" required>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="bvm-field-label">AWB / DOCKET NUMBER</label>
+              <input type="text" name="return_awb_number" class="form-control form-control-sm" placeholder="Tracking / Docket No.">
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="bvm-field-label">EXPECTED RETURN DATE</label>
+              <input type="date" name="return_expected_date" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 mb-2">
+              <label class="bvm-field-label">REMARKS</label>
+              <input type="text" name="return_remarks" class="form-control form-control-sm" placeholder="Optional handover / courier notes">
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <button type="submit" class="btn btn-warning btn-sm text-white font-weight-bold px-4">
+            <i class="fa fa-check"></i> SAVE &amp; MARK RETURNING
+          </button>
+          <a href="{% url 'elock_management' %}" class="btn btn-outline-secondary btn-sm font-weight-bold px-3">
+            <i class="fa fa-times"></i> CANCEL
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

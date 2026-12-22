@@ -1,0 +1,66 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+
+{% block title %}E-Lock Alerts | BVM Management System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <div class="modern-list-header d-flex justify-content-between align-items-center mb-4">
+        <h3 class="mb-0 text-white" style="font-size:1.4rem; font-weight:700; letter-spacing:1px;">
+            <i class="fas fa-bell mr-2"></i> Recent E-Lock Alerts
+        </h3>
+        <a href="{% url 'elock_management' %}" class="btn btn-cancel" style="border-radius:10px; display:inline-flex; align-items:center; gap:6px; padding:0.5rem 1.2rem; font-size:0.9rem; text-decoration:none;">
+            <i class="fas fa-arrow-left"></i> Back to E-Lock List
+        </a>
+    </div>
+
+    <div class="table-container-modern p-4">
+        <table id="elock_alerts_table" class="table table-striped table-bordered modern-table w-100">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>E-Lock</th>
+                    <th>Trip</th>
+                    <th>Alert Type</th>
+                    <th>Message</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts %}
+                    <tr>
+                        <td>{{ alert.received_at|date:"Y-m-d H:i" }}</td>
+                        <td class="font-weight-bold">{{ alert.elock.elock_id }}</td>
+                        <td>{{ alert.elock_trip.trip_number|default:'-' }}</td>
+                        <td><span class="badge badge-danger">{{ alert.alert_type }}</span></td>
+                        <td>{{ alert.message|default:'-' }}</td>
+                        <td>
+                            {% if not alert.acknowledged %}
+                                <form method="post" action="{% url 'elock_ack_alert' alert.id %}">
+                                    {% csrf_token %}
+                                    <button class="btn btn-outline-secondary btn-sm" type="submit">Acknowledge</button>
+                                </form>
+                            {% else %}
+                                <span class="text-success small font-weight-bold">Acknowledged</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.jQuery && $.fn.DataTable) {
+        $('#elock_alerts_table').DataTable({
+            pageLength: 25,
+            order: [],
+            language: { emptyTable: "No alerts received yet." }
+        });
+    }
+});
+</script>
+{% endblock %}

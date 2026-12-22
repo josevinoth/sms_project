@@ -1,7 +1,6 @@
 
 import requests
 import json
-import os
 
 from sms_app.models import (
     User_extInfo,
@@ -20,6 +19,7 @@ from .domain_handlers.employee_handler import (
     is_employee_search_question,
     search_employee,
 )
+
 
 
 # Warehouse Management Handler
@@ -58,8 +58,20 @@ from sms_app.sub_views.dmr_report_view import (
 )
 from chatbot_api.models import ChatHistory
 from django.views.decorators.http import require_GET
-from .models import ChatHistory, ChatConversation
+from .models import ChatHistory, ChatConversation, ChatbotUsageLog
+import logging
+logger = logging.getLogger(__name__)
 
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load environment variables from the project root .env file
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
+OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "60"))
 # All supported domains
 DOMAIN_NAMES = {
     "ams": "Asset Management System",
@@ -95,6 +107,69 @@ DOMAIN_FAQS = {
         "transport": "Ask me about trips, vehicles, drivers, allocations and settlements.",
 },
 }
+
+def get_ollama_fallback(domain):
+    """
+    Return module-specific help when Ollama is unavailable.
+    """
+
+    fallback_messages = {
+        "ams": (
+            "I can help you with the Asset Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many assets are available?\n"
+            "• Show vendor information.\n"
+            "• How many customers are registered?"
+        ),
+
+        "ems": (
+            "I can help you with the Employee Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many employees are there?\n"
+            "• Search for an employee.\n"
+            "• Show department-wise employee counts."
+        ),
+
+        "fms": (
+            "I can help you with the Finance Management System.\n\n"
+            "You can ask questions about finance-related operations."
+        ),
+
+        "pms": (
+            "I can help you with the Packaging Management System.\n\n"
+            "You can ask questions about packaging management operations."
+        ),
+
+        "tms": (
+            "I can help you with the Transport Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• Show the latest trips.\n"
+            "• Find vehicle information.\n"
+            "• Show pending PODs."
+        ),
+
+        "wms": (
+            "I can help you with the Warehouse Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many warehouse goods are available?\n"
+            "• Show gate-in records.\n"
+            "• Show dispatch information."
+        ),
+
+        "sms": (
+            "I can help you with the Sales Management System.\n\n"
+            "You can ask questions such as:\n"
+            "• How many sales records are there?\n"
+            "• Show sales status summary.\n"
+            "• How many customers are registered?"
+        )
+    }
+
+    return fallback_messages.get(
+        domain,
+        "The AI assistant is temporarily unavailable. "
+        "Please try again later."
+    )
 
 # Ollama AI response with conversation memory
 def get_ollama_reply(message, domain, history=None):
@@ -157,10 +232,9 @@ def get_ollama_reply(message, domain, history=None):
     try:
 
         response = requests.post(
-            "http://localhost:11434/api/chat",
-
+            f"{OLLAMA_URL}/api/chat",
             json={
-                "model": "gemma3:1b",
+                "model": OLLAMA_MODEL,
                 "messages": messages,
                 "stream": False,
                 "keep_alive": "10m",
@@ -172,33 +246,30 @@ def get_ollama_reply(message, domain, history=None):
                 }
             },
 
-            timeout=120
+            timeout=OLLAMA_TIMEOUT
         )
 
         response.raise_for_status()
-
         result = response.json()
-
         return result["message"]["content"].strip()
 
     except requests.exceptions.Timeout:
 
-        print("Ollama Timeout Error")
+        logger.warning("Ollama Timeout Error")
 
-        return "The AI assistant is taking longer than expected. Please try again."
+        return get_ollama_fallback(domain)
 
     except requests.exceptions.ConnectionError:
 
-        print("Ollama Connection Error")
+        logger.warning("Ollama Connection Error")
 
-        return "Unable to connect to Ollama. Please check whether it is running."
+        return get_ollama_fallback(domain)
 
-    except requests.exceptions.RequestException as error:
+    except requests.exceptions.RequestException:
 
-        print("Ollama Error:", error)
+        logger.exception("Ollama Request Error")
 
-        return "The AI assistant encountered an error. Please try again."
-
+        return get_ollama_fallback(domain)
 
 # Normalize domain names
 def normalize_domain(domain):
@@ -232,7 +303,14 @@ def normalize_domain(domain):
 
 
 # Domain-based responses
-def get_domain_reply(domain, message, is_staff=False, request=None):
+def get_domain_reply(
+            domain,
+            message,
+            is_staff=False,
+            request=None,
+            conversation=None,
+            export_data=None
+    ):
 
     message = message.lower().strip()
 
@@ -274,7 +352,6 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
         )
 
     if domain == "reports":
-        print("REPORTS PRIORITY HIT:", message)
 
         if is_report_query(message):
             return handle_report_query(
@@ -288,6 +365,39 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
             "POD, Customer Invoice and Goods Movement / DMR reports."
         )
 
+    # TMS customer ranking - PRIORITY ROUTING
+    if (
+            "top" in message
+            and "customer" in message
+            and "trip" in message
+            and "month" in message
+    ):
+        tms_reply = handle_tms_query(
+            message,
+            is_staff=is_staff,
+            export_data=export_data
+        )
+
+        if tms_reply is not None:
+            return tms_reply
+
+    # TMS branch-wise pending POD ranking - PRIORITY ROUTING
+    if (
+            "branch" in message
+            and "pod" in message
+            and any(
+        word in message
+        for word in ["pending", "most", "highest"]
+    )
+    ):
+        tms_reply = handle_tms_query(
+            message,
+            is_staff=is_staff,
+            export_data=export_data
+        )
+
+        if tms_reply is not None:
+            return tms_reply
 
     # 5. AMS - Asset Management System
     ams_keywords = [
@@ -323,11 +433,11 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
     ]
 
     if any(keyword in message for keyword in tms_individual_enquiry_keywords):
-        print("TMS INDIVIDUAL ENQUIRY PRIORITY HIT:", message)
 
         tms_reply = handle_tms_query(
             message,
-            is_staff=is_staff
+            is_staff=is_staff,
+            export_data=export_data
         )
 
         if tms_reply is not None:
@@ -452,7 +562,8 @@ def get_domain_reply(domain, message, is_staff=False, request=None):
     ):
         tms_reply = handle_tms_query(
             message,
-            is_staff=is_staff
+            is_staff=is_staff,
+            export_data=export_data
         )
 
         if tms_reply is not None:
@@ -546,7 +657,17 @@ def get_user_admin_permission(user):
 
 
 # Chatbot API
-
+def log_chatbot_usage(user, question, domain, reply, status):
+    try:
+        ChatbotUsageLog.objects.create(
+            user=user,
+            question=question,
+            domain=domain,
+            bot_response=reply,
+            status=status
+        )
+    except Exception:
+        logger.exception("Chatbot Usage Logging Error")
 @csrf_exempt
 @require_POST
 def chatbot_response(request):
@@ -596,51 +717,44 @@ def chatbot_response(request):
                 )
 
         is_staff = get_user_admin_permission(request.user)
-
-        msg_lower = message.lower()
-        is_explanatory = any(
-            kw in msg_lower
-            for kw in ("explain", "what is", "how to", "how do", "about ", "guide", "tutorial")
-        )
-        is_filtered_query = (
-            not is_report_query(message)
-            and any(
-                kw in msg_lower
-                for kw in (
-                    " for ", " from ", " between ", " last ", " latest ",
-                    " top ", "attached", "market", "pending", "this month", "today"
-                )
+        if conversation is None:
+            conversation = ChatConversation.objects.create(
+                user=request.user,
+                title=message[:60] or "New Chat"
             )
+
+        export_data = {}
+
+        reply = get_domain_reply(
+            domain,
+            message,
+            is_staff=is_staff,
+            request=request,
+            conversation=conversation,
+            export_data=export_data
         )
+        # Track chatbot response status
+        if reply is None:
+            usage_status = None
 
-        reply = None
-        if os.getenv("USE_TOOL_AGENT", "1") == "1" and not is_explanatory:
-            try:
-                from chatbot_api.services.llm_agent import run_agent
-
-                history = request.session.get("bvm_chat_history", [])
-                if not isinstance(history, list):
-                    history = []
-                agent_reply = run_agent(message, request.user, history=history)
-                if agent_reply:
-                    reply = agent_reply
-                    history.append({"role": "user", "content": message})
-                    history.append({"role": "assistant", "content": reply})
-                    request.session["bvm_chat_history"] = history[-10:]
-                    request.session.modified = True
-            except Exception as agent_error:
-                print("Tool Agent Error:", agent_error)
-
-        if reply is None and not is_explanatory and not is_filtered_query:
-            reply = get_domain_reply(
-                domain,
-                message,
-                is_staff=is_staff,
-                request=request
+        elif reply in [
+            (
+                    "AMS (Asset Management System) manages asset records, "
+                    "asset assignments and servicing information."
+            ),
+            (
+                    "Employee Management helps manage employee details, "
+                    "attendance and employee information. "
+                    "You can also ask for the total employee count."
             )
+        ]:
+            usage_status = "fallback"
+
+        else:
+            usage_status = "answered"
 
         # Layer 2: Dynamic AI pipeline fallback
-        if reply is None and is_staff and not is_explanatory:
+        if reply is None and is_staff:
             try:
                 from sms_app.chatbot.chatbot_views import (
                     chatbot_response as ai_chatbot_response
@@ -660,27 +774,44 @@ def chatbot_response(request):
                         "Something went wrong.",
                     )):
                         reply = ai_answer
+                        usage_status = "answered"
+                        ai_export_data = ai_payload.get("export_data")
 
-            except Exception as ai_error:
-                print("AI Query Pipeline Fallback Error:", ai_error)
+                        if isinstance(ai_export_data, dict) and ai_export_data.get("rows"):
+                            export_data.update(ai_export_data)
 
-        # Layer 3: Ollama fallback with session memory (skip for filtered/data queries to avoid hallucinated numbers)
-        if reply is None and (is_filtered_query or request.session.get("chatbot_last_model")):
-            reply = (
-                "I couldn't find matching database records for that filter or date range. "
-                "Please try rephrasing with the record type and date format (e.g. 'consignments from 2026-12-01 to 2026-12-05')."
-            )
-        elif reply is None:
+            except Exception:
+                logger.exception("AI Query Pipeline Fallback Error")
+
+        # Layer 3: Ollama tool-calling agent, then plain Ollama fallback
+        if reply is None:
             history = request.session.get("bvm_chat_history", [])
 
             if not isinstance(history, list):
                 history = []
 
-            reply = get_ollama_reply(
+            from .services.llm_agent import run_agent
+
+            reply = run_agent(
                 message,
-                domain,
-                history
+                user=request.user,
+                history=history,
             )
+            if reply is None:
+                reply = get_ollama_reply(
+                    message,
+                    domain,
+                    history
+                )
+            if reply.startswith((
+                    "I'm unable to connect",
+                    "Unable to connect",
+                    "The AI assistant is taking longer",
+                    "The AI assistant encountered"
+            )):
+                usage_status = "unanswered"
+            else:
+                usage_status = "fallback"
 
             if not reply.startswith((
                 "I'm unable to connect",
@@ -701,9 +832,6 @@ def chatbot_response(request):
                 request.session["bvm_chat_history"] = history[-10:]
                 request.session.modified = True
 
-        print("========== FINAL CHATBOT REPLY ==========")
-        print(reply)
-        print("==========================================")
 
         # Create a new conversation if no existing conversation
         if conversation is None:
@@ -711,6 +839,18 @@ def chatbot_response(request):
                 user=request.user,
                 title=message[:60] or "New Chat"
             )
+
+        # Save chatbot usage log
+        if usage_status is None:
+            usage_status = "unanswered"
+
+        log_chatbot_usage(
+            user=request.user,
+            question=message,
+            domain=domain,
+            reply=reply,
+            status=usage_status
+        )
 
         # Save the message pair under the conversation
         ChatHistory.objects.create(
@@ -727,7 +867,8 @@ def chatbot_response(request):
             "reply": reply,
             "domain": domain,
             "domain_name": DOMAIN_NAMES[domain],
-            "conversation_id": conversation.id
+            "conversation_id": conversation.id,
+            "export_data": export_data if export_data.get("rows") else None
         })
 
     except json.JSONDecodeError:
@@ -736,654 +877,14 @@ def chatbot_response(request):
             status=400
         )
 
-    except Exception as error:
-        print("Chatbot Error:", error)
+    except Exception:
+        logger.exception("Chatbot Error")
+
 
         return JsonResponse(
             {"reply": "Something went wrong. Please try again."},
             status=500
         )
-
-
-
-def _get_chatbot_report_trip(request, trip_id):
-    """
-    Fetch a trip only if the logged-in user has permission
-    to access it.
-    """
-    is_admin = get_user_admin_permission(request.user)
-
-    if is_admin:
-        return get_object_or_404(
-            TripdetailInfo,
-            id=trip_id
-        )
-
-    customer, department, is_lp, agent_name = get_customer_context(request)
-
-    if not customer:
-        raise Http404("Customer access not found.")
-
-    return get_object_or_404(
-        TripdetailInfo,
-        id=trip_id,
-        tr_enquirynumber__en_customername=customer
-    )
-
-
-@login_required
-def chatbot_download_pod(request, trip_id):
-    """Generate and download the trip POD as PDF."""
-
-    from sms_app.sub_views.tripdetail_add_view import generate_combined_pod_pdf
-
-    trip = _get_chatbot_report_trip(request, trip_id)
-
-    # First try generating a combined PDF from uploaded POD attachments.
-    pdf_buf = generate_combined_pod_pdf(trip.tr_tripnumber)
-
-    filename = str(trip.tr_tripnumber)
-
-    if trip.tr_consignmentnumber:
-        filename = str(
-            trip.tr_consignmentnumber.co_consignmentnumber
-        )
-
-    filename = filename.replace(" ", "_").replace("/", "_")
-
-    if pdf_buf:
-        response = HttpResponse(
-            pdf_buf.read(),
-            content_type="application/pdf"
-        )
-        response["Content-Disposition"] = (
-            f'attachment; filename="{filename}.pdf"'
-        )
-        return response
-
-    # Fallback: check closure POD, then trip POD attachment.
-    closure = Trip_closure_files_Info.objects.filter(
-        tcf_tripnumber=trip.tr_tripnumber
-    ).first()
-
-    pod_file = None
-
-    if closure and closure.tcf_pod:
-        pod_file = closure.tcf_pod
-
-    if not pod_file and trip.tc_pod_attachment:
-        pod_file = trip.tc_pod_attachment
-
-    if not pod_file:
-        raise Http404("POD document not found.")
-
-    # Chatbot POD endpoint supports PDF only.
-    if not str(pod_file.name).lower().endswith(".pdf"):
-        raise Http404("No PDF POD document is available.")
-
-    try:
-        pod_file.open("rb")
-        pdf_content = pod_file.read()
-    except Exception:
-        raise Http404("Unable to read the POD document.")
-    finally:
-        try:
-            pod_file.close()
-        except Exception:
-            pass
-
-    response = HttpResponse(
-        pdf_content,
-        content_type="application/pdf"
-    )
-    response["Content-Disposition"] = (
-        f'attachment; filename="{filename}.pdf"'
-    )
-    return response
-
-
-@login_required
-def chatbot_download_dmr(request, trip_id):
-    """Generate and download a single-trip DMR Excel report."""
-
-    from sms_app.sub_views.dmr_report_view import build_dmr_excel_workbook
-
-    trip = _get_chatbot_report_trip(request, trip_id)
-
-    enquiry = trip.tr_enquirynumber
-
-    customer_obj = enquiry.en_customername
-    department = enquiry.en_customerdepartment
-
-    dept_id = department.id if department else None
-    dept_name = (
-        department.ct_customerdepartment
-        if department else "Transport"
-    )
-    wb, template_key = build_dmr_excel_workbook(
-        customer_obj=customer_obj,
-        dept_id=dept_id,
-        dept_name=dept_name,
-        from_loc=trip.tr_departedlocation_id,
-        to_loc=trip.tr_reportedlocation_id,
-        trips=[trip]
-    )
-
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
-
-    filename = str(trip.tr_tripnumber).replace("/", "_").replace(" ", "_")
-
-    response = HttpResponse(
-        output.getvalue(),
-        content_type=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        )
-    )
-    response["Content-Disposition"] = (
-        f'attachment; filename="DMR_{filename}.xlsx"'
-    )
-
-    return response
-
-@login_required
-def chatbot_download_dmr_by_date(request):
-
-    from datetime import datetime
-    from sms_app.models import CustomerdepartmentInfo
-    from sms_app.sub_views.customer_enquiry_view import get_customer_context
-    from sms_app.sub_views.dmr_report_view import (
-        BASE_DMR_Q,
-        DMR_EFFECTIVE_DATE_EXPR,
-        apply_dmr_date_filter,
-        build_dmr_excel_workbook,
-    )
-
-    # Get date range
-    from_date = request.GET.get("from_date", "").strip()
-    to_date = request.GET.get("to_date", "").strip()
-
-    if not from_date or not to_date:
-        return HttpResponse(
-            "Please provide both from_date and to_date.",
-            status=400
-        )
-
-    try:
-        start_date = datetime.strptime(from_date, "%Y-%m-%d").date()
-        end_date = datetime.strptime(to_date, "%Y-%m-%d").date()
-    except ValueError:
-        return HttpResponse(
-            "Invalid date format. Use YYYY-MM-DD.",
-            status=400
-        )
-
-    if start_date > end_date:
-        return HttpResponse(
-            "From date cannot be later than To date.",
-            status=400
-        )
-
-    # Identify customer
-    is_admin = get_user_admin_permission(request.user)
-
-    if is_admin:
-        customer_id = request.GET.get("customer_id")
-
-        if not customer_id:
-            return HttpResponse(
-                "Customer selection is required for admin.",
-                status=400
-            )
-
-        customer_obj = CustomerInfo.objects.filter(
-            id=customer_id
-        ).first()
-
-    else:
-        customer_obj, department, is_lp, agent_name = (
-            get_customer_context(request)
-        )
-
-    if not customer_obj:
-        return HttpResponse(
-            "Customer not found or you don't have access.",
-            status=403
-        )
-
-    # Optional department filter
-    dept_id = None
-    dept_name = "Transport"
-
-    if not is_admin:
-        dept_id = department.id if department else None
-    else:
-        dept_id = request.GET.get("dept_id") or None
-
-    if dept_id:
-        dept_obj = CustomerdepartmentInfo.objects.filter(
-            id=dept_id
-        ).first()
-
-        if not dept_obj:
-            return HttpResponse(
-                "Invalid customer department.",
-                status=400
-            )
-
-        dept_id = dept_obj.id
-        dept_name = dept_obj.ct_customerdepartment
-    # Build the same base queryset as website DMR
-    trips = TripdetailInfo.objects.filter(
-        BASE_DMR_Q,
-        tr_enquirynumber__en_customername_id=customer_obj.id
-    ).select_related(
-        "tr_enquirynumber",
-        "tr_enquirynumber__en_customername",
-        "tr_enquirynumber__en_customerdepartment",
-        "tr_enquirynumber__en_fromlocaion",
-        "tr_enquirynumber__en_tolocation",
-        "tr_consignmentnumber",
-        "tr_departedlocation",
-        "tr_reportedlocation",
-        "tc_financestatus"
-    ).order_by(
-        DMR_EFFECTIVE_DATE_EXPR.asc(nulls_last=True)
-    )
-
-    if dept_id:
-        trips = trips.filter(
-            tr_enquirynumber__en_customerdepartment_id=dept_id
-        )
-
-    # Apply existing DMR effective-date logic
-    trips = apply_dmr_date_filter(
-        trips,
-        from_date_str=from_date,
-        to_date_str=to_date
-    )
-
-    # No pagination: fetch every matching record
-    trips = list(trips)
-
-    if not trips:
-        return HttpResponse(
-            "No DMR records found for the selected customer and date range.",
-            status=404
-        )
-
-    # Generate Excel using the existing workbook builder
-    wb, template_key = build_dmr_excel_workbook(
-        customer_obj=customer_obj,
-        dept_id=dept_id,
-        dept_name=dept_name,
-        from_loc=None,
-        to_loc=None,
-        trips=trips
-    )
-
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
-
-    filename = (
-        f"DMR_{customer_obj.cu_nameshort or customer_obj.cu_name}_"
-        f"{from_date}_to_{to_date}.xlsx"
-    ).replace("/", "_").replace(" ", "_")
-
-    response = HttpResponse(
-        output.getvalue(),
-        content_type=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        )
-    )
-
-    response["Content-Disposition"] = (
-        f'attachment; filename="{filename}"'
-    )
-
-    return response
-
-
-def _get_chatbot_invoice_for_trip(request, trip_num):
-    """
-    Get master invoices linked to a trip through WOH records.
-    Admin and customer access are validated.
-    """
-
-    trip_num = str(trip_num).strip()
-
-    trip = TripdetailInfo.objects.filter(
-        tr_tripnumber__iexact=trip_num
-    ).select_related("tr_enquirynumber").first()
-
-    if not trip:
-        return []
-
-    # Validate access using the same permission logic.
-    is_admin = get_user_admin_permission(request.user)
-
-    if not is_admin:
-        customer, department, is_lp, agent_name = (
-            get_customer_context(request)
-        )
-
-        if not customer:
-            return []
-
-        if trip.tr_enquirynumber.en_customername != customer:
-            return []
-
-    customer_id = trip.tr_enquirynumber.en_customername_id
-
-    if not customer_id:
-        return []
-
-    invoice_numbers = list(
-        TransInvoiceInfo.objects.filter(
-            ti_trip_id=trip.id,
-            ti_customer_id=customer_id,
-            is_woh=True
-        )
-        .exclude(ti_inv_no__isnull=True)
-        .exclude(ti_inv_no="")
-        .values_list("ti_inv_no", flat=True)
-        .distinct()
-    )
-
-    if not invoice_numbers:
-        return []
-
-    invoices = TransInvoiceInfo.objects.filter(
-        ti_inv_no__in=invoice_numbers,
-        ti_customer_id=customer_id,
-        is_woh=False
-    ).select_related(
-        "ti_customer"
-    ).order_by(
-        "-ti_inv_date", "-id"
-    )
-
-    return list(invoices)
-
-
-
-def _chatbot_build_combined_invoice_pdf(inv_no_list):
-    import io
-    from pypdf import PdfWriter, PdfReader
-
-    from sms_app.sub_views.trans_invoice_view import (
-        _render_ann1_pdf_bytes,
-        _render_cnote_pdf_bytes,
-    )
-
-    combined_writer = PdfWriter()
-    total_pages = 0
-
-    def add_pdf_bytes(pdf_bytes):
-        nonlocal total_pages
-
-        if not pdf_bytes:
-            return
-
-        reader = PdfReader(io.BytesIO(pdf_bytes))
-
-        for page in reader.pages:
-            combined_writer.add_page(page)
-            total_pages += 1
-
-    def add_file_pages(file_field, label):
-        nonlocal total_pages
-
-        if not file_field or not file_field.name:
-            return
-
-        try:
-            if not file_field.storage.exists(file_field.name):
-                print(f"{label}: File missing, skipping:", file_field.name)
-                return
-
-            with file_field.open("rb") as pdf_file:
-                reader = PdfReader(pdf_file)
-
-                for page in reader.pages:
-                    combined_writer.add_page(page)
-                    total_pages += 1
-
-        except Exception as e:
-            print(f"{label} read error:", e)
-
-    for inv_no in inv_no_list:
-
-        master_inv = TransInvoiceInfo.objects.filter(
-            ti_inv_no=inv_no,
-            is_woh=False
-        ).first()
-
-        if not master_inv:
-            continue
-
-        # Add original invoice PDF only if the file exists.
-        add_file_pages(
-            master_inv.ti_invoice_pdf,
-            "Invoice PDF"
-        )
-
-        # Generate Annexure 1.
-        try:
-            ann1_bytes = _render_ann1_pdf_bytes(inv_no)
-            add_pdf_bytes(ann1_bytes)
-
-        except Exception as e:
-            print("Annexure 1 error:", e)
-
-        # Generate Annexure 2.
-        try:
-            ann2_bytes = _render_cnote_pdf_bytes(master_inv)
-            add_pdf_bytes(ann2_bytes)
-
-        except Exception as e:
-            print("Annexure 2 error:", e)
-
-        # Add existing merged PDF only if its file exists.
-        add_file_pages(
-            master_inv.ti_merged_pdf,
-            "Merged PDF"
-        )
-
-    if total_pages == 0:
-        return None
-
-    output = io.BytesIO()
-    combined_writer.write(output)
-    output.seek(0)
-
-    return output.getvalue()
-
-
-@login_required
-def chatbot_download_invoice_pdf(request, trip_num):
-
-    invoices = _get_chatbot_invoice_for_trip(
-        request,
-        trip_num
-    )
-
-    if not invoices:
-        raise Http404("Customer invoice not found.")
-
-    invoice_numbers = list(
-        dict.fromkeys(inv.ti_inv_no for inv in invoices)
-    )
-
-    pdf_content = _chatbot_build_combined_invoice_pdf(
-        invoice_numbers
-    )
-
-    if not pdf_content:
-        raise Http404("Invoice PDF documents are not available.")
-
-    filename = str(trip_num).replace("/", "_").replace(" ", "_")
-
-    response = HttpResponse(
-        pdf_content,
-        content_type="application/pdf"
-    )
-
-    response["Content-Disposition"] = (
-        f'attachment; filename="Customer_Invoice_{filename}.pdf"'
-    )
-
-    return response
-
-
-@login_required
-def chatbot_download_invoice_excel(request, trip_num):
-
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-
-    invoices = _get_chatbot_invoice_for_trip(
-        request,
-        trip_num
-    )
-
-    if not invoices:
-        raise Http404("Customer invoice not found.")
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Customer Invoice"
-
-    headers = [
-        "S.No",
-        "Invoice Number",
-        "Invoice Date",
-        "Customer",
-        "Department",
-        "Branch",
-        "GSTIN",
-        "State",
-        "Pincode",
-        "Transportation Charges",
-        "Toll Charges",
-        "Parking Charges",
-        "Loading Charges",
-        "Unloading Charges",
-        "Halting Charges",
-        "Docket Charges",
-        "Weighment Charges",
-        "Handling Charges",
-        "Cancellation Charges",
-        "Total Amount",
-    ]
-
-    ws.append(headers)
-
-    header_fill = PatternFill(
-        start_color="FFFF00",
-        end_color="FFFF00",
-        fill_type="solid"
-    )
-
-    border = Border(
-        left=Side(style="thin"),
-        right=Side(style="thin"),
-        top=Side(style="thin"),
-        bottom=Side(style="thin")
-    )
-
-    for cell in ws[1]:
-        cell.font = Font(bold=True)
-        cell.fill = header_fill
-        cell.alignment = Alignment(
-            horizontal="center",
-            vertical="center",
-            wrap_text=True
-        )
-        cell.border = border
-
-    charge_fields = [
-        "ti_transportation_charges",
-        "ti_toll_charges",
-        "ti_parking_charges",
-        "ti_loading_charges",
-        "ti_unloading_charges",
-        "ti_halting_charges",
-        "ti_docket_charges",
-        "ti_weighment_charges",
-        "ti_handling_charges",
-        "ti_cancellation_charges",
-    ]
-
-    for index, inv in enumerate(invoices, start=1):
-
-        customer = inv.ti_customer
-        department = inv.ti_department
-        branch = inv.ti_branch
-
-        row = [
-            index,
-            inv.ti_inv_no or "",
-            inv.ti_inv_date,
-            getattr(customer, "cu_name", str(customer or "")),
-            str(department or ""),
-            str(branch or ""),
-            inv.ti_gst_in or "",
-            inv.ti_state or "",
-            inv.ti_pincode or "",
-        ]
-
-        for field in charge_fields:
-            row.append(getattr(inv, field, 0) or 0)
-
-        row.append(inv.ti_total or 0)
-
-        ws.append(row)
-
-    # Format data cells
-    for row in ws.iter_rows(min_row=2):
-        for cell in row:
-            cell.border = border
-            cell.alignment = Alignment(
-                horizontal="center",
-                vertical="center"
-            )
-
-    # Auto column widths
-    for column in ws.columns:
-        max_length = max(
-            (len(str(cell.value)) for cell in column if cell.value is not None),
-            default=10
-        )
-        ws.column_dimensions[column[0].column_letter].width = min(
-            max(max_length + 3, 12),
-            35
-        )
-
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
-
-    filename = str(trip_num).replace("/", "_").replace(" ", "_")
-
-    response = HttpResponse(
-        output.getvalue(),
-        content_type=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        )
-    )
-
-    response["Content-Disposition"] = (
-        f'attachment; filename="Customer_Invoice_{filename}.xlsx"'
-    )
-
-    return response
-
 
 # Chat History API
 @require_GET
@@ -1447,3 +948,4 @@ def chatbot_chat_history(request):
     return JsonResponse({
         "conversations": conversation_list
     })
+

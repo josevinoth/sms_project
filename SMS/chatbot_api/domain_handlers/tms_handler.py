@@ -12,8 +12,10 @@ from sms_app.models import (
     DrivermasterInfo,
     driver_settlement_info,
     EnquirynoteInfo,
+    TransInvoiceInfo,
 )
 from datetime import datetime
+from django.utils import timezone
 
 # --------------------------------------------------
 # COMMON QUERYSETS
@@ -134,11 +136,15 @@ def get_tms_count_reply(message):
         count = Vehicle_allotmentInfo.objects.count()
         return f"Total vehicle allocation records: {count}."
 
-    # Consignment count - only for explicit count questions
+    # Consignment count - only handle unfiltered total questions.
     if (
             re.search(r"\bconsignments?\b", message)
             and re.search(
         r"\b(how many|count|total|number of)\b",
+        message
+    )
+            and not re.search(
+        r"\b(attached|market)\b",
         message
     )
     ):
@@ -188,7 +194,7 @@ def get_trip_status_summary():
 # LATEST TRIPS
 # --------------------------------------------------
 
-def get_latest_trips_reply(limit=10):
+def get_latest_trips_reply(limit=10, export_data=None):
 
     trips = get_trip_queryset().order_by(
         "-tr_created_at",
@@ -202,18 +208,50 @@ def get_latest_trips_reply(limit=10):
         f"Latest {len(trips)} trips from database:"
     ]
 
+    export_rows = []
+
     for index, trip in enumerate(trips, start=1):
+
+        trip_number = trip.tr_tripnumber or "N/A"
+        driver = trip.tr_drivername or "N/A"
+        vehicle = trip.tr_vehiclenumber or "N/A"
+        departure_date = trip.tr_departeddate or "N/A"
+        from_location = trip.tr_departedlocation or "N/A"
+        to_location = trip.tr_reportedlocation or "N/A"
+
         result.append(
-            f"\n{index}. Trip Number: {trip.tr_tripnumber or 'N/A'}\n"
-            f"   Driver: {trip.tr_drivername or 'N/A'}\n"
-            f"   Vehicle: {trip.tr_vehiclenumber or 'N/A'}\n"
-            f"   Departure Date: {trip.tr_departeddate or 'N/A'}\n"
-            f"   From: {trip.tr_departedlocation or 'N/A'}\n"
-            f"   To: {trip.tr_reportedlocation or 'N/A'}"
+            f"\n{index}. Trip Number: {trip_number}\n"
+            f"   Driver: {driver}\n"
+            f"   Vehicle: {vehicle}\n"
+            f"   Departure Date: {departure_date}\n"
+            f"   From: {from_location}\n"
+            f"   To: {to_location}"
         )
 
-    return "\n".join(result)
+        export_rows.append([
+            index,
+            str(trip_number),
+            str(driver),
+            str(vehicle),
+            str(departure_date),
+            str(from_location),
+            str(to_location)
+        ])
 
+    if export_data is not None:
+        export_data["headers"] = [
+            "S.No.",
+            "Trip Number",
+            "Driver",
+            "Vehicle",
+            "Departure Date",
+            "From",
+            "To"
+        ]
+
+        export_data["rows"] = export_rows
+
+    return "\n".join(result)
 # --------------------------------------------------
 # TRIP DETAILS SEARCH
 # --------------------------------------------------
@@ -408,15 +446,152 @@ def search_enquiry(message):
         f"Number of Pieces: {enquiry.en_no_of_pcs}\n"
         f"Weight: {enquiry.en_weight or 'Not available'}"
     )
+# --------------------------------------------------
+# TOP CUSTOMERS BY TRIPS THIS MONTH
+# --------------------------------------------------
 
+def get_top_customers_by_trips(limit=5):
+
+    today = timezone.localdate()
+
+    month_start = today.replace(day=1)
+
+    customers = (
+        TripdetailInfo.objects
+        .filter(
+            tr_created_at__date__gte=month_start,
+            tr_created_at__date__lte=today,
+            tr_enquirynumber__en_customername__isnull=False
+        )
+        .values(
+            "tr_enquirynumber__en_customername__cu_name"
+        )
+        .annotate(
+            trip_count=Count("id")
+        )
+        .order_by(
+            "-trip_count",
+            "tr_enquirynumber__en_customername__cu_name"
+        )[:limit]
+    )
+
+    if not customers:
+        return "No customer trips found for this month."
+
+    result = [
+        f"Top {limit} customers by trips this month:",
+        ""
+    ]
+
+    for index, customer in enumerate(customers, start=1):
+
+        customer_name = (
+            customer["tr_enquirynumber__en_customername__cu_name"]
+            or "Unknown"
+        )
+
+        result.append(
+            f"{index}. {customer_name} - "
+            f"{customer['trip_count']} trips"
+        )
+
+    return "\n".join(result)
 # --------------------------------------------------
 # MAIN TMS HANDLER
 # --------------------------------------------------
 
+def get_top_customers_by_trips_this_month():
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
 
-def handle_tms_query(message, is_staff=False):
+    rankings = (
+        TripdetailInfo.objects
+        .filter(
+            tr_created_at__date__range=(month_start, today),
+            tr_enquirynumber__en_customername__isnull=False,
+        )
+        .exclude(
+            tr_enquirynumber__en_customername__cu_name=""
+        )
+        .values(
+            "tr_enquirynumber__en_customername__cu_name"
+        )
+        .annotate(total_trips=Count("id"))
+        .order_by("-total_trips")[:5]
+    )
+
+    if not rankings:
+        return "No customer trips found for this month."
+
+    result = ["Top 5 customers by trips this month:"]
+
+    for index, item in enumerate(rankings, start=1):
+        customer = item[
+            "tr_enquirynumber__en_customername__cu_name"
+        ]
+        total = item["total_trips"]
+
+        result.append(f"{index}. {customer}: {total} trips")
+
+    return "\n".join(result)
+
+def get_branch_pending_pod_ranking():
+    rankings = (
+        TransInvoiceInfo.objects
+        .filter(
+            ti_trip__tc_pod_attachment=""
+        )
+        .exclude(
+            ti_branch__isnull=True
+        )
+        .exclude(
+            ti_branch__exact=""
+        )
+        .values("ti_branch")
+        .annotate(
+            total_pending=Count("ti_trip_id", distinct=True)
+        )
+        .order_by("-total_pending")
+    )
+
+    if not rankings:
+        return "No pending POD records found for invoice-linked trips."
+
+    result = [
+        "Branch-wise pending PODs (invoice-linked trips only):"
+    ]
+
+    for index, item in enumerate(rankings, start=1):
+        result.append(
+            f"{index}. {item['ti_branch']}: "
+            f"{item['total_pending']} pending PODs"
+        )
+
+    return "\n".join(result)
+
+def handle_tms_query(message, is_staff=False, export_data=None):
 
     message_lower = message.lower().strip()
+    # Top customers by trips this month
+    if (
+            "customer" in message_lower
+            and "trip" in message_lower
+            and "month" in message_lower
+            and ("top" in message_lower or "highest" in message_lower)
+    ):
+        return get_top_customers_by_trips_this_month()
+
+    # Branch-wise pending POD ranking
+    if (
+            ("branch" in message_lower or "branches" in message_lower)
+            and "pod" in message_lower
+            and any(
+        word in message_lower
+        for word in ["pending", "most", "highest"]
+    )
+    ):
+        return get_branch_pending_pod_ranking()
+
     # Allow POD pending/missing queries to reach the database chatbot
     pod_pending_terms = [
         "pending",
@@ -434,6 +609,14 @@ def handle_tms_query(message, is_staff=False):
     ):
         print("POD PENDING QUERY: Bypassing TMS handler")
         return None
+    # Top customers by trips this month
+    if (
+            "top" in message_lower
+            and "customer" in message_lower
+            and "trip" in message_lower
+            and "month" in message_lower
+    ):
+        return get_top_customers_by_trips(limit=5)
 
     # General TMS information
     if any(word in message_lower for word in [
@@ -796,7 +979,7 @@ def handle_tms_query(message, is_staff=False):
         limit = int(match.group(1)) if match else 10
         limit = min(limit, 50)
 
-        return get_latest_trips_reply(limit)
+        return get_latest_trips_reply(limit, export_data=export_data)
     # Individual vehicle allocation search
     if any(word in message_lower for word in [
         "vehicle allocation",

@@ -1,0 +1,196 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+
+{% block content %}
+<style>
+  .bvm-header-bar {
+    background: linear-gradient(90deg, #1cc8c8 0%, #36a2eb 100%);
+    color: #fff;
+    border-radius: 8px 8px 0 0;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .bvm-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .bvm-section-card {
+    background: #fff;
+    border: 1px solid #e3e6f0;
+    border-radius: 8px;
+    padding: 18px;
+    height: 100%;
+  }
+  .bvm-section-title {
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #4e73df;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bvm-field-label {
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #5a5c69;
+    margin-bottom: 4px;
+  }
+</style>
+
+<div class="container-fluid py-3">
+  {% if messages %}
+    {% for msg in messages %}
+      <div class="alert alert-{{ msg.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ msg }}
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="card shadow-sm border-0" style="border-radius: 8px;">
+    <div class="bvm-header-bar">
+      <div class="bvm-header-title">
+        <i class="fa fa-route"></i>
+        <span>Map Trip &amp; Start E-Lock (Trip Start API)</span>
+      </div>
+      <a href="{% url 'elock_management' %}" class="btn btn-light btn-sm font-weight-bold">
+        <i class="fa fa-arrow-left"></i> BACK TO LIST
+      </a>
+    </div>
+
+    <div class="card-body bg-white">
+      <form method="post" action="{% url 'elock_start_trip' %}">
+        {% csrf_token %}
+        <div class="row">
+          <div class="col-lg-5 mb-3">
+            <div class="bvm-section-card">
+              <div class="bvm-section-title"><i class="fa fa-lock"></i> E-LOCK &amp; TRIP SELECTION</div>
+              <div class="mb-3">
+                <label class="bvm-field-label">SELECT E-LOCK * (AUTO-PULLS MAPPED TRIP)</label>
+                <select name="elock_pk" id="elockSelect" class="form-control form-control-sm" onchange="fillFromElock(this)" required>
+                  <option value="">-- Choose E-Lock --</option>
+                  {% for item in elock_options %}
+                    {% with lock=item.lock mt=item.mapped_trip %}
+                    <option value="{{ lock.id }}"
+                            data-code="{{ lock.elock_id }}"
+                            data-trip-id="{{ mt.id|default:'' }}"
+                            data-trip="{{ mt.tr_tripnumber|default:'' }}"
+                            data-veh="{{ mt.tr_vehiclenumber|default:'' }}"
+                            data-from="{{ mt.tr_departedlocation|default:'' }}"
+                            data-to="{{ mt.tr_reportedlocation|default:'' }}"
+                            {% if lock.id|stringformat:"s" == selected_elock_id %}selected{% endif %}>
+                      {{ lock.elock_id }} ({{ lock.status }})
+                    </option>
+                    {% endwith %}
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="mb-2">
+                <label class="bvm-field-label">SELECT TMS TRIP (OPTIONAL)</label>
+                <select name="trip_id" id="tripSelect" class="form-control form-control-sm" onchange="fillTripFields(this)">
+                  <option value="">-- Manual Entry --</option>
+                  {% for t in available_trips %}
+                    <option value="{{ t.id }}"
+                            data-trip="{{ t.tr_tripnumber }}"
+                            data-veh="{{ t.tr_vehiclenumber|default:'' }}"
+                            data-from="{{ t.tr_departedlocation|default:'' }}"
+                            data-to="{{ t.tr_reportedlocation|default:'' }}"
+                            data-elock="{{ t.tr_consignmentnumber.co_smart_lock_number|default:'' }}">
+                      {{ t.tr_tripnumber }} ({{ t.tr_vehiclenumber|default:'No Veh' }})
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-7 mb-3">
+            <div class="bvm-section-card">
+              <div class="bvm-section-title"><i class="fa fa-truck"></i> TRIP &amp; ROUTE DETAILS</div>
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="bvm-field-label">TRIP NUMBER *</label>
+                  <input type="text" name="trip_number" id="tripNumberInput" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="bvm-field-label">VEHICLE NUMBER *</label>
+                  <input type="text" name="vehicle_number" id="vehicleInput" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-6 mb-2">
+                  <label class="bvm-field-label">FROM (ORIGIN) *</label>
+                  <input type="text" name="from_location" id="fromInput" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-6 mb-2">
+                  <label class="bvm-field-label">TO (DESTINATION) *</label>
+                  <input type="text" name="to_location" id="toInput" class="form-control form-control-sm" required>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-2">
+          <button type="submit" class="btn btn-warning btn-sm text-white font-weight-bold px-4">
+            <i class="fa fa-play"></i> START TRIP &amp; LOCK
+          </button>
+          <a href="{% url 'elock_management' %}" class="btn btn-outline-secondary btn-sm font-weight-bold px-3">
+            <i class="fa fa-times"></i> CANCEL
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function fillFromElock(selectEl) {
+  const opt = selectEl.options[selectEl.selectedIndex];
+  if (!opt || !opt.value) return;
+  if (opt.dataset.trip) {
+    document.getElementById('tripNumberInput').value = opt.dataset.trip || '';
+    document.getElementById('vehicleInput').value = opt.dataset.veh || '';
+    document.getElementById('fromInput').value = opt.dataset.from || '';
+    document.getElementById('toInput').value = opt.dataset.to || '';
+    if (opt.dataset.tripId) {
+      document.getElementById('tripSelect').value = opt.dataset.tripId;
+    }
+  }
+}
+
+function fillTripFields(selectEl) {
+  const opt = selectEl.options[selectEl.selectedIndex];
+  if (!opt || !opt.value) return;
+  document.getElementById('tripNumberInput').value = opt.dataset.trip || '';
+  document.getElementById('vehicleInput').value = opt.dataset.veh || '';
+  document.getElementById('fromInput').value = opt.dataset.from || '';
+  document.getElementById('toInput').value = opt.dataset.to || '';
+
+  const elockCode = opt.dataset.elock || '';
+  if (elockCode) {
+    const elockSelect = document.getElementById('elockSelect');
+    for (let i = 0; i < elockSelect.options.length; i++) {
+      if (elockSelect.options[i].dataset.code === elockCode) {
+        elockSelect.selectedIndex = i;
+        break;
+      }
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const elockSelect = document.getElementById('elockSelect');
+  if (elockSelect && elockSelect.value) {
+    fillFromElock(elockSelect);
+  }
+});
+</script>
+{% endblock %}

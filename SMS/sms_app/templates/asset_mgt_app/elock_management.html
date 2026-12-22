@@ -1,0 +1,214 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+
+{% block title %}E-Lock Management | BVM Management System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- ══ Page Header ══ -->
+    <div class="modern-list-header d-flex justify-content-between align-items-center flex-wrap mb-4" style="gap: 12px;">
+        <h3 class="mb-0 text-white" style="font-size:1.4rem; font-weight:700; letter-spacing:1px;">
+            <i class="fas fa-lock mr-2"></i> E-Lock List &amp; Trip Details
+        </h3>
+        <div class="d-flex align-items-center" style="gap: 10px;">
+            <a href="{% url 'elock_add' %}" class="btn btn-light" style="border-radius:10px; display:inline-flex; align-items:center; gap:6px; padding:0.5rem 1.2rem; font-size:0.9rem; font-weight:600; text-decoration:none;">
+                <i class="fas fa-plus-circle text-primary"></i> E-Lock Master
+            </a>
+            <a href="{% url 'elock_start_trip' %}" class="btn btn-submit" style="border-radius:10px; display:inline-flex; align-items:center; gap:6px; padding:0.5rem 1.2rem; font-size:0.9rem; text-decoration:none;">
+                <i class="fas fa-route"></i> Map Trip &amp; Start E-Lock
+            </a>
+            <a href="{% url 'home_page' %}" class="btn btn-cancel" style="border-radius:10px; display:inline-flex; align-items:center; gap:6px; padding:0.5rem 1.2rem; font-size:0.9rem; text-decoration:none;">
+                <i class="fas fa-arrow-left"></i> Back
+            </a>
+        </div>
+    </div>
+
+    <!-- ══ KPI Summary Strip ══ -->
+    <div class="row mb-4">
+        <div class="col-md col-sm-6 mb-2">
+            <a href="{% url 'elock_master_list' %}" class="form-section py-3 px-3 d-flex justify-content-between align-items-center text-decoration-none" style="border-left: 4px solid #4e73df; color: inherit;" title="View all E-Lock Master devices">
+                <div>
+                    <div class="form-label-modern mb-1">Total E-Locks <small class="text-muted">(View)</small></div>
+                    <div style="font-size:1.5rem; font-weight:700;">{{ stats.total }}</div>
+                </div>
+                <i class="fas fa-lock text-primary" style="font-size:1.5rem; opacity:0.3;"></i>
+            </a>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <div class="form-section py-3 px-3 d-flex justify-content-between align-items-center" onclick="filterStatus('AVAILABLE', document.getElementById('btnFilterAvailable'))" style="border-left: 4px solid #1cc88a; cursor: pointer;">
+                <div>
+                    <div class="form-label-modern mb-1">Available</div>
+                    <div style="font-size:1.5rem; font-weight:700;">{{ stats.available }}</div>
+                </div>
+                <i class="fas fa-check-circle text-success" style="font-size:1.5rem; opacity:0.3;"></i>
+            </div>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <div class="form-section py-3 px-3 d-flex justify-content-between align-items-center" onclick="filterStatus('IN_TRIP', document.getElementById('btnFilterInTrip'))" style="border-left: 4px solid #36b9cc; cursor: pointer;">
+                <div>
+                    <div class="form-label-modern mb-1">In Trip</div>
+                    <div style="font-size:1.5rem; font-weight:700;">{{ stats.in_trip }}</div>
+                </div>
+                <i class="fas fa-truck text-info" style="font-size:1.5rem; opacity:0.3;"></i>
+            </div>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <div class="form-section py-3 px-3 d-flex justify-content-between align-items-center" onclick="filterStatus('RETURNING', document.getElementById('btnFilterReturning'))" style="border-left: 4px solid #f6c23e; cursor: pointer;">
+                <div>
+                    <div class="form-label-modern mb-1">Returning (Courier)</div>
+                    <div style="font-size:1.5rem; font-weight:700;">{{ stats.returning }}</div>
+                </div>
+                <i class="fas fa-undo text-warning" style="font-size:1.5rem; opacity:0.3;"></i>
+            </div>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <a href="{% url 'elock_alerts' %}" class="form-section py-3 px-3 d-flex justify-content-between align-items-center text-decoration-none" style="border-left: 4px solid #e74a3b; color: inherit;" title="View Recent E-Lock Alerts">
+                <div>
+                    <div class="form-label-modern mb-1">Active Alerts <small class="text-muted">(View)</small></div>
+                    <div style="font-size:1.5rem; font-weight:700;">{{ stats.unacked_alerts }}</div>
+                </div>
+                <i class="fas fa-bell text-danger" style="font-size:1.5rem; opacity:0.3;"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- ══ E-Lock List Table ══ -->
+    <div class="table-container-modern p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap mb-3" style="gap: 10px;">
+            <div class="btn-group btn-group-sm" role="group">
+                <button type="button" id="btnFilterAll" class="btn btn-outline-secondary active" onclick="filterStatus('ALL', this)">All</button>
+                <button type="button" id="btnFilterAvailable" class="btn btn-outline-success" onclick="filterStatus('AVAILABLE', this)">Available</button>
+                <button type="button" id="btnFilterInTrip" class="btn btn-outline-primary" onclick="filterStatus('IN_TRIP', this)">In Trip</button>
+                <button type="button" id="btnFilterReturning" class="btn btn-outline-warning" onclick="filterStatus('RETURNING', this)">Returning</button>
+            </div>
+        </div>
+
+        <table id="elock_list_table" class="table table-striped table-bordered modern-table w-100">
+            <thead>
+                <tr>
+                    <th>E-Lock ID</th>
+                    <th>Home Branch</th>
+                    <th>Device Name</th>
+                    <th>Status</th>
+                    <th>Mapped Trip</th>
+                    <th>Vehicle</th>
+                    <th>Route (From → To)</th>
+                    <th>Battery / Lock</th>
+                    <th>Device Status</th>
+                    <th>Tamper Status</th>
+                    <th>Last Location</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in elock_rows %}
+                    {% with lock=row.elock trip=row.active_trip %}
+                    <tr data-status="{{ lock.status }}">
+                        <td class="font-weight-bold">{{ lock.elock_id }}</td>
+                        <td>{{ lock.branch.loc_name|default:'-' }}</td>
+                        <td>{{ lock.device_name|default:'-' }}</td>
+                        <td>
+                            {% if lock.status == 'AVAILABLE' %}
+                                <span class="badge badge-success">Available</span>
+                            {% elif lock.status == 'IN_TRIP' %}
+                                <span class="badge badge-primary">In Trip</span>
+                            {% elif lock.status == 'RETURNING' %}
+                                <span class="badge badge-warning">Returning</span>
+                            {% else %}
+                                <span class="badge badge-secondary">{{ lock.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ trip.trip_number|default:'-' }}</td>
+                        <td>{{ trip.vehicle_number|default:'-' }}</td>
+                        <td>
+                            {% if trip %}
+                                {{ trip.from_location }} → {{ trip.to_location }}
+                                {% if lock.status == 'RETURNING' and trip.return_courier_name %}
+                                    <div class="small text-muted">
+                                        Courier: <strong>{{ trip.return_courier_name }}</strong>{% if trip.return_awb_number %} ({{ trip.return_awb_number }}){% endif %}
+                                    </div>
+                                {% endif %}
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>
+                            {% if lock.battery_level is not None %}{{ lock.battery_level }}%{% else %}-{% endif %} /
+                            {% if lock.is_locked %}Locked{% else %}Unlocked{% endif %}
+                        </td>
+                        <td>
+                            {% if lock.device_status %}
+                                {% if 'Offline' in lock.device_status or 'Not Trackable' in lock.device_status %}
+                                    <span class="badge badge-secondary">{{ lock.device_status }}</span>
+                                {% else %}
+                                    <span class="badge badge-success">{{ lock.device_status }}</span>
+                                {% endif %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if lock.tamper_status and lock.tamper_status != 'No Issue' %}
+                                <span class="badge badge-danger">{{ lock.tamper_status }}</span>
+                            {% else %}
+                                <span class="badge badge-light text-muted">{{ lock.tamper_status|default:'No Issue' }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if lock.last_latitude and lock.last_longitude %}
+                                <a href="https://www.google.com/maps?q={{ lock.last_latitude }},{{ lock.last_longitude }}" target="_blank" class="btn btn-outline-info btn-sm" title="Open live GPS in Google Maps">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                    {% if lock.last_location_name %}{{ lock.last_location_name }}{% else %}View Map{% endif %}
+                                </a>
+                            {% elif lock.last_location_name %}
+                                {{ lock.last_location_name }}
+                            {% else %}
+                                <span class="text-muted small">Awaiting GPS</span>
+                            {% endif %}
+                        </td>
+                        <td style="white-space: nowrap;">
+                            {% if trip %}
+                                {% if lock.status == 'IN_TRIP' %}
+                                    <a href="{% url 'elock_mark_returning' lock.id %}" class="btn btn-outline-warning btn-sm" title="Mark reached Destination B &amp; enter courier details">Reached B (Return)</a>
+                                {% elif lock.status == 'RETURNING' %}
+                                    <form method="post" action="{% url 'elock_mark_returned' lock.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button class="btn btn-outline-success btn-sm" type="submit" title="Lock received back at Source A">Received at A</button>
+                                    </form>
+                                {% endif %}
+                                <a href="{% url 'elock_reassign' lock.id %}" class="btn btn-outline-primary btn-sm" title="Reached B — Reassign to new trip (B → C)">Reassign (B → C)</a>
+                            {% else %}
+                                <a href="{% url 'elock_start_trip' %}?elock_id={{ lock.id }}" class="btn btn-outline-success btn-sm">Map Trip</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endwith %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+let currentStatusFilter = 'ALL';
+
+function filterStatus(status, btn) {
+    currentStatusFilter = status;
+    document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const rows = document.querySelectorAll('#elock_list_table tbody tr[data-status]');
+    rows.forEach(row => {
+        row.style.display = (status === 'ALL' || row.dataset.status === status) ? '' : 'none';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.jQuery && $.fn.DataTable) {
+        $('#elock_list_table').DataTable({
+            pageLength: 25,
+            order: [],
+            language: { emptyTable: "No e-locks added yet. Click E-Lock Master above to add one." }
+        });
+    }
+});
+</script>
+{% endblock %}

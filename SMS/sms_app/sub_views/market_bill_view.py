@@ -179,11 +179,14 @@ def build_selected_trips_data(trip_ids, trip_details_dict=None, trip_mail_attach
 
         mail_attachment_url = (trip_mail_attachments or {}).get(str(trip.id), '')
 
+        is_cancelled_with_billing = is_cancellation_with_billing(trip)
+        display_cnote = consignment_number or (trip_no if is_cancelled_with_billing else '')
+
         selected_trips_data.append({
             'id': trip.id,
             'consignment_number': consignment_number,
             'trip_number': trip_no,
-            'display_cnote': consignment_number or '',
+            'display_cnote': display_cnote,
             'vehicle_number': trip.tr_vehiclenumber or '',
             'vehicle_type': vehicle_type,
             'customer': customer_name,
@@ -870,12 +873,15 @@ def get_trips_by_vendor(request):
         if trip.tr_enquirynumber and getattr(trip.tr_enquirynumber, 'en_customername', None):
             customer_name = str(trip.tr_enquirynumber.en_customername)
 
+        is_cancelled_with_billing = is_cancellation_with_billing(trip)
+        trip_number_display = consignment_number or (trip_no if is_cancelled_with_billing else '')
+
         trip_list.append({
             'id': trip.id,
             'consignment_number': consignment_number,
             'trip_number': trip_no,
-            # Only provide consignment in the Cnote column; do not show trip numbers
-            'trip_number_display': consignment_number or '',
+            # Use consignment in Cnote column; fall back to trip number for Cancellation with Billing
+            'trip_number_display': trip_number_display,
             'vehicle_number': trip.tr_vehiclenumber or '',
             'vehicle_type': vehicle_type,
             'customer': customer_name,
@@ -1099,11 +1105,13 @@ def market_bill_export_tally(request):
 
         bill_expenses = []
         for trip in trips:
-            # Use ONLY the Consignment number (Cnote) as Job No for Tally export — no fallbacks
+            # Use Consignment number (Cnote) as Job No; fall back to trip number for Cancellation with Billing
             job_no = ""
             try:
                 if getattr(trip, 'tr_consignmentnumber', None) and getattr(trip.tr_consignmentnumber, 'co_consignmentnumber', None):
                     job_no = trip.tr_consignmentnumber.co_consignmentnumber
+                elif is_cancellation_with_billing(trip) and getattr(trip, 'tr_tripnumber', None):
+                    job_no = trip.tr_tripnumber
                 else:
                     job_no = ""
             except Exception:
