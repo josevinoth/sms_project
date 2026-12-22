@@ -352,3 +352,25 @@ def search_employee(message, is_staff):
     ]
 
     return "\n\n".join(replies)
+
+# --------------------------------------------------
+# 7. MAIN EMPLOYEE HANDLER
+# --------------------------------------------------
+
+def handle_employee_query(message, is_staff=False):
+
+    message_lower = message.lower().strip()
+
+    # Employee count questions
+    if is_employee_count_question(message_lower):
+        return get_employee_count_reply(message_lower)
+
+    # Employee search questions
+    if is_employee_search_question(message_lower):
+        return search_employee(message, is_staff)
+
+    return (
+        "I can help with employee counts, department-wise employee "
+        "strength and employee searches. "
+        "Please ask a more specific question."
+    )
