@@ -1,0 +1,139 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+
+{% block content %}
+<style>
+  .bvm-header-bar {
+    background: linear-gradient(90deg, #1cc8c8 0%, #36a2eb 100%);
+    color: #fff;
+    border-radius: 8px 8px 0 0;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .bvm-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .bvm-section-card {
+    background: #fff;
+    border: 1px solid #e3e6f0;
+    border-radius: 8px;
+    padding: 18px;
+    height: 100%;
+  }
+  .bvm-section-title {
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #4e73df;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bvm-field-label {
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #5a5c69;
+    margin-bottom: 4px;
+  }
+</style>
+
+<div class="container-fluid py-3">
+  {% if messages %}
+    {% for msg in messages %}
+      <div class="alert alert-{{ msg.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ msg }}
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="card shadow-sm border-0" style="border-radius: 8px;">
+    <div class="bvm-header-bar">
+      <div class="bvm-header-title">
+        <i class="fa fa-exchange-alt"></i>
+        <span>Reassign E-Lock {{ elock.elock_id }} (B → C)</span>
+      </div>
+      <a href="{% url 'elock_management' %}" class="btn btn-light btn-sm font-weight-bold">
+        <i class="fa fa-arrow-left"></i> BACK TO LIST
+      </a>
+    </div>
+
+    <div class="card-body bg-white">
+      {% if old_trip %}
+        <div class="alert alert-info py-2 small">
+          <strong>Current Active Trip:</strong> {{ old_trip.trip_number }} ({{ old_trip.vehicle_number }} | {{ old_trip.from_location }} → {{ old_trip.to_location }}) — submitting will close this trip (<strong>Trip End API</strong>) and immediately start the new trip (<strong>Trip Start API</strong>).
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'elock_reassign' elock.id %}">
+        {% csrf_token %}
+        <div class="bvm-section-card">
+          <div class="bvm-section-title"><i class="fa fa-route"></i> NEW TRIP DETAILS (B → C)</div>
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label class="bvm-field-label">SELECT TMS TRIP (OPTIONAL)</label>
+              <select name="trip_id" class="form-control form-control-sm" onchange="fillTripFields(this)">
+                <option value="">-- Manual Entry --</option>
+                {% for t in available_trips %}
+                  <option value="{{ t.id }}"
+                          data-trip="{{ t.tr_tripnumber }}"
+                          data-veh="{{ t.tr_vehiclenumber|default:'' }}"
+                          data-from="{{ t.tr_departedlocation|default:'' }}"
+                          data-to="{{ t.tr_reportedlocation|default:'' }}">
+                    {{ t.tr_tripnumber }} ({{ t.tr_vehiclenumber|default:'No Veh' }})
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="bvm-field-label">NEW TRIP NUMBER *</label>
+              <input type="text" name="trip_number" id="tripNumberInput" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="bvm-field-label">NEW VEHICLE NUMBER *</label>
+              <input type="text" name="vehicle_number" id="vehicleInput" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-6 mb-2">
+              <label class="bvm-field-label">FROM (CURRENT LOCATION B) *</label>
+              <input type="text" name="from_location" id="fromInput" class="form-control form-control-sm" value="{{ old_trip.to_location|default:'' }}" required>
+            </div>
+            <div class="col-md-6 mb-2">
+              <label class="bvm-field-label">TO (NEW DESTINATION C) *</label>
+              <input type="text" name="to_location" id="toInput" class="form-control form-control-sm" required>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <button type="submit" class="btn btn-warning btn-sm text-white font-weight-bold px-4">
+            <i class="fa fa-check"></i> CLOSE OLD &amp; START NEW TRIP
+          </button>
+          <a href="{% url 'elock_management' %}" class="btn btn-outline-secondary btn-sm font-weight-bold px-3">
+            <i class="fa fa-times"></i> CANCEL
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function fillTripFields(selectEl) {
+  const opt = selectEl.options[selectEl.selectedIndex];
+  if (!opt || !opt.value) return;
+  document.getElementById('tripNumberInput').value = opt.dataset.trip || '';
+  document.getElementById('vehicleInput').value = opt.dataset.veh || '';
+  document.getElementById('fromInput').value = opt.dataset.from || '';
+  document.getElementById('toInput').value = opt.dataset.to || '';
+}
+</script>
+{% endblock %}

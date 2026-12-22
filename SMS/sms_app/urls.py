@@ -7,6 +7,7 @@ from .sub_views.tms_dashboard_view import tms_dashboard, get_tms_dashboard_data
 from .sub_views.md_dashboard_view import md_dashboard, get_md_dashboard_data
 from .sub_views.ar_receipt_view import ar_receipt_list
 from .sub_views.approval_views import petty_cash_approval_list, approve_petty_cash
+from .sub_views import elock_views
 
 urlpatterns = [
     path('petty_cash_approval_list/', petty_cash_approval_list, name='petty_cash_approval_list'),
@@ -1452,4 +1453,18 @@ urlpatterns = [
     path('new_customer_master_delete/<int:customer_id>/', views.new_customer_master_delete, name='new_customer_master_delete'),
     path('new_customer_master_toggle/<int:customer_id>/', views.new_customer_master_toggle_status, name='new_customer_master_toggle'),
     path('api/new_customer_master/', views.new_customer_master_api_list, name='new_customer_master_api'),
+
+    # E-Lock Management & Intugine Integration
+    path('elock/', elock_views.elock_management, name='elock_management'),
+    path('elock/master/', elock_views.elock_master_list, name='elock_master_list'),
+    path('elock/add/', elock_views.elock_add, name='elock_add'),
+    path('elock/start/', elock_views.elock_start_trip, name='elock_start_trip'),
+    path('elock/<int:elock_id>/returning/', elock_views.elock_mark_returning, name='elock_mark_returning'),
+    path('elock/<int:elock_id>/returned/', elock_views.elock_mark_returned, name='elock_mark_returned'),
+    path('elock/<int:elock_id>/reassign/', elock_views.elock_reassign, name='elock_reassign'),
+    path('elock/alerts/', elock_views.elock_alerts, name='elock_alerts'),
+    path('elock/alerts/<int:alert_id>/ack/', elock_views.elock_ack_alert, name='elock_ack_alert'),
+    path('api/elock/trips/', elock_views.api_elock_trip_details, name='api_elock_trip_list'),
+    path('api/elock/trips/<str:trip_number>/', elock_views.api_elock_trip_details, name='api_elock_trip_detail'),
+    path('api/elock/alerts/', elock_views.api_elock_alert_webhook, name='api_elock_alert_webhook'),
 ]

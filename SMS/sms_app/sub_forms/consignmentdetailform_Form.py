@@ -1,7 +1,7 @@
 from django import forms
 
 
-from ..models import ConsignmentdetailInfo, StatusList
+from ..models import ConsignmentdetailInfo, ELock, StatusList
 
 class ConsignmentdetailaddForm(forms.ModelForm):
     co_cusrefnum_check = forms.BooleanField(required=False)
@@ -60,5 +60,19 @@ class ConsignmentdetailaddForm(forms.ModelForm):
         self.fields['co_status'].queryset = StatusList.all_objects.all()
         self.fields['co_cusrefnum'].empty_label = "--Select--"
         self.fields['co_gst_payable_by'].empty_label = "--Select--"
+
+        elock_choices = [('', '-- Select E-Lock --')]
+        elock_ids_seen = set()
+        for lock in ELock.objects.order_by('elock_id'):
+            elock_choices.append((lock.elock_id, f"{lock.elock_id} ({lock.status})"))
+            elock_ids_seen.add(lock.elock_id)
+        existing_lock = getattr(self.instance, 'co_smart_lock_number', None)
+        if existing_lock and existing_lock not in elock_ids_seen:
+            elock_choices.append((existing_lock, existing_lock))
+        self.fields['co_smart_lock_number'] = forms.ChoiceField(
+            required=False,
+            choices=elock_choices,
+            widget=forms.Select(attrs={'class': 'form-control form-control-modern'}),
+        )
 
 
