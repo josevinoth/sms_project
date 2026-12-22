@@ -20,6 +20,7 @@ from .invoice_documents_view import get_enquiry_special_sell, get_enquiry_standa
 from .tripclosure_add_view import get_allotment_sale_rate
 from ..sub_models.consignmentgoods_mod import ConsignmentgoodsInfo
 from ..sub_models.DmrInfo_report import DmrInfo
+from audit.models import SystemAuditLog
 from collections import defaultdict
 
 CS_DEPARTMENT_ID = 4
@@ -920,9 +921,15 @@ def get_cs_kpi_dashboard_data(request):
         .annotate(first_pod=Min('ta_uploaded_at'))
         .values_list('ta_tripnumber', 'first_pod')
     )
+    # DMR trips for the month (from Trip Started stage onwards)
+    month_dmr_list = list(
+        month_trips.filter(
+            Q(tc_financestatus_id__in=[1, 2, 4, 7, 9]) | Q(id__in=all_invoiced_ids)
+        ).select_related('tr_consignmentnumber__co_enquirynumber')
+    )
     m_cust_ids = set(
         t.tr_consignmentnumber.co_enquirynumber.en_customername_id
-        for t in month_closed_list
+        for t in month_dmr_list
         if t.tr_consignmentnumber_id and t.tr_consignmentnumber.co_enquirynumber_id
     )
     m_dmr_by_cust = defaultdict(list)
@@ -931,13 +938,31 @@ def get_cs_kpi_dashboard_data(request):
             if d_row['dmr_sent_at']:
                 m_dmr_by_cust[d_row['dmr_customer_id']].append(d_row['dmr_sent_at'])
 
+    def get_trip_closed_timestamps(trip_objs):
+        """Return {str(trip_id): earliest_audit_timestamp} strictly when tc_financestatus changed to 'Trip Closed' (no fallback)."""
+        id_strs = [str(t.id) for t in trip_objs]
+        if not id_strs:
+            return {}
+        ts_map = {}
+        logs = SystemAuditLog.objects.filter(
+            model_name='TripdetailInfo',
+            record_id__in=id_strs,
+            action='UPDATE',
+            changed_data__tc_financestatus__to='Trip Closed'
+        ).values_list('record_id', 'timestamp')
+        for rid, ts in logs:
+            if rid not in ts_map or ts < ts_map[rid]:
+                ts_map[rid] = ts
+        return ts_map
+
     cal_tz = timezone.get_current_timezone()
     now_dt = timezone.localtime(timezone.now(), cal_tz)
+    m_closed_ts_map = get_trip_closed_timestamps(month_closed_list)
     daily_sla_counts = defaultdict(lambda: {
         'closed': 0,
         'pod_target': 0, 'pod': 0,
         'rfi_target': 0, 'rfi': 0,
-        'dmr_target': 0, 'dmr': 0,
+        'dmr_trips': 0, 'dmr_target': 0, 'dmr': 0,
     })
 
     for t in month_closed_list:
@@ -947,7 +972,7 @@ def get_cs_kpi_dashboard_data(request):
         d_key = timezone.localtime(enq_obj.en_created_at, cal_tz).date() if timezone.is_aware(enq_obj.en_created_at) else enq_obj.en_created_at.date()
         daily_sla_counts[d_key]['closed'] += 1
 
-        close_dt = t.tr_unloading_time or t.tr_reporteddate_delivery or t.tr_reporteddate or t.tr_updated_at
+        close_dt = m_closed_ts_map.get(str(t.id))
         if close_dt and timezone.is_naive(close_dt):
             close_dt = timezone.make_aware(close_dt, cal_tz)
 
@@ -980,19 +1005,38 @@ def get_cs_kpi_dashboard_data(request):
         elif close_dt and now_dt > (close_dt + timedelta(days=3)):
             daily_sla_counts[d_key]['rfi_target'] += 1
 
-        # 3. DMR to Customer (Next Day Morning before 10:00 AM) - Count in Target if met OR if 10:00 AM deadline has crossed
-        if close_dt and enq_obj.en_customername_id:
+    # 3. DMR to Customer (Next Day Morning before 10:00 AM) - From Trip Started stage onwards
+    for t in month_dmr_list:
+        enq_obj = t.tr_consignmentnumber.co_enquirynumber if t.tr_consignmentnumber_id else None
+        if not enq_obj or not enq_obj.en_created_at:
+            continue
+        d_key = timezone.localtime(enq_obj.en_created_at, cal_tz).date() if timezone.is_aware(enq_obj.en_created_at) else enq_obj.en_created_at.date()
+        daily_sla_counts[d_key]['dmr_trips'] += 1
+
+        dmr_ref_dt = (
+            t.tr_unloading_time
+            or t.tr_reporteddate_delivery
+            or t.tr_reporteddate
+            or t.tr_departeddate
+            or t.tr_loading_time
+            or t.tr_created_at
+            or t.tr_updated_at
+        )
+        if dmr_ref_dt and timezone.is_naive(dmr_ref_dt):
+            dmr_ref_dt = timezone.make_aware(dmr_ref_dt, cal_tz)
+
+        if dmr_ref_dt and enq_obj.en_customername_id:
             cid = enq_obj.en_customername_id
-            local_close = timezone.localtime(close_dt, cal_tz)
+            local_ref = timezone.localtime(dmr_ref_dt, cal_tz)
             deadline = timezone.make_aware(
-                datetime.combine(local_close.date() + timedelta(days=1), time(10, 0)),
+                datetime.combine(local_ref.date() + timedelta(days=1), time(10, 0)),
                 cal_tz
             )
             dmr_met = False
             for sent_dt in m_dmr_by_cust.get(cid, []):
                 if timezone.is_naive(sent_dt):
                     sent_dt = timezone.make_aware(sent_dt, cal_tz)
-                if close_dt <= sent_dt <= deadline:
+                if dmr_ref_dt <= sent_dt <= deadline:
                     dmr_met = True
                     break
             if dmr_met:
@@ -1011,16 +1055,16 @@ def get_cs_kpi_dashboard_data(request):
         invoiced = invoiced_by_date.get(d, 0)
         sla_c = daily_sla_counts.get(d, {
             'closed': 0, 'pod_target': 0, 'pod': 0,
-            'rfi_target': 0, 'rfi': 0, 'dmr_target': 0, 'dmr': 0,
+            'rfi_target': 0, 'rfi': 0, 'dmr_trips': 0, 'dmr_target': 0, 'dmr': 0,
         })
         closed_cnt = sla_c['closed']
 
         has_activity = (allotted > 0 or cnote_cnt > 0 or trips_by_date.get(d, 0) > 0)
         if has_activity:
             pct_cnote = round((cnote_cnt / allotted) * 100) if allotted > 0 else 0
-            pct_pod = round((sla_c['pod'] / sla_c['pod_target']) * 100) if sla_c['pod_target'] > 0 else (100 if closed_cnt > 0 else 0)
-            pct_rfi = round((sla_c['rfi'] / sla_c['rfi_target']) * 100) if sla_c['rfi_target'] > 0 else (100 if closed_cnt > 0 else 0)
-            pct_dmr = round((sla_c['dmr'] / sla_c['dmr_target']) * 100) if sla_c['dmr_target'] > 0 else (100 if closed_cnt > 0 else 0)
+            pct_pod = round((sla_c['pod'] / sla_c['pod_target']) * 100) if sla_c['pod_target'] > 0 else 0
+            pct_rfi = round((sla_c['rfi'] / sla_c['rfi_target']) * 100) if sla_c['rfi_target'] > 0 else 0
+            pct_dmr = round((sla_c['dmr'] / sla_c['dmr_target']) * 100) if sla_c['dmr_target'] > 0 else 0
 
             s_cnote = score_sla_slab(pct_cnote)
             s_pod = score_sla_slab(pct_pod)
@@ -1098,29 +1142,37 @@ def get_cs_kpi_dashboard_data(request):
         .annotate(first_pod=Min('ta_uploaded_at'))
         .values_list('ta_tripnumber', 'first_pod')
     )
-    closed_cust_ids = set(t.tr_enquirynumber.en_customername_id for t in closed_trips_list if t.tr_enquirynumber_id)
+    # DMR trips: from Trip Started stage onwards from the filtered trips
+    dmr_trips_list = list(
+        trips_qs.filter(
+            Q(tc_financestatus_id__in=[1, 2, 4, 7, 9]) | Q(id__in=all_invoiced_ids)
+        ).select_related('tr_enquirynumber', 'tr_enquirynumber__en_assignedto')
+    )
+    dmr_trips_count = len(dmr_trips_list)
+    dmr_cust_ids = set(t.tr_enquirynumber.en_customername_id for t in dmr_trips_list if t.tr_enquirynumber_id)
     dmr_by_cust = defaultdict(list)
-    if closed_cust_ids:
-        for d in DmrInfo.objects.filter(dmr_customer_id__in=closed_cust_ids).values('dmr_customer_id', 'dmr_sent_at'):
+    if dmr_cust_ids:
+        for d in DmrInfo.objects.filter(dmr_customer_id__in=dmr_cust_ids).values('dmr_customer_id', 'dmr_sent_at'):
             if d['dmr_sent_at']:
                 dmr_by_cust[d['dmr_customer_id']].append(d['dmr_sent_at'])
 
     local_tz = timezone.get_current_timezone()
     now_sla_dt = timezone.localtime(timezone.now(), local_tz)
+    closed_ts_map = get_trip_closed_timestamps(closed_trips_list)
     pod_target_due = 0
     pod_within_6h = 0
     rfi_target_due = 0
     rfi_within_3d = 0
     dmr_target_due = 0
     dmr_before_10am = 0
-    closed_user_stats = defaultdict(lambda: {'closed': 0, 'pod': 0, 'rfi': 0, 'dmr': 0})
+    closed_user_stats = defaultdict(lambda: {'closed': 0, 'pod': 0, 'rfi': 0, 'dmr_trips': 0, 'dmr': 0})
 
     for t in closed_trips_list:
         rep_user = t.tr_enquirynumber.en_assignedto if t.tr_enquirynumber_id else None
         uname = (rep_user.first_name or rep_user.username) if rep_user else 'Unassigned'
         closed_user_stats[uname]['closed'] += 1
 
-        close_dt = t.tr_unloading_time or t.tr_reporteddate_delivery or t.tr_reporteddate or t.tr_updated_at
+        close_dt = closed_ts_map.get(str(t.id))
         if close_dt and timezone.is_naive(close_dt):
             close_dt = timezone.make_aware(close_dt, local_tz)
 
@@ -1155,19 +1207,36 @@ def get_cs_kpi_dashboard_data(request):
         elif close_dt and now_sla_dt > (close_dt + timedelta(days=3)):
             rfi_target_due += 1
 
-        # 3. DMR sent before next day 10:00 AM after trip closure (Count in Target if met OR if 10:00 AM deadline crossed)
-        if close_dt and t.tr_enquirynumber_id:
+    # 3. DMR sent before next day 10:00 AM (from Trip Started stage onwards)
+    for t in dmr_trips_list:
+        rep_user = t.tr_enquirynumber.en_assignedto if t.tr_enquirynumber_id else None
+        uname = (rep_user.first_name or rep_user.username) if rep_user else 'Unassigned'
+        closed_user_stats[uname]['dmr_trips'] += 1
+
+        dmr_ref_dt = (
+            t.tr_unloading_time
+            or t.tr_reporteddate_delivery
+            or t.tr_reporteddate
+            or t.tr_departeddate
+            or t.tr_loading_time
+            or t.tr_created_at
+            or t.tr_updated_at
+        )
+        if dmr_ref_dt and timezone.is_naive(dmr_ref_dt):
+            dmr_ref_dt = timezone.make_aware(dmr_ref_dt, local_tz)
+
+        if dmr_ref_dt and t.tr_enquirynumber_id:
             cid = t.tr_enquirynumber.en_customername_id
-            local_close = timezone.localtime(close_dt, local_tz)
+            local_ref = timezone.localtime(dmr_ref_dt, local_tz)
             deadline = timezone.make_aware(
-                datetime.combine(local_close.date() + timedelta(days=1), time(10, 0)),
+                datetime.combine(local_ref.date() + timedelta(days=1), time(10, 0)),
                 local_tz
             )
             dmr_met = False
             for sent_dt in dmr_by_cust.get(cid, []):
                 if timezone.is_naive(sent_dt):
                     sent_dt = timezone.make_aware(sent_dt, local_tz)
-                if close_dt <= sent_dt <= deadline:
+                if dmr_ref_dt <= sent_dt <= deadline:
                     dmr_met = True
                     break
             if dmr_met:
@@ -1183,13 +1252,14 @@ def get_cs_kpi_dashboard_data(request):
     for uname in sorted(closed_user_stats.keys()):
         st = closed_user_stats[uname]
         c_cnt = st['closed']
+        dt_cnt = st['dmr_trips']
         pod_user_breakdown.append({'user': uname, 'target': c_cnt, 'actual': st['pod'], 'pct': f"{round((st['pod'] / c_cnt) * 100) if c_cnt > 0 else 0}%"})
         rfi_user_breakdown.append({'user': uname, 'target': c_cnt, 'actual': st['rfi'], 'pct': f"{round((st['rfi'] / c_cnt) * 100) if c_cnt > 0 else 0}%"})
-        dmr_user_breakdown.append({'user': uname, 'target': c_cnt, 'actual': st['dmr'], 'pct': f"{round((st['dmr'] / c_cnt) * 100) if c_cnt > 0 else 0}%"})
+        dmr_user_breakdown.append({'user': uname, 'target': dt_cnt, 'actual': st['dmr'], 'pct': f"{round((st['dmr'] / dt_cnt) * 100) if dt_cnt > 0 else 0}%"})
 
-    pod_sla_pct = round((pod_within_6h / pod_target_due) * 100) if pod_target_due > 0 else (100 if closed_trips_count > 0 else 0)
-    rfi_sla_pct = round((rfi_within_3d / rfi_target_due) * 100) if rfi_target_due > 0 else (100 if closed_trips_count > 0 else 0)
-    dmr_pct = round((dmr_before_10am / dmr_target_due) * 100) if dmr_target_due > 0 else (100 if closed_trips_count > 0 else 0)
+    pod_sla_pct = round((pod_within_6h / pod_target_due) * 100) if pod_target_due > 0 else 0
+    rfi_sla_pct = round((rfi_within_3d / rfi_target_due) * 100) if rfi_target_due > 0 else 0
+    dmr_pct = round((dmr_before_10am / dmr_target_due) * 100) if dmr_target_due > 0 else 0
 
     kpi_summary_table = {
         'cnote_vs_allotted': {

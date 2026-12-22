@@ -201,6 +201,23 @@ def get_ops_dashboard_data(request):
             ).distinct()
         return qs
 
+    def filter_enquiries_by_req_date(start_d, end_d):
+        qs = EnquirynoteInfo.objects.filter(
+            Q(en_pickupdatetime__date__gte=start_d, en_pickupdatetime__date__lte=end_d) |
+            Q(en_pickupdatetime__isnull=True, en_requested_arrival_time__date__gte=start_d, en_requested_arrival_time__date__lte=end_d)
+        )
+        if branch_id and branch_id != 'all':
+            b_q = Q(en_assignedto_id__in=branch_user_ids)
+            if branch_code:
+                b_q |= Q(en_enquirynumber__icontains=branch_code)
+            qs = qs.filter(b_q)
+        if target_ops_id:
+            qs = qs.filter(
+                Q(vehicle_allotmentinfo__va_updated_by_id=target_ops_id) |
+                Q(en_assignedto_id=target_ops_id)
+            ).distinct()
+        return qs
+
     def filter_allots(enquiries_qs):
         qs = Vehicle_allotmentInfo.objects.filter(
             va_enquirynumber__in=enquiries_qs
@@ -611,53 +628,125 @@ def get_ops_dashboard_data(request):
         m_booking = p_booking
         m_placed = p_placed
 
-    # 1. BOOKING NOTE vs VEHICLE ALLOTTED (Direct Demanded vs Allotted)
-    bva_target = m_booking
-    if bva_target == 0 and m_placed > 0:
-        bva_target = m_placed
-    bva_actual = m_placed
+    # 1. BOOKING NOTE vs VEHICLE ALLOTTED (Target & Actual based on Enquiry Requested Date)
+    bva_base_enq = filter_enquiries_by_req_date(period_start, period_end)
+    if trip_type == 'local':
+        bva_enquiries = bva_base_enq.filter(en_trip_type_id=1)
+    elif trip_type == 'outstation':
+        bva_enquiries = bva_base_enq.filter(en_trip_type_id=2)
+    else:
+        bva_enquiries = bva_base_enq
+    bva_allots = filter_allots(bva_enquiries)
+
+    bva_booking = Enquirynotevehicle.objects.filter(
+        env_enquirynumber__in=bva_enquiries
+    ).aggregate(total=Sum('env_quantity'))['total']
+    if bva_booking is None or bva_booking == 0:
+        bva_booking = bva_enquiries.count()
+    bva_actual = bva_allots.count()
+    bva_target = bva_actual if (bva_booking == 0 and bva_actual > 0) else bva_booking
     bva_unable = max(bva_target - bva_actual, 0)
     bva_pct = round((bva_actual / bva_target) * 100) if bva_target > 0 else 0
 
-    # Detailed list of Unable-to-Place Enquiries for dashboard display & modal
+    # Detailed list of Enquiries for Booking vs Allotted modal (Past / Present / Future split-up)
+    future_created_enq = m_enquiries.filter(
+        Q(en_pickupdatetime__date__gt=today_dt) |
+        Q(en_pickupdatetime__isnull=True, en_requested_arrival_time__date__gt=today_dt)
+    )
+    modal_enq_qs = (bva_enquiries | future_created_enq).distinct()
+    modal_allots_qs = filter_allots(modal_enq_qs)
+
     p_enq_qty_map = dict(
-        Enquirynotevehicle.objects.filter(env_enquirynumber__in=m_enquiries)
+        Enquirynotevehicle.objects.filter(env_enquirynumber__in=modal_enq_qs)
         .values('env_enquirynumber_id')
         .annotate(total=Sum('env_quantity'))
         .values_list('env_enquirynumber_id', 'total')
     )
     p_va_cnt_map = dict(
-        m_allots.values('va_enquirynumber_id')
+        modal_allots_qs.values('va_enquirynumber_id')
         .annotate(cnt=Count('id'))
         .values_list('va_enquirynumber_id', 'cnt')
     )
-    unplaced_enquiries = []
-    for e in m_enquiries.exclude(en_status_id__in=[5, 8, 9, 10]).select_related(
-        'en_customername', 'en_status', 'en_assignedto', 'en_fromlocaion', 'en_tolocation'
-    ).order_by('-en_created_at'):
-        dem_q = p_enq_qty_map.get(e.id) or 0
-        plc_q = p_va_cnt_map.get(e.id) or 0
-        if dem_q > plc_q:
-            cust_name = e.en_customername.cu_name if e.en_customername else (e.en_customer_new_name or 'N/A')
-            from_loc = e.en_fromlocaion.place_name if e.en_fromlocaion else '-'
-            to_loc = e.en_tolocation.place_name if e.en_tolocation else '-'
-            assigned_name = (e.en_assignedto.get_full_name() or e.en_assignedto.username) if e.en_assignedto else 'Unassigned'
-            created_str = timezone.localtime(e.en_created_at, local_tz).strftime('%d-%m-%Y %H:%M') if e.en_created_at else '-'
-            unplaced_enquiries.append({
-                'enquiry_no': e.en_enquirynumber or f'ENQ-{e.id}',
-                'customer': cust_name,
-                'route': f"{from_loc} -> {to_loc}",
-                'demanded': dem_q,
-                'placed': plc_q,
-                'pending': dem_q - plc_q,
-                'status': e.en_status.status_title if e.en_status else 'Open',
-                'assigned_to': assigned_name,
-                'created_at': created_str,
-            })
+    cancelled_va_qs = Vehicle_allotmentInfo.objects.filter(
+        va_enquirynumber__in=modal_enq_qs,
+        va_status_id=4
+    )
+    if target_ops_id:
+        cancelled_va_qs = cancelled_va_qs.filter(va_updated_by_id=target_ops_id)
+    p_va_canc_map = dict(
+        cancelled_va_qs.values('va_enquirynumber_id')
+        .annotate(cnt=Count('id'))
+        .values_list('va_enquirynumber_id', 'cnt')
+    )
+    bva_canc_qs = Vehicle_allotmentInfo.objects.filter(
+        va_enquirynumber__in=bva_enquiries,
+        va_status_id=4
+    )
+    if target_ops_id:
+        bva_canc_qs = bva_canc_qs.filter(va_updated_by_id=target_ops_id)
+    bva_cancelled_count = bva_canc_qs.count()
 
-    # 2. ONTIME PLACEMENT (VEH REQ. vs VEH PLACED - Count of enquiries where vehicle was allotted <= requested date & time)
-    otp_enq_tot = set()
-    otp_enq_ok = set()
+    unplaced_enquiries = []
+    booking_enquiries = []
+    bva_split_counts = {'past': 0, 'present': 0, 'future': 0}
+    unplaced_split_counts = {'past': 0, 'present': 0, 'future': 0}
+    customer_cancelled_count = 0
+
+    for e in modal_enq_qs.select_related(
+        'en_customername', 'en_status', 'en_assignedto', 'en_fromlocaion', 'en_tolocation'
+    ).order_by('-en_pickupdatetime', '-en_created_at'):
+        dem_q = p_enq_qty_map.get(e.id) or 1
+        plc_q = p_va_cnt_map.get(e.id) or 0
+        canc_q = p_va_canc_map.get(e.id) or 0
+        pend_q = max(dem_q - plc_q - canc_q, 0)
+        cust_name = e.en_customername.cu_name if e.en_customername else (e.en_customer_new_name or 'N/A')
+        from_loc = e.en_fromlocaion.place_name if e.en_fromlocaion else '-'
+        to_loc = e.en_tolocation.place_name if e.en_tolocation else '-'
+        assigned_name = (e.en_assignedto.get_full_name() or e.en_assignedto.username) if e.en_assignedto else 'Unassigned'
+        created_str = timezone.localtime(e.en_created_at, local_tz).strftime('%d-%m-%Y %H:%M') if e.en_created_at else '-'
+        req_dt_raw = e.en_pickupdatetime or e.en_requested_arrival_time
+        if req_dt_raw:
+            req_dt_loc = timezone.localtime(req_dt_raw, local_tz) if timezone.is_aware(req_dt_raw) else req_dt_raw
+            req_date_only = req_dt_loc.date()
+            req_date_str = req_dt_loc.strftime('%d-%m-%Y %H:%M')
+        else:
+            req_date_only = today_dt
+            req_date_str = '-'
+
+        if req_date_only < today_dt:
+            t_bucket = 'past'
+        elif req_date_only == today_dt:
+            t_bucket = 'present'
+        else:
+            t_bucket = 'future'
+        bva_split_counts[t_bucket] += 1
+
+        row_obj = {
+            'enquiry_no': e.en_enquirynumber or f'ENQ-{e.id}',
+            'customer': cust_name,
+            'route': f"{from_loc} -> {to_loc}",
+            'demanded': dem_q,
+            'placed': plc_q,
+            'cancelled': canc_q,
+            'pending': pend_q,
+            'status': e.en_status.status_title if e.en_status else 'Open',
+            'assigned_to': assigned_name,
+            'created_at': created_str,
+            'req_date': req_date_str,
+            'time_bucket': t_bucket,
+        }
+        booking_enquiries.append(row_obj)
+        if e.en_status_id in (8, 9, 10):
+            if pend_q > 0:
+                customer_cancelled_count += pend_q
+        elif pend_q > 0 and e.en_status_id != 5:
+            unplaced_split_counts[t_bucket] += pend_q
+            if t_bucket != 'future':
+                unplaced_enquiries.append(row_obj)
+
+    # 2. ONTIME PLACEMENT (VEH REQ. vs VEH PLACED - Count of allotted vehicles placed <= requested date & time)
+    otp_target = 0
+    otp_actual = 0
     for a in m_allots.select_related('va_enquirynumber'):
         enq = a.va_enquirynumber
         if not enq:
@@ -666,11 +755,9 @@ def get_ops_dashboard_data(request):
         if req_dt and a.va_created_at:
             va_dt = timezone.make_aware(a.va_created_at, local_tz) if timezone.is_naive(a.va_created_at) else a.va_created_at
             r_dt = timezone.make_aware(req_dt, local_tz) if timezone.is_naive(req_dt) else req_dt
-            otp_enq_tot.add(enq.id)
+            otp_target += 1
             if va_dt <= r_dt:
-                otp_enq_ok.add(enq.id)
-    otp_target = len(otp_enq_tot)
-    otp_actual = len(otp_enq_ok)
+                otp_actual += 1
     otp_pct = round((otp_actual / otp_target) * 100) if otp_target > 0 else 0
 
     # 3. DEPARTURE vs ARRIVAL (On-time/Delay) - Pending logic update (N/A)
@@ -719,6 +806,68 @@ def get_ops_dashboard_data(request):
                 if (b_created - close_dt) <= timedelta(days=3):
                     vbs_actual += 1
     vbs_pct = round((vbs_actual / vbs_target) * 100) if vbs_target > 0 else (100 if vbs_closed_cnt > 0 else 0)
+
+    def calc_top4_splitup(tt_id_val):
+        s_bva_enq = bva_base_enq.filter(en_trip_type_id=tt_id_val)
+        s_bva_allots = filter_allots(s_bva_enq)
+        s_enq = p_enquiries.filter(en_trip_type_id=tt_id_val)
+        s_allots = p_allots.filter(va_enquirynumber__en_trip_type_id=tt_id_val)
+        s_booking = Enquirynotevehicle.objects.filter(env_enquirynumber__in=s_bva_enq).aggregate(total=Sum('env_quantity'))['total']
+        if s_booking is None or s_booking == 0:
+            s_booking = s_bva_enq.count()
+        s_placed = s_bva_allots.count()
+        s_bva_target = s_placed if (s_booking == 0 and s_placed > 0) else s_booking
+        s_bva_pct = round((s_placed / s_bva_target) * 100) if s_bva_target > 0 else 0
+
+        s_otp_target, s_otp_actual = 0, 0
+        for a in s_allots.select_related('va_enquirynumber'):
+            enq = a.va_enquirynumber
+            if not enq:
+                continue
+            req_dt = enq.en_pickupdatetime or enq.en_requested_arrival_time
+            if req_dt and a.va_created_at:
+                va_dt = timezone.make_aware(a.va_created_at, local_tz) if timezone.is_naive(a.va_created_at) else a.va_created_at
+                r_dt = timezone.make_aware(req_dt, local_tz) if timezone.is_naive(req_dt) else req_dt
+                s_otp_target += 1
+                if va_dt <= r_dt:
+                    s_otp_actual += 1
+        s_otp_pct = round((s_otp_actual / s_otp_target) * 100) if s_otp_target > 0 else 0
+
+        s_trips = TripdetailInfo.objects.filter(tr_enquirynumber__in=s_enq, tr_vehiclesource_id__in=[2, 3]).distinct()
+        s_vbs_closed, s_vbs_target, s_vbs_actual = 0, 0, 0
+        for t in s_trips:
+            close_dt = t.tr_unloading_time or t.tr_reporteddate_delivery or t.tr_reporteddate
+            if not close_dt:
+                continue
+            if timezone.is_naive(close_dt):
+                close_dt = timezone.make_aware(close_dt, local_tz)
+            s_vbs_closed += 1
+            if now_ops_dt > (close_dt + timedelta(days=3)):
+                s_vbs_target += 1
+            bill_pair = mb_map.get(str(t.id)) if t.tr_vehiclesource_id == 3 else ab_map.get(t.tr_tripnumber)
+            if bill_pair:
+                b_date, b_created = bill_pair
+                if b_date:
+                    if (b_date - timezone.localtime(close_dt, local_tz).date()) <= timedelta(days=3):
+                        s_vbs_actual += 1
+                elif b_created:
+                    if timezone.is_naive(b_created):
+                        b_created = timezone.make_aware(b_created, local_tz)
+                    if (b_created - close_dt) <= timedelta(days=3):
+                        s_vbs_actual += 1
+        s_vbs_pct = round((s_vbs_actual / s_vbs_target) * 100) if s_vbs_target > 0 else (100 if s_vbs_closed > 0 else 0)
+
+        return {
+            'booking_vs_allotted': {'target': s_bva_target, 'actual': s_placed, 'pct': f"{s_bva_pct}%"},
+            'ontime_placement': {'target': s_otp_target, 'actual': s_otp_actual, 'pct': f"{s_otp_pct}%"},
+            'departure_arrival': {'target': 'N/A', 'actual': 'N/A', 'pct': 'N/A', 'is_na': True},
+            'vendor_bill': {'target': s_vbs_target, 'actual': s_vbs_actual, 'pct': f"{s_vbs_pct}%"},
+        }
+
+    top4_splitup = {
+        'local': calc_top4_splitup(1),
+        'outstation': calc_top4_splitup(2),
+    }
 
     # 5-8. OWN & ATTC VEHICLE UTILIZATION (KM >= 2375 Vehicle Count & Working-Days/Trips Index)
     working_days = sum(
@@ -857,7 +1006,13 @@ def get_ops_dashboard_data(request):
             'actual': bva_actual,
             'pct': f"{bva_pct}%",
             'weightage': '25%',
-            'unplaced_enquiries': unplaced_enquiries
+            'unplaced_enquiries': unplaced_enquiries,
+            'booking_enquiries': booking_enquiries,
+            'split_counts': bva_split_counts,
+            'unplaced_split_counts': unplaced_split_counts,
+            'unable_to_place_count': unplaced_split_counts['past'] + unplaced_split_counts['present'] + unplaced_split_counts['future'],
+            'cancelled_count': bva_cancelled_count,
+            'customer_cancelled_count': customer_cancelled_count
         },
         'ontime_placement': {
             'sla': 'Allotted <= Req. Date/Time',
@@ -884,7 +1039,8 @@ def get_ops_dashboard_data(request):
         'own_util_km': own_km_util,
         'own_util_trip_idx': own_idx_util,
         'attc_util_km': attc_km_util,
-        'attc_util_trip_idx': attc_idx_util
+        'attc_util_trip_idx': attc_idx_util,
+        'splitup': top4_splitup
     }
 
     period_hdr = f"Selected Period ({period_start.strftime('%d %b')} - {period_end.strftime('%d %b %Y')})"

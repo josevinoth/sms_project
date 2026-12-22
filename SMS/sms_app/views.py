@@ -185,6 +185,12 @@ from .sub_views.driver_expense_view import driver_expense_add,driver_expense_lis
 from .sub_views.driver_master_view import driver_add,driver_list,driver_delete,get_employee_driver_details,driver_autocomplete
 from .sub_views.driver_expense_view import driver_expense_add,driver_expense_list,driver_expense_delete,filter_trips_by_date
 from .sub_views.driver_salary_view import driver_salary_add, driver_salary_list, driver_salary_delete, get_driver_salary_details
+from .sub_views.driver_log_sheet_view import (
+    driver_log_sheet_list,
+    driver_log_sheet_add,
+    driver_log_sheet_delete,
+    get_driver_calendar_logs,
+)
 from .sub_views.dmr_report_view import get_dmr_email_details
 from .sub_views.maintenance_view import maintenance_add,maintenance_delete,maintenance_edit,maintenance_list,fetch_vehicle_details,fetch_filtered_vehicles,maintenance_pdf,manager_approval_list,manager_approve,finance_approval_list,finance_approve
 from .sub_views.stock_maintenance_view import stock_maintenance_list, stock_maintenance_add, stock_maintenance_add_for_vendor, stock_maintenance_edit, stock_maintenance_delete, get_part_details
