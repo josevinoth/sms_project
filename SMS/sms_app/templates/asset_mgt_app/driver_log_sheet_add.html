@@ -1,0 +1,598 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% block title %}Driver Log Sheet{% endblock %}
+{% block content %}
+
+<style>
+    .driver-log-modern .legacy-form-card {
+        padding: 0 !important;
+        overflow: hidden;
+    }
+
+    .driver-log-modern .form-grid-body {
+        padding: 1.25rem 1.5rem;
+    }
+
+    .driver-log-modern .form-control,
+    .driver-log-modern .custom-select {
+        background: var(--input-bg, #ffffff) !important;
+        border: 1.5px solid var(--input-border, #cbd5e1) !important;
+        border-radius: 8px !important;
+        color: var(--text-main, #1e293b) !important;
+        font-weight: 600;
+        min-height: 38px;
+    }
+
+    .driver-log-modern .form-label-modern {
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted, #64748b);
+        margin-bottom: 0.35rem;
+        display: block;
+    }
+
+    .driver-log-modern .form-section-title {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--accent-blue, #0284c7);
+        margin-bottom: 1rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 2px solid var(--border-color, #e2e8f0);
+    }
+
+    .legend-dot {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        vertical-align: middle;
+        margin-right: 4px;
+    }
+
+    .driver-cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 8px;
+    }
+
+    .driver-cal-weekday {
+        text-align: center;
+        font-weight: 700;
+        font-size: 0.82rem;
+        padding: 8px 0;
+        background-color: rgba(31, 78, 120, 0.1);
+        border-radius: 8px;
+        color: var(--text-main, #1f4e78);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .driver-cal-cell {
+        min-height: 78px;
+        border: 1.5px solid var(--border-color, #dee2e6);
+        border-radius: 10px;
+        padding: 6px 8px;
+        background-color: var(--input-bg, #ffffff);
+        cursor: pointer;
+        transition: all 0.15s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .driver-cal-cell.empty {
+        background-color: transparent;
+        border: none;
+        cursor: default;
+    }
+
+    .driver-cal-cell:not(.empty):hover {
+        border-color: #0284c7;
+        box-shadow: 0 4px 10px rgba(2, 132, 199, 0.18);
+        transform: translateY(-2px);
+    }
+
+    .driver-cal-cell.selected-day {
+        border: 2.5px solid #0284c7 !important;
+        box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25);
+    }
+
+    .driver-cal-cell.today-day .cal-day-num {
+        color: #0284c7;
+        text-decoration: underline;
+    }
+
+    .driver-cal-cell.status-present {
+        background-color: rgba(40, 167, 69, 0.12);
+        border-color: #28a745;
+    }
+
+    .driver-cal-cell.status-absent {
+        background-color: rgba(220, 53, 69, 0.12);
+        border-color: #dc3545;
+    }
+
+    .driver-cal-cell.status-halfday {
+        background-color: rgba(255, 193, 7, 0.16);
+        border-color: #f59e0b;
+    }
+
+    .cal-day-num {
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: var(--text-main, #343a40);
+    }
+
+    .cal-day-body {
+        text-align: center;
+    }
+
+    .cal-status-text {
+        font-size: 0.72rem;
+    }
+
+    .cal-badge {
+        font-size: 0.72rem;
+        padding: 3px 7px;
+        border-radius: 6px;
+    }
+
+    .cal-veh-text {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--accent-blue, #1f4e78);
+        margin-top: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+</style>
+
+<div class="container-fluid px-3 py-3 driver-log-modern">
+
+    <!-- Top Modern Header -->
+    <div class="modern-card legacy-form-card mb-3">
+        <div class="modern-header d-flex align-items-center justify-content-between flex-wrap" style="gap: 10px;">
+            <div class="d-flex align-items-center">
+                <i class="fas fa-calendar-check fa-lg text-info mr-2"></i>
+                <h2 class="mb-0 text-white font-weight-bold" style="font-size: 1.3rem;">Driver Log Sheet</h2>
+            </div>
+            <a href="{% url 'driver_log_sheet_list' %}" class="btn-modern btn-highlight-cyan m-0 py-2 px-3" style="text-decoration: none;">
+                <i class="fas fa-arrow-left mr-1"></i> Back to List
+            </a>
+        </div>
+
+        <div class="form-grid-body">
+            {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert" style="border-radius: 10px;">
+                    {{ message }}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if selected_driver %}
+            <!-- Driver Summary Bar (when opened from Driver List) -->
+            <input type="hidden" id="select_driver_master" value="{{ selected_driver.id }}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 12px;">
+                <div class="d-flex flex-wrap align-items-center" style="gap: 10px;">
+                    <span class="badge badge-primary px-3 py-2" style="font-size: 0.95rem; border-radius: 8px;">
+                        <i class="fas fa-user mr-1"></i> Driver: <strong>{{ selected_driver.dm_name }}</strong>
+                    </span>
+                    <span class="badge badge-info px-3 py-2" style="font-size: 0.9rem; border-radius: 8px;">
+                        <i class="fas fa-id-badge mr-1"></i> Driver ID: <strong id="badge_driver_code">{{ selected_driver.dm_id|default:"N/A" }}</strong>
+                    </span>
+                    <span class="badge badge-secondary px-3 py-2" style="font-size: 0.9rem; border-radius: 8px;">
+                        <i class="fas fa-phone mr-1"></i> Mobile: <strong id="badge_driver_mobile">{{ selected_driver.dm_drivernumber|default:"N/A" }}</strong>
+                    </span>
+                </div>
+                <span class="text-muted" style="font-size: 0.85rem;">
+                    <i class="fas fa-info-circle mr-1"></i> Select a date on the calendar below to log or update progress.
+                </span>
+            </div>
+            {% else %}
+            <!-- Fallback Driver Selector (only if opened without a driver) -->
+            <div class="form-section-title">
+                <i class="fas fa-user mr-1"></i> Select Driver (from Driver Master)
+            </div>
+            <div class="row align-items-center mb-2">
+                <div class="col-md-6">
+                    <label class="form-label-modern">Driver Name</label>
+                    <select id="select_driver_master" class="form-control">
+                        <option value="">-- Select Driver Name --</option>
+                        {% for d in drivers %}
+                        <option value="{{ d.id }}"
+                                data-name="{{ d.dm_name }}"
+                                data-code="{{ d.dm_id|default:'' }}">
+                            {{ d.dm_name }}{% if d.dm_id %} ({{ d.dm_id }}){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6 mt-3 mt-md-0" id="driver_info_badge" style="display: none;">
+                    <label class="form-label-modern">Driver Details</label>
+                    <div class="d-flex flex-wrap align-items-center" style="gap: 10px;">
+                        <span class="badge badge-info px-3 py-2" style="font-size: 0.88rem; border-radius: 8px;">
+                            <i class="fas fa-id-badge mr-1"></i> Driver ID: <strong id="badge_driver_code">-</strong>
+                        </span>
+                        <span class="badge badge-secondary px-3 py-2" style="font-size: 0.88rem; border-radius: 8px;">
+                            <i class="fas fa-phone mr-1"></i> Mobile: <strong id="badge_driver_mobile">-</strong>
+                        </span>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- STEP 2: Driver Log Calendar -->
+    <div class="modern-card legacy-form-card mb-3" id="calendar_section" style="display: none;">
+        <div class="modern-header d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
+            <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                <i class="fas fa-calendar-alt fa-lg text-info"></i>
+                <h4 class="mb-0 text-white font-weight-bold" style="font-size: 1.1rem;">Driver Log Calendar</h4>
+                <span class="badge badge-light text-dark px-2 py-1" id="calendar_driver_title" style="border-radius: 6px;"></span>
+            </div>
+            <div class="d-flex align-items-center" style="gap: 8px;">
+                <button type="button" class="btn btn-sm btn-light" id="btn_prev_month" title="Previous Month" style="border-radius: 8px;">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <input type="month" id="calendar_month_picker" class="form-control form-control-sm" style="width: 155px; min-height: 32px;" value="{{ selected_month }}">
+                <button type="button" class="btn btn-sm btn-light" id="btn_next_month" title="Next Month" style="border-radius: 8px;">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+        <div class="form-grid-body">
+            <!-- Legend & Monthly Summary -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap: 10px;">
+                <div class="d-flex flex-wrap align-items-center" style="gap: 14px; font-size: 0.85rem;">
+                    <span><span class="legend-dot bg-success"></span> Present (<strong id="count_present">0</strong>)</span>
+                    <span><span class="legend-dot bg-danger"></span> Absent (<strong id="count_absent">0</strong>)</span>
+                    <span><span class="legend-dot bg-warning"></span> Halfday (<strong id="count_halfday">0</strong>)</span>
+                    <span><span class="legend-dot border bg-light"></span> Not Logged</span>
+                </div>
+                <small class="text-muted"><i class="fas fa-hand-pointer mr-1"></i>Click any date to enter or update that day's progress</small>
+            </div>
+
+            <!-- Calendar Grid -->
+            <div class="driver-cal-grid mb-2">
+                <div class="driver-cal-weekday">Sun</div>
+                <div class="driver-cal-weekday">Mon</div>
+                <div class="driver-cal-weekday">Tue</div>
+                <div class="driver-cal-weekday">Wed</div>
+                <div class="driver-cal-weekday">Thu</div>
+                <div class="driver-cal-weekday">Fri</div>
+                <div class="driver-cal-weekday">Sat</div>
+            </div>
+            <div class="driver-cal-grid" id="calendar_days_container"></div>
+        </div>
+    </div>
+
+    <!-- STEP 3: Driver Log Sheet Entry Table -->
+    <div class="modern-card legacy-form-card mb-3" id="log_entry_section" style="display: none;">
+        <form method="POST" action="{% if log_instance %}{% url 'driver_log_sheet_edit' log_instance.id %}{% else %}{% url 'driver_log_sheet_add' %}{% endif %}" id="driver_log_sheet_form">
+            {% csrf_token %}
+            <input type="hidden" name="dl_driver" id="form_dl_driver">
+            <input type="hidden" name="dl_date" id="form_dl_date">
+            <input type="hidden" name="submit_action" id="form_submit_action" value="save_continue">
+
+            <div class="modern-header d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
+                <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                    <i class="fas fa-clipboard-list fa-lg text-info"></i>
+                    <h4 class="mb-0 text-white font-weight-bold" style="font-size: 1.1rem;">Driver Log Sheet</h4>
+                </div>
+                <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                    <span class="text-white font-weight-bold" style="font-size: 0.9rem;">Date:</span>
+                    <span id="display_selected_date" class="badge badge-light text-dark px-3 py-1" style="font-size: 0.9rem; border-radius: 6px;">-</span>
+                    <span id="entry_mode_badge" class="badge badge-info px-2 py-1" style="border-radius: 6px;">New Entry</span>
+                </div>
+            </div>
+
+            <div class="form-grid-body">
+                <div class="table-responsive">
+                    <table class="table modern-table w-100 mb-3">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width: 7%;">Sr. No.</th>
+                                <th style="width: 22%;">Driver Name</th>
+                                <th style="width: 15%;">Driver ID</th>
+                                <th style="width: 18%;">Present / Absent / halfday</th>
+                                <th style="width: 19%;">Veh Type</th>
+                                <th style="width: 19%;">Veh Assigned</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="text-center align-middle font-weight-bold">1</td>
+                                <td class="align-middle">
+                                    <input type="text" name="dl_driver_name" id="form_dl_driver_name" class="form-control form-control-sm" readonly>
+                                </td>
+                                <td class="align-middle">
+                                    <input type="text" name="dl_driver_code" id="form_dl_driver_code" class="form-control form-control-sm" readonly>
+                                </td>
+                                <td class="align-middle">
+                                    <select name="dl_attendance" id="form_dl_attendance" class="form-control form-control-sm" required>
+                                        <option value="Present">Present</option>
+                                        <option value="Absent">Absent</option>
+                                        <option value="Halfday">Halfday</option>
+                                    </select>
+                                </td>
+                                <td class="align-middle">
+                                    <select name="dl_veh_type" id="form_dl_veh_type" class="form-control form-control-sm">
+                                        <option value="">-- Select Veh Type --</option>
+                                        {% for vt in vehicle_types %}
+                                        <option value="{{ vt.id }}">{{ vt.vt_vehicletype }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td class="align-middle">
+                                    <select name="dl_veh_assigned" id="form_dl_veh_assigned" class="form-control form-control-sm">
+                                        <option value="">-- Select Veh Assigned --</option>
+                                        {% for v in vehicles %}
+                                        <option value="{{ v.id }}" data-vehtype="{{ v.vm_vehicletype_id|default:'' }}">{{ v.vm_registrationnumber }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label-modern">Remarks</label>
+                    <input type="text" name="dl_remarks" id="form_dl_remarks" class="form-control form-control-sm" placeholder="Optional day progress / trip / remarks...">
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center pt-3" style="gap: 10px; border-top: 1px solid var(--border-color, #e2e8f0);">
+                    <a href="{% url 'driver_log_sheet_list' %}" class="btn btn-cancel" style="border-radius: 10px; text-decoration: none;">
+                        <i class="fas fa-times mr-1"></i> Cancel
+                    </a>
+                    <div class="d-flex flex-wrap" style="gap: 10px;">
+                        <button type="submit" class="btn btn-submit" style="border-radius: 10px;" onclick="document.getElementById('form_submit_action').value='save_continue';">
+                            <i class="fas fa-save mr-1"></i> Save &amp; Continue Calendar
+                        </button>
+                        <button type="submit" class="btn btn-primary" style="border-radius: 10px; font-weight: 600;" onclick="document.getElementById('form_submit_action').value='save_and_list';">
+                            <i class="fas fa-check mr-1"></i> Save &amp; Go to List
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<script>
+    $(document).ready(function () {
+        let currentLogsMap = {};
+        let selectedDate = "{{ selected_date_str }}";
+        let currentDriverData = null;
+
+        const allVehicleOptions = [];
+        $('#form_dl_veh_assigned option').each(function () {
+            if ($(this).val() !== '') {
+                allVehicleOptions.push({
+                    id: $(this).val(),
+                    text: $(this).text(),
+                    vehType: String($(this).data('vehtype') || '')
+                });
+            }
+        });
+
+        function populateVehiclesByType(vehTypeId, selectedVehId) {
+            const $vehSelect = $('#form_dl_veh_assigned');
+            $vehSelect.empty().append('<option value="">-- Select Veh Assigned --</option>');
+            allVehicleOptions.forEach(function (v) {
+                if (!vehTypeId || v.vehType === String(vehTypeId)) {
+                    const opt = $('<option></option>').val(v.id).text(v.text).attr('data-vehtype', v.vehType);
+                    $vehSelect.append(opt);
+                }
+            });
+            if (selectedVehId) {
+                $vehSelect.val(String(selectedVehId));
+            }
+        }
+
+        $('#form_dl_veh_type').on('change', function () {
+            const vtId = $(this).val();
+            const currentVeh = $('#form_dl_veh_assigned').val();
+            populateVehiclesByType(vtId, '');
+            if (currentVeh && $('#form_dl_veh_assigned option[value="' + currentVeh + '"]').length > 0) {
+                $('#form_dl_veh_assigned').val(currentVeh);
+            }
+        });
+
+        $('#form_dl_veh_assigned').on('change', function () {
+            const vtId = $(this).find('option:selected').data('vehtype');
+            if (vtId && !$('#form_dl_veh_type').val()) {
+                $('#form_dl_veh_type').val(String(vtId));
+            }
+        });
+
+        if ($('select#select_driver_master').length) {
+            $('#select_driver_master').select2({
+                placeholder: "-- Select Driver Name --",
+                allowClear: true,
+                width: '100%'
+            });
+        }
+
+        function formatDisplayDate(isoDate) {
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return parts[2] + '-' + parts[1] + '-' + parts[0];
+        }
+
+        function loadDriverCalendar() {
+            const driverId = $('#select_driver_master').val();
+            const monthVal = $('#calendar_month_picker').val();
+
+            if (!driverId) {
+                $('#driver_info_badge').hide();
+                $('#calendar_section').hide();
+                $('#log_entry_section').hide();
+                return;
+            }
+
+            $.ajax({
+                url: "{% url 'get_driver_calendar_logs' %}",
+                data: { driver_id: driverId, month: monthVal },
+                success: function (res) {
+                    currentDriverData = res.driver;
+                    currentLogsMap = res.logs || {};
+
+                    $('#badge_driver_code').text(res.driver.driver_code || 'N/A');
+                    $('#badge_driver_mobile').text(res.driver.mobile || 'N/A');
+                    $('#driver_info_badge').show();
+                    $('#calendar_driver_title').text(res.driver.name + (res.driver.driver_code ? ' (' + res.driver.driver_code + ')' : ''));
+
+                    $('#calendar_section').show();
+                    renderCalendarGrid(res.year, res.month);
+
+                    if (selectedDate) {
+                        const selParts = selectedDate.split('-');
+                        if (parseInt(selParts[0], 10) === res.year && parseInt(selParts[1], 10) === res.month) {
+                            selectCalendarDate(selectedDate);
+                        } else {
+                            $('#log_entry_section').hide();
+                        }
+                    } else {
+                        $('#log_entry_section').hide();
+                    }
+                }
+            });
+        }
+
+        function renderCalendarGrid(year, month) {
+            const container = $('#calendar_days_container');
+            container.empty();
+
+            const firstDay = new Date(year, month - 1, 1).getDay();
+            const daysInMonth = new Date(year, month, 0).getDate();
+
+            let countPresent = 0, countAbsent = 0, countHalfday = 0;
+
+            for (let i = 0; i < firstDay; i++) {
+                container.append('<div class="driver-cal-cell empty"></div>');
+            }
+
+            const todayObj = new Date();
+            const todayIso = todayObj.getFullYear() + '-' +
+                String(todayObj.getMonth() + 1).padStart(2, '0') + '-' +
+                String(todayObj.getDate()).padStart(2, '0');
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateIso = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+                const log = currentLogsMap[dateIso];
+
+                let statusClass = '';
+                let statusBadge = '<span class="cal-status-text text-muted">Click to log</span>';
+
+                if (log) {
+                    if (log.attendance === 'Present') {
+                        statusClass = 'status-present';
+                        countPresent++;
+                        statusBadge = '<span class="badge badge-success cal-badge">Present</span>';
+                    } else if (log.attendance === 'Absent') {
+                        statusClass = 'status-absent';
+                        countAbsent++;
+                        statusBadge = '<span class="badge badge-danger cal-badge">Absent</span>';
+                    } else {
+                        statusClass = 'status-halfday';
+                        countHalfday++;
+                        statusBadge = '<span class="badge badge-warning cal-badge">Halfday</span>';
+                    }
+                    if (log.veh_assigned_reg) {
+                        statusBadge += '<div class="cal-veh-text">' + log.veh_assigned_reg + '</div>';
+                    }
+                }
+
+                const isSelected = (selectedDate === dateIso) ? ' selected-day' : '';
+                const isToday = (todayIso === dateIso) ? ' today-day' : '';
+
+                const cell = $(
+                    '<div class="driver-cal-cell ' + statusClass + isSelected + isToday + '" data-date="' + dateIso + '">' +
+                        '<div class="cal-day-num">' + day + '</div>' +
+                        '<div class="cal-day-body">' + statusBadge + '</div>' +
+                    '</div>'
+                );
+
+                cell.on('click', function () {
+                    selectCalendarDate(dateIso);
+                });
+
+                container.append(cell);
+            }
+
+            $('#count_present').text(countPresent);
+            $('#count_absent').text(countAbsent);
+            $('#count_halfday').text(countHalfday);
+        }
+
+        function selectCalendarDate(dateIso) {
+            selectedDate = dateIso;
+            $('.driver-cal-cell').removeClass('selected-day');
+            $('.driver-cal-cell[data-date="' + dateIso + '"]').addClass('selected-day');
+
+            $('#form_dl_driver').val(currentDriverData.id);
+            $('#form_dl_date').val(dateIso);
+            $('#form_dl_driver_name').val(currentDriverData.name);
+            $('#form_dl_driver_code').val(currentDriverData.driver_code || '');
+            $('#display_selected_date').text(formatDisplayDate(dateIso));
+
+            const existing = currentLogsMap[dateIso];
+            if (existing) {
+                $('#entry_mode_badge').text('Updating Existing Log').removeClass('badge-info').addClass('badge-warning');
+                $('#form_dl_attendance').val(existing.attendance || 'Present');
+                $('#form_dl_veh_type').val(existing.veh_type_id ? String(existing.veh_type_id) : '');
+                populateVehiclesByType(existing.veh_type_id || '', existing.veh_assigned_id || '');
+                $('#form_dl_remarks').val(existing.remarks || '');
+            } else {
+                $('#entry_mode_badge').text('New Entry').removeClass('badge-warning').addClass('badge-info');
+                $('#form_dl_attendance').val('Present');
+                $('#form_dl_veh_type').val('');
+                populateVehiclesByType('', '');
+                $('#form_dl_remarks').val('');
+            }
+
+            $('#log_entry_section').slideDown(150);
+            $('html, body').animate({
+                scrollTop: $('#log_entry_section').offset().top - 20
+            }, 250);
+        }
+
+        function shiftMonth(delta) {
+            const val = $('#calendar_month_picker').val();
+            if (!val) return;
+            const parts = val.split('-');
+            const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1 + delta, 1);
+            const nextVal = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+            $('#calendar_month_picker').val(nextVal).trigger('change');
+        }
+
+        $('#select_driver_master').on('change', function () {
+            selectedDate = '';
+            loadDriverCalendar();
+        });
+
+        $('#calendar_month_picker').on('change', function () {
+            loadDriverCalendar();
+        });
+
+        $('#btn_prev_month').on('click', function () { shiftMonth(-1); });
+        $('#btn_next_month').on('click', function () { shiftMonth(1); });
+
+        if ($('#select_driver_master').val()) {
+            loadDriverCalendar();
+        }
+    });
+</script>
+
+{% endblock content %}

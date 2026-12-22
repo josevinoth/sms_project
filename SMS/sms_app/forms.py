@@ -156,3 +156,4 @@ from .sub_forms.prime_customer_master_form import PrimeCustomerMasterForm
 from .sub_forms.prime_vendor_master_form import PrimeVendorMasterForm
 from .sub_forms.new_customer_master_form import NewCustomerMasterForm
 from .sub_forms.sales_return_invoice_form import SalesReturnInvoiceForm
+from .sub_forms.driver_log_sheet_form import DriverLogSheetForm

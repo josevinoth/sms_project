@@ -214,7 +214,13 @@ def storage_list(request):
         if filtered_branches.exists():
             branches_qs = filtered_branches
 
-    selected_branch_id = (first_goods.wh_branch_id if first_goods and first_goods.wh_branch_id else (gatein_obj.gatein_branch_id if gatein_obj else ''))
+    selected_branch_id = (
+        first_goods.wh_branch_id if first_goods and first_goods.wh_branch_id else (
+            getattr(gatein_obj, 'gatein_branch_id', None)
+            or (getattr(gatein_obj.gatein_truck_number_n, 'pregatein_branch_id', None) if gatein_obj and getattr(gatein_obj, 'gatein_truck_number_n', None) else '')
+            if gatein_obj else ''
+        )
+    )
     if user_branch and not is_admin_or_super and branches_qs.count() == 1:
         selected_branch_id = branches_qs.first().id
     selected_unit_id = first_goods.wh_unit_id if first_goods and first_goods.wh_unit_id else ''

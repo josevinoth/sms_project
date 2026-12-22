@@ -53,7 +53,7 @@ from .sub_views.password_reset_request_view import (
 )
 from .sub_views.wh_job_add_view import wh_job_add,wh_job_list,wh_job_delete, wh_job_list_ajax
 from .sub_views.gatein_add_view import gatein_add,gateout_update,gatein_list,gatein_delete,load_pre_gate_in,get_queryset,load_pre_gate_in_truck_details,get_shippers,get_consignees,gatein_pdf,gatein_pdf_download,gatein_upload_attachment,gatein_delete_attachment, gatein_list_ajax
-from .sub_views.loadingbay_add_view import loadingbay_add,load_currency_value
+from .sub_views.loadingbay_add_view import loadingbay_add,load_currency_value,loadingbay_new_job_same_truck
 from .sub_views.enquirynote_add_view import enquirynote_add,enquirynote_list,enquirynote_delete,consignment_note_connect,get_customer_details,enquirynote_nav,fetch_enquiry_locations,search_vehicle_numbers
 from .sub_views.consignmentdetail_add_view import consignmentdetail_add,consignmentdetail_list,consignmentdetail_list_ajax,consignmentdetail_delete,consignmentdetail_nav,consignment_note_pdf,vehicle_allotted,consignmentdetail_cancel,get_vehicle_type,consignment_pdf_download,consignmentdetail_enquiry,get_trip_info
 from .sub_views.customername_add_view import customername_add,customername_list,customername_delete
@@ -185,6 +185,12 @@ from .sub_views.driver_expense_view import driver_expense_add,driver_expense_lis
 from .sub_views.driver_master_view import driver_add,driver_list,driver_delete,get_employee_driver_details,driver_autocomplete
 from .sub_views.driver_expense_view import driver_expense_add,driver_expense_list,driver_expense_delete,filter_trips_by_date
 from .sub_views.driver_salary_view import driver_salary_add, driver_salary_list, driver_salary_delete, get_driver_salary_details
+from .sub_views.driver_log_sheet_view import (
+    driver_log_sheet_list,
+    driver_log_sheet_add,
+    driver_log_sheet_delete,
+    get_driver_calendar_logs,
+)
 from .sub_views.dmr_report_view import get_dmr_email_details
 from .sub_views.maintenance_view import maintenance_add,maintenance_delete,maintenance_edit,maintenance_list,fetch_vehicle_details,fetch_filtered_vehicles,maintenance_pdf,manager_approval_list,manager_approve,finance_approval_list,finance_approve
 from .sub_views.stock_maintenance_view import stock_maintenance_list, stock_maintenance_add, stock_maintenance_add_for_vendor, stock_maintenance_edit, stock_maintenance_delete, get_part_details

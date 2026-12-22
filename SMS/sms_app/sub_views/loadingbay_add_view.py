@@ -154,6 +154,9 @@ def loadingbay_add(request, loadingbay_id=0):
                 'forklift_1st_2hr': forklift_1st_2hr,
                 'forklift_nxt_2hr': forklift_nxt_2hr,
                 'shipper_invoice': shipper_invoice,
+                'can_add_same_truck_invoice': (
+                    bool(_gi and _gi.gatein_truck_number_n_id and (_gi.gatein_invoice_count or 0) > 1 and Gatein_info.objects.filter(gatein_truck_number_n_id=_gi.gatein_truck_number_n_id).count() < (_gi.gatein_invoice_count or 0))
+                ),
                 'damage_status': damage_status,
                 'high_list': high_list,
             }
@@ -283,4 +286,34 @@ def load_currency_value(request):
         'currency_value': currency_value,
     }
     return HttpResponse(json.dumps(data), content_type='application/json')
+
+
+@login_required(login_url='login_page')
+def loadingbay_new_job_same_truck(request):
+    from .general_utils import get_financial_year, generate_next_number, get_branch_code, get_session_branch_id
+    wh_job_id = request.session.get('ses_gatein_id_nam')
+    src_gi = Gatein_info.objects.filter(gatein_job_no=wh_job_id).first() if wh_job_id else None
+    if not src_gi:
+        messages.error(request, 'No active Gate-In job found to clone.')
+        return redirect('loadingbay_insert')
+    inv_count = src_gi.gatein_invoice_count or 0
+    if src_gi.gatein_truck_number_n_id:
+        truck_job_count = Gatein_info.objects.filter(gatein_truck_number_n_id=src_gi.gatein_truck_number_n_id).count()
+        if inv_count <= 1 or truck_job_count >= inv_count:
+            messages.error(request, f'Invoice count limit ({inv_count}) reached for this truck.')
+            return redirect(request.META.get('HTTP_REFERER') or 'loadingbay_insert')
+    fy = get_financial_year()
+    branch_id = get_session_branch_id(request)
+    branch_code = get_branch_code(branch_id)
+    prefix = f"{fy}_{branch_code}_WH_"
+    wh_job_num_next = generate_next_number(Gatein_info, 'gatein_job_no', prefix, 6)
+    src_gi.pk = None
+    src_gi.id = None
+    src_gi.gatein_job_no = wh_job_num_next
+    src_gi.gatein_invoice = None
+    src_gi.save()
+    request.session['ses_gatein_id_nam'] = wh_job_num_next
+    request.session['ses_wh_gatein_id'] = src_gi.id
+    messages.success(request, f'New Warehouse Job {wh_job_num_next} created for the same truck.')
+    return redirect('loadingbay_insert')
 

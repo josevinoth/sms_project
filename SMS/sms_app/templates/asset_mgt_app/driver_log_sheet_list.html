@@ -1,0 +1,163 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% block title %}Driver Log Sheet - Drivers{% endblock %}
+{% block content %}
+
+<style>
+    .driver-log-list-modern {
+        padding-top: 0.5rem !important;
+        padding-bottom: 0.5rem !important;
+    }
+    .driver-log-list-modern .form-section {
+        padding: 0.85rem 1rem !important;
+        border-radius: 12px !important;
+    }
+    .driver-log-list-modern .form-label-modern {
+        margin-bottom: 0.22rem !important;
+        font-size: 0.72rem !important;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted, #64748b);
+        display: block;
+    }
+    .driver-log-list-modern .form-control {
+        background: var(--input-bg, #ffffff) !important;
+        border: 1.5px solid var(--input-border, #cbd5e1) !important;
+        border-radius: 8px !important;
+        color: var(--text-main, #1e293b) !important;
+        font-weight: 600;
+        min-height: 36px;
+    }
+    .driver-name-link {
+        color: var(--accent-blue, #0284c7);
+        font-weight: 700;
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+    .driver-name-link:hover {
+        color: #0369a1;
+        text-decoration: underline;
+    }
+</style>
+
+<div class="container-fluid py-4 driver-log-list-modern">
+
+    <!-- Centralized Modern Header -->
+    <div class="modern-list-header d-flex justify-content-between align-items-center mb-4 flex-wrap" style="gap: 12px;">
+        <h3 class="mb-0 text-white" style="font-size:1.4rem; font-weight:700; letter-spacing:1px;">
+            <i class="fas fa-calendar-check mr-2"></i> Driver Log Sheet
+        </h3>
+        <div class="d-flex" style="gap: 12px;">
+            <a href="{% url 'home_page' %}" class="btn btn-cancel" style="border-radius:10px; display:inline-flex; align-items:center; gap:6px; padding:0.5rem 1.2rem; font-size:0.9rem; text-decoration:none;">
+                <i class="fas fa-arrow-left"></i> Home
+            </a>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="mb-3">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert" style="border-radius: 10px;">
+            {{ message }}
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Month Filter Card -->
+    <div class="modern-card form-section mb-4">
+        <form method="GET" action="{% url 'driver_log_sheet_list' %}" class="row align-items-end justify-content-between">
+            <div class="col-md-4 d-flex align-items-end" style="gap: 10px;">
+                <div style="flex: 1;">
+                    <label class="form-label-modern">Summary Month</label>
+                    <input type="month" name="month" class="form-control" value="{{ month_val }}">
+                </div>
+                <button type="submit" class="btn btn-submit" style="border-radius: 8px; padding: 0.45rem 1rem;">
+                    <i class="fas fa-filter mr-1"></i> Apply
+                </button>
+            </div>
+            <div class="col-md-8 text-md-right mt-2 mt-md-0">
+                <span class="text-muted" style="font-size: 0.88rem;">
+                    <i class="fas fa-hand-pointer mr-1 text-info"></i> Click any <strong>Driver Name</strong> below to open their Log Calendar and enter day-wise progress.
+                </span>
+            </div>
+        </form>
+    </div>
+
+    <!-- Driver Master Table Container -->
+    <div class="table-container-modern p-4">
+        <div class="table-responsive">
+            <table id="driver_log_sheet_table" class="table modern-table w-100">
+                <thead>
+                    <tr>
+                        <th class="text-center" style="width: 7%;">Sr. No.</th>
+                        <th>Driver Name</th>
+                        <th>Driver ID</th>
+                        <th>Mobile No</th>
+                        <th>Source</th>
+                        <th class="text-center">Present</th>
+                        <th class="text-center">Absent</th>
+                        <th class="text-center">Halfday</th>
+                        <th class="text-center">Log Calendar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in drivers %}
+                    <tr>
+                        <td class="text-center">{{ forloop.counter }}</td>
+                        <td>
+                            <a href="{% url 'driver_log_sheet_calendar' d.id %}?month={{ month_val }}" class="driver-name-link">
+                                <i class="fas fa-user-circle mr-1"></i> {{ d.dm_name }}
+                            </a>
+                        </td>
+                        <td>
+                            {% if d.dm_id %}
+                            <span class="badge badge-info" style="font-size: 0.82rem; padding: 5px 10px; border-radius: 6px;">
+                                {{ d.dm_id }}
+                            </span>
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>{{ d.dm_drivernumber|default:"-" }}</td>
+                        <td>{{ d.dm_vehiclesource|default:"-" }}</td>
+                        <td class="text-center">
+                            <span class="badge badge-success" style="font-size: 0.82rem; padding: 4px 10px; border-radius: 6px;">{{ d.present_count }}</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge badge-danger" style="font-size: 0.82rem; padding: 4px 10px; border-radius: 6px;">{{ d.absent_count }}</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge badge-warning" style="font-size: 0.82rem; padding: 4px 10px; border-radius: 6px;">{{ d.halfday_count }}</span>
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'driver_log_sheet_calendar' d.id %}?month={{ month_val }}" class="btn btn-sm btn-primary" style="border-radius: 8px; font-weight: 600; padding: 0.35rem 0.85rem; text-decoration: none;">
+                                <i class="fas fa-calendar-alt mr-1"></i> Open Calendar
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        $('#driver_log_sheet_table').DataTable({
+            order: [[1, 'asc']],
+            dom: 'lBfrtip',
+            buttons: ['copy', 'csv', 'excel', 'print'],
+            lengthMenu: [
+                [10, 25, 50, 100, -1],
+                [10, 25, 50, 100, "All"]
+            ],
+            pageLength: 25,
+            responsive: true
+        });
+    });
+</script>
+
+{% endblock content %}

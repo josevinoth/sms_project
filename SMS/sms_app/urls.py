@@ -239,6 +239,7 @@ urlpatterns = [
     # Delete gatein pre
     path('loadingbay_update/<int:loadingbay_id>/', views.loadingbay_add, name='loadingbay_update'),  # loadingbay update
     path('loadingbay_insert', views.loadingbay_add, name='loadingbay_insert'),  # loadingbay insert
+    path('loadingbay_new_job_same_truck/', views.loadingbay_new_job_same_truck, name='loadingbay_new_job_same_truck'),
     path('load_currency_value/', views.load_currency_value, name='load_currency_value'),
     # Load currency coversion value
     path('wh_job_insert', views.wh_job_add, name='wh_job_insert'),  # wh Job insert
@@ -1182,6 +1183,12 @@ urlpatterns = [
     path('driver_salary_update/<int:salary_id>/', views.driver_salary_add, name='driver_salary_update'),
     path('driver_salary_delete/<int:salary_id>/', views.driver_salary_delete, name='driver_salary_delete'),
     path('ajax/get-driver-salary-details/', views.get_driver_salary_details, name='get_driver_salary_details'),
+    path('driver_log_sheet_list/', views.driver_log_sheet_list, name='driver_log_sheet_list'),
+    path('driver_log_sheet_calendar/<int:driver_id>/', views.driver_log_sheet_add, name='driver_log_sheet_calendar'),
+    path('driver_log_sheet_add/', views.driver_log_sheet_add, name='driver_log_sheet_add'),
+    path('driver_log_sheet_edit/<int:log_id>/', views.driver_log_sheet_add, name='driver_log_sheet_edit'),
+    path('driver_log_sheet_delete/<int:log_id>/', views.driver_log_sheet_delete, name='driver_log_sheet_delete'),
+    path('ajax/get-driver-calendar-logs/', views.get_driver_calendar_logs, name='get_driver_calendar_logs'),
     # path('driver-expense-by-driver/', views.driver_expense_by_driver,name='driver_expense_by_driver'),
     # path('get-driver-name-by-staff-id/', views.get_driver_name_by_staff_id, name='get_driver_name_by_staff_id'),
     # path('get-driver-details/', views.get_driver_details, name='get_driver_details' ),

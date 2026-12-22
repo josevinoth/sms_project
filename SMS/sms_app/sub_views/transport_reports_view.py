@@ -531,11 +531,14 @@ def get_branch_filter_q(branch_val):
         b_code = 'HYD'
     else:
         b_code = s_val.upper()
+    no_cnote = (
+        Q(tr_consignmentnumber__isnull=True) |
+        Q(tr_consignmentnumber__co_consignmentnumber__isnull=True) |
+        Q(tr_consignmentnumber__co_consignmentnumber='')
+    )
     return (
         Q(tr_consignmentnumber__co_consignmentnumber__icontains=b_code) |
-        Q(tr_tripnumber__icontains=f"_{b_code}_") |
-        Q(tr_tripnumber__icontains=b_code) |
-        Q(tr_enquirynumber__en_customername__cu_name__icontains=b_code)
+        (no_cnote & (Q(tr_tripnumber__icontains=f"_{b_code}_") | Q(tr_tripnumber__icontains=b_code)))
     )
 
 
@@ -557,7 +560,7 @@ def get_trip_branch_display(trip, default=""):
     elif isinstance(trip, dict):
         trip_str = str(trip.get('tr_tripnumber') or '').upper()
 
-    ref = f"{cnote_str} {trip_str}"
+    ref = cnote_str if cnote_str else trip_str
     if 'MAA' in ref:
         return 'MAA'
     if 'BLR' in ref:
@@ -758,21 +761,82 @@ def get_trip_pl_data(trip, inv, trip_expenses, va_info, ab_bill, mb_bill, prorat
                 fuel + salary + acting + bata + toll + parking + loading + unloading + weighment + handling + hire + other)
 
     elif v_source == 2:  # ATTACHED
+        buying_trip_cost = 0.0
+        buying_toll = 0.0
+        buying_parking = 0.0
+        buying_loading = buying_unloading = buying_weighment = buying_handling = buying_rto = buying_batta = 0.0
         if ab_bill:
-            km_run = max(0, safe_num(trip.tr_reportedkm_delivery or trip.tr_reportedkm) - safe_num(trip.tr_departedkm))
-            ab_buy_cost = safe_num(ab_bill.ab_buy_cost)
-            ab_total_km = safe_num(ab_bill.ab_total_km_run)
-            if 0 < km_run < 5000:
-                ab_rate = (ab_buy_cost / ab_total_km) if ab_total_km > 0 else 0
-                total_buying = round(ab_rate * km_run, 2)
-            else:
-                num_trips = 1
-                if ab_bill.ab_selected_trips:
-                    num_trips = len([it.strip() for it in ab_bill.ab_selected_trips.split(',') if it.strip()])
-                if num_trips < 1: num_trips = 1
-                total_buying = round(ab_buy_cost / num_trips, 2)
-        else:
-            total_buying = 0.0
+            total_trips = len([t for t in str(ab_bill.ab_selected_trips).split(',') if t.strip()]) if ab_bill.ab_selected_trips else 0
+            bill_amt = safe_num(getattr(ab_bill, 'ab_bill_amount', 0))
+            toll_amt = safe_num(getattr(ab_bill, 'ab_toll_cost', 0))
+            veh_cost = bill_amt - toll_amt if bill_amt >= toll_amt else bill_amt
+            total_km = safe_num(ab_bill.ab_total_km_run)
+
+            if total_km > 0 and veh_cost > 0:
+                trip_km = 0
+                start_km = trip.tr_reportedkm_pickup if trip.tr_reportedkm_pickup else (trip.tr_departedkm or 0)
+                closing_km = trip.tr_reportedkm_delivery if trip.tr_reportedkm_delivery else (trip.tr_reportedkm or 0)
+                if closing_km and start_km:
+                    diff = closing_km - start_km
+                    if 0 < diff < 15000:
+                        trip_km = diff
+                cost_per_km = veh_cost / total_km
+                buying_trip_cost = round(trip_km * cost_per_km, 2)
+            elif total_trips > 0:
+                buying_trip_cost = round(safe_num(ab_bill.ab_buy_cost) / total_trips, 2)
+
+            has_trip_costs = False
+            ab_trip_costs_raw = getattr(ab_bill, 'ab_trip_costs', None)
+            if ab_trip_costs_raw:
+                try:
+                    import json
+                    saved_costs = json.loads(ab_trip_costs_raw)
+                    if isinstance(saved_costs, dict) and len(saved_costs) > 0:
+                        has_trip_costs = True
+                        if str(trip.id) in saved_costs:
+                            buying_toll = float(saved_costs[str(trip.id)].get('toll', 0.0))
+                            buying_parking = float(saved_costs[str(trip.id)].get('parking', 0.0))
+                except Exception:
+                    pass
+            if not has_trip_costs and toll_amt > 0.0:
+                buying_toll = round(toll_amt / (total_trips or 1), 2)
+
+        for e in trip_expenses:
+            buying_loading += safe_num(e.de_loadingcost)
+            buying_unloading += safe_num(e.de_unloadingcost)
+            buying_weighment += safe_num(e.de_weighmentcost)
+            buying_handling += safe_num(e.de_supervisorcost) + safe_num(getattr(e, 'de_handlingcost', 0))
+            buying_parking += safe_num(e.de_parkingcost)
+            buying_rto += safe_num(e.de_rtocost)
+            buying_batta += safe_num(e.de_battacost)
+
+        for pc in (petty_cash_expenses or []):
+            if not pc.tpc_expense_type:
+                continue
+            extype = str(pc.tpc_expense_type.tms_exp_type_name).lower()
+            cost = safe_num(pc.tpc_amount)
+            if 'parking' in extype:
+                buying_parking += cost
+            elif 'loading' in extype:
+                buying_loading += cost
+            elif 'unloading' in extype:
+                buying_unloading += cost
+            elif 'weighment' in extype:
+                buying_weighment += cost
+            elif 'handling' in extype or 'supervisor' in extype:
+                buying_handling += cost
+            elif 'rto' in extype:
+                buying_rto += cost
+            elif 'bata' in extype or 'batta' in extype:
+                buying_batta += cost
+            elif 'halting' in extype:
+                buying_loading += cost  # included in total_buying
+
+        total_buying = round(
+            buying_trip_cost + buying_toll + buying_parking + buying_loading +
+            buying_unloading + buying_weighment + buying_handling + buying_rto + buying_batta,
+            2
+        )
 
     elif v_source == 3:  # MARKET
         if mb_bill and mb_bill.mb_trip_details and str(trip.id) in mb_bill.mb_trip_details:
@@ -832,7 +896,7 @@ def get_trip_pl_data(trip, inv, trip_expenses, va_info, ab_bill, mb_bill, prorat
                             tc_weighmentcost + tc_haltingcost + tc_handlingcost + tc_parkingcost +
                             tc_rtocost + tc_betacost + tc_cancellation)
 
-    if v_source in (2, 3):
+    if v_source == 3:
         for e in (trip_expenses or []):
             total_buying += safe_num(e.de_total_cost)
         for pc in (petty_cash_expenses or []):
@@ -1470,9 +1534,15 @@ def vehicle_log_report_ajax_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -2637,7 +2707,7 @@ def invoice_pending_report_ajax_view(request):
     order_field = col_map.get(order_col, 'tr_created_at')
     if order_dir == 'desc' and not order_field.startswith('-'):
         order_field = '-' + order_field
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     # -------------------------
     # Slicing for pagination
@@ -2995,7 +3065,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
     )
 
     if date_from and date_to:
-        trips = trips.filter(resolved_date__date__range=[date_from, date_to])
+        trips = trips.filter(resolved_date__range=[_local_day_start(date_from), _local_day_end(date_to)])
     elif date_from:
         trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -3037,7 +3107,7 @@ def vendor_p_l_mkt_report_ajax_view(request):
     # Ordering based on tr_created_at
     order_dir = request.GET.get('order[0][dir]', 'desc')
     order_field = '-tr_created_at' if order_dir == 'desc' else 'tr_created_at'
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     if vendor_id:
         v_id = int(vendor_id)
@@ -3116,6 +3186,25 @@ def vendor_p_l_mkt_report_ajax_view(request):
         if t_id and t_id in trip_id_to_pk:
             expense_map.setdefault(t_id, []).append(e)
 
+    from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
+    trip_keys = set()
+    for t in trips_list:
+        if getattr(t, 'tr_tripnumber', None):
+            trip_keys.add(t.tr_tripnumber)
+        if getattr(t, 'tr_consignmentnumber', None) and getattr(t.tr_consignmentnumber, 'co_consignmentnumber', None):
+            trip_keys.add(t.tr_consignmentnumber.co_consignmentnumber)
+    petty_cash_map = {}
+    if trip_keys:
+        pc_qs = TMSPettyCashInfo.objects.filter(
+            tpc_job_no__in=list(trip_keys),
+            tpc_source_driver_expense_id__isnull=True
+        ).exclude(
+            tpc_remarks__icontains='[Auto-generated from Driver Settlement'
+        ).select_related('tpc_expense_type')
+        for pc in pc_qs:
+            if pc.tpc_job_no:
+                petty_cash_map.setdefault(pc.tpc_job_no, []).append(pc)
+
     all_bills = MarketBillInfo.objects.all().only(
         'mb_bill_no', 'mb_selected_trips', 'mb_trip_details',
         'mb_trip_cost', 'mb_loading_cost', 'mb_unloading_cost',
@@ -3176,7 +3265,11 @@ def vendor_p_l_mkt_report_ajax_view(request):
         selling_rto = selling_bd['selling_rto']
         selling_beta = selling_bd['selling_beta']
         selling_cancellation = selling_bd['selling_cancellation']
-        total_selling = selling_bd['total_selling']
+        total_selling = (
+            selling_trip + selling_toll + selling_loading + selling_unloading +
+            selling_weighment + selling_halting + selling_handling + selling_parking +
+            selling_cancellation
+        )
 
         mb_bill = bill_obj_map.get(trip.id)
         bill_no_val = mb_bill.mb_bill_no if mb_bill else ""
@@ -3281,10 +3374,32 @@ def vendor_p_l_mkt_report_ajax_view(request):
                 buying_toll += safe_num(trip.tc_tollcost)
                 buying_cancellation += safe_num(trip.tc_cancellation)
 
+        pc_items = list(petty_cash_map.get(getattr(trip, 'tr_tripnumber', ''), []))
+        cn_no = trip.tr_consignmentnumber.co_consignmentnumber if getattr(trip, 'tr_consignmentnumber', None) else None
+        if cn_no and cn_no != getattr(trip, 'tr_tripnumber', ''):
+            pc_items.extend(petty_cash_map.get(cn_no, []))
+        for pc in pc_items:
+            pc_type = (pc.tpc_expense_type.tms_exp_type_name if pc.tpc_expense_type else '').lower()
+            pc_amt = safe_num(pc.tpc_amount)
+            if 'toll' in pc_type:
+                buying_toll += pc_amt
+            elif 'loading' in pc_type and 'unloading' not in pc_type:
+                buying_loading += pc_amt
+            elif 'unloading' in pc_type:
+                buying_unloading += pc_amt
+            elif 'weighment' in pc_type:
+                buying_weighment += pc_amt
+            elif 'halting' in pc_type:
+                buying_halting += pc_amt
+            elif 'handling' in pc_type or 'supervisor' in pc_type:
+                buying_handling += pc_amt
+            elif 'parking' in pc_type:
+                buying_parking += pc_amt
+
         total_buying = (
                 buying_trip_cost + buying_loading + buying_unloading +
                 buying_weighment + buying_toll + buying_halting +
-                buying_handling + buying_parking + buying_cancellation + buying_rto + buying_batta
+                buying_handling + buying_parking + buying_cancellation
         )
 
         profit = total_selling - total_buying
@@ -3414,7 +3529,7 @@ def vendor_p_l_mkt_report_export_view(request):
         )
 
         if date_from and date_to:
-            trips = trips.filter(resolved_date__date__range=[date_from, date_to])
+            trips = trips.filter(resolved_date__range=[_local_day_start(date_from), _local_day_end(date_to)])
         elif date_from:
             trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
         elif date_to:
@@ -3488,6 +3603,25 @@ def vendor_p_l_mkt_report_export_view(request):
 
         trip_id_to_pk = {t.id: t.id for t in trips_list}
         trip_num_to_pk = {t.tr_tripnumber: t.id for t in trips_list if t.tr_tripnumber}
+
+        from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
+        trip_keys = set()
+        for t in trips_list:
+            if getattr(t, 'tr_tripnumber', None):
+                trip_keys.add(t.tr_tripnumber)
+            if getattr(t, 'tr_consignmentnumber', None) and getattr(t.tr_consignmentnumber, 'co_consignmentnumber', None):
+                trip_keys.add(t.tr_consignmentnumber.co_consignmentnumber)
+        petty_cash_map = {}
+        if trip_keys:
+            pc_qs = TMSPettyCashInfo.objects.filter(
+                tpc_job_no__in=list(trip_keys),
+                tpc_source_driver_expense_id__isnull=True
+            ).exclude(
+                tpc_remarks__icontains='[Auto-generated from Driver Settlement'
+            ).select_related('tpc_expense_type')
+            for pc in pc_qs:
+                if pc.tpc_job_no:
+                    petty_cash_map.setdefault(pc.tpc_job_no, []).append(pc)
         all_query_ids = [str(t.id) for t in trips_list] + [t.tr_tripnumber for t in trips_list if t.tr_tripnumber]
 
         expenses = []
@@ -3724,9 +3858,9 @@ def vendor_p_l_mkt_report_export_view(request):
             selling_beta = safe_num(trip.tc_betacost) if getattr(trip, 'tc_betacost_check', True) else 0.0
             selling_cancellation = safe_num(inv.ti_cancellation_charges) if inv else (safe_num(trip.tc_cancellation) if getattr(trip, 'tc_cancellation_check', True) else 0.0)
 
-            total_selling = (selling_trip + selling_toll + selling_supervisor + selling_loading + selling_unloading +
+            total_selling = (selling_trip + selling_toll + selling_loading + selling_unloading +
                              selling_weighment + selling_halting + selling_handling + selling_parking +
-                             selling_rto + selling_beta + selling_cancellation)
+                             selling_cancellation)
 
             mb_bill = bill_obj_map.get(trip.id)
             bill_no_val = mb_bill.mb_bill_no if mb_bill else ""
@@ -3823,14 +3957,33 @@ def vendor_p_l_mkt_report_export_view(request):
                     if getattr(trip, 'tc_cancellation_vendor_check', False):
                         buying_cancellation += safe_num(trip.tc_cancellation)
 
+            pc_items = list(petty_cash_map.get(getattr(trip, 'tr_tripnumber', ''), []))
+            cn_no = trip.tr_consignmentnumber.co_consignmentnumber if getattr(trip, 'tr_consignmentnumber', None) else None
+            if cn_no and cn_no != getattr(trip, 'tr_tripnumber', ''):
+                pc_items.extend(petty_cash_map.get(cn_no, []))
+            for pc in pc_items:
+                pc_type = (pc.tpc_expense_type.tms_exp_type_name if pc.tpc_expense_type else '').lower()
+                pc_amt = safe_num(pc.tpc_amount)
+                if 'toll' in pc_type:
+                    buying_toll += pc_amt
+                elif 'loading' in pc_type and 'unloading' not in pc_type:
+                    buying_loading += pc_amt
+                elif 'unloading' in pc_type:
+                    buying_unloading += pc_amt
+                elif 'weighment' in pc_type:
+                    buying_weighment += pc_amt
+                elif 'halting' in pc_type:
+                    buying_halting += pc_amt
+                elif 'handling' in pc_type or 'supervisor' in pc_type:
+                    buying_handling += pc_amt
+                elif 'parking' in pc_type:
+                    buying_parking += pc_amt
+
             total_buying = (
                 buying_trip_cost + buying_loading + buying_unloading +
                 buying_weighment + buying_toll + buying_halting +
-                buying_handling + buying_parking + buying_cancellation + buying_rto + buying_batta
+                buying_handling + buying_parking + buying_cancellation
             )
-            for pc in petty_cash_map_mkt_pl.get(trip.id, []):
-                if pc.tpc_expense_type:
-                    total_buying += safe_num(pc.tpc_amount)
 
             profit = total_selling - total_buying
             profit_pct_selling = (profit / total_selling * 100) if total_selling > 0 else 0
@@ -4370,7 +4523,7 @@ def vendor_p_l_attached_report_ajax_view(request):
         pass
 
     if date_from and date_to:
-        base_trips = base_trips.filter(resolved_date__date__range=[date_from, date_to])
+        base_trips = base_trips.filter(resolved_date__range=[_local_day_start(date_from), _local_day_end(date_to)])
     elif date_from:
         base_trips = base_trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -4434,7 +4587,7 @@ def vendor_p_l_attached_report_ajax_view(request):
 
     order_dir = request.GET.get('order[0][dir]', 'desc')
     order_field = '-tr_created_at' if order_dir == 'desc' else 'tr_created_at'
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     if length != -1:
         trips_list = list(trips[start:start + length])
@@ -4511,9 +4664,10 @@ def vendor_p_l_attached_report_ajax_view(request):
 
     # VENDOR BILLS
     from datetime import datetime, timedelta
+    from django.utils import timezone
     try:
-        dt_from = datetime.strptime(date_from, "%Y-%m-%d") - timedelta(days=90)
-        dt_to = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=90)
+        dt_from = timezone.make_aware(datetime.strptime(date_from, "%Y-%m-%d") - timedelta(days=90))
+        dt_to = timezone.make_aware(datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=90))
         market_bills = MarketBillInfo.objects.filter(mb_created_at__range=(dt_from, dt_to))
         attached_bills = AttachedBillInfo.objects.filter(ab_bill_date__range=(dt_from, dt_to))
     except Exception:
@@ -4521,6 +4675,7 @@ def vendor_p_l_attached_report_ajax_view(request):
         attached_bills = AttachedBillInfo.objects.all()
 
     bill_no_map = {}
+    petty_cash_map_att = build_petty_cash_map(base_trips)
     all_market_bills = market_bills.only('mb_bill_no', 'mb_selected_trips')
     for b in all_market_bills:
         if b.mb_selected_trips:
@@ -4621,7 +4776,11 @@ def vendor_p_l_attached_report_ajax_view(request):
         selling_rto = selling_bd['selling_rto']
         selling_beta = selling_bd['selling_beta']
         selling_cancellation = selling_bd['selling_cancellation']
-        total_selling = selling_bd['total_selling']
+        total_selling = (
+            selling_trip + selling_toll + selling_loading + selling_unloading +
+            selling_weighment + selling_halting + selling_handling + selling_parking +
+            selling_cancellation
+        )
 
         buying_trip_cost = 0.0
         km_run_val = ""
@@ -4716,6 +4875,28 @@ def vendor_p_l_attached_report_ajax_view(request):
                 if not e.de_weighmentcost: buying_weighment += cost_val
             elif "bata" in exp_type_str or "batta" in exp_type_str:
                 if not e.de_battacost: buying_batta += cost_val
+
+        for pc in petty_cash_map_att.get(trip.id, []):
+            if not pc.tpc_expense_type:
+                continue
+            extype = str(pc.tpc_expense_type.tms_exp_type_name).lower()
+            cost = safe_num(pc.tpc_amount)
+            if "halting" in extype:
+                buying_halting += cost
+            elif "handling" in extype or "supervisor" in extype:
+                buying_handling += cost
+            elif "parking" in extype:
+                buying_parking += cost
+            elif "loading" in extype:
+                buying_loading += cost
+            elif "unloading" in extype:
+                buying_unloading += cost
+            elif "weighment" in extype:
+                buying_weighment += cost
+            elif "rto" in extype:
+                buying_rto += cost
+            elif "bata" in extype or "batta" in extype:
+                buying_batta += cost
 
         total_buying = (
                 buying_trip_cost + buying_loading + buying_unloading +
@@ -5099,7 +5280,7 @@ def daily_trip_count_report_ajax_view(request):
     )
 
     if from_date and to_date:
-        trips = trips.filter(resolved_date__date__range=[from_date, to_date])
+        trips = trips.filter(resolved_date__range=[_local_day_start(from_date), _local_day_end(to_date)])
     elif from_date:
         trips = trips.filter(resolved_date__gte=_local_day_start(from_date))
     elif to_date:
@@ -5293,7 +5474,7 @@ def own_vehicle_pl_report_view(request):
             trips = trips.filter(tr_vehicletype_id=vehicletype_id)
 
         if date_from and date_to:
-            trips = trips.filter(resolved_date__date__range=[date_from, date_to])
+            trips = trips.filter(resolved_date__range=[_local_day_start(date_from), _local_day_end(date_to)])
         elif date_from:
             trips = trips.filter(resolved_date__gte=_local_day_start(date_from))
         elif date_to:
@@ -5456,7 +5637,11 @@ def own_vehicle_pl_report_view(request):
             selling_rto = selling_bd['selling_rto']
             selling_beta = selling_bd['selling_beta']
             selling_cancellation = selling_bd['selling_cancellation']
-            selling_total = selling_bd['total_selling']
+            selling_total = round(
+                selling_trip + selling_toll + selling_parking + selling_loading +
+                selling_unloading + selling_weighment + selling_handling +
+                selling_halting + selling_cancellation, 2
+            )
 
             # -------- EXPENSES --------
             toll_expense = 0.0
@@ -6536,11 +6721,15 @@ def diesel_vs_revenue_report_ajax_view(request):
             branch_obj = Location_info.objects.get(id=branch_id)
             branch_name = branch_obj.loc_name.upper()
             if "MAA" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='MAA') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='MAA') | Q(tr_tripnumber__icontains='MAA'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='MAA') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='MAA'))
+                )
             elif "BLR" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='BLR') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='BLR') | Q(tr_tripnumber__icontains='BLR'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='BLR') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='BLR'))
+                )
         except Location_info.DoesNotExist:
             pass
 
@@ -7136,9 +7325,9 @@ def driver_balance_report_view(request):
         expenses_qs = Driverexpense.objects.filter(de_driver_id__driver=driver)
 
         if from_date:
-            expenses_qs = expenses_qs.filter(de_date__date__gte=from_date)
+            expenses_qs = expenses_qs.filter(de_date__gte=_local_day_start(from_date))
         if to_date:
-            expenses_qs = expenses_qs.filter(de_date__date__lte=to_date)
+            expenses_qs = expenses_qs.filter(de_date__lte=_local_day_end(to_date))
 
         advances_total = expenses_qs.filter(de_expense_type_id=1).aggregate(total=Sum('de_total_cost'))['total'] or 0
         expenses_total = expenses_qs.filter(de_expense_type_id=2).aggregate(total=Sum('de_total_cost'))['total'] or 0
@@ -7338,7 +7527,7 @@ def pod_pending_report_ajax_view(request):
     order_field = col_map.get(order_col, '-tr_created_at')
     if order_dir == 'desc' and not order_field.startswith('-'):
         order_field = '-' + order_field
-    trips = trips.order_by(order_field)
+    trips = trips.select_related('tr_vehicletype', 'tr_vehicletype_placed').order_by(order_field)
 
     # Slicing for Pagination
     if length != -1:
@@ -7690,7 +7879,7 @@ def movementwise_pl_report_ajax_view(request):
         # Base queryset
         base_trips = get_filtered_trips(branch_id, trip_category_id, vehicle_source_id, from_date, to_date,
                                         selected_year)
-        base_trips = base_trips.filter(Q(tr_category_id=1) | Q(tc_financestatus_id=10), tc_financestatus_id__in=[2, 4, 5, 6, 7, 9, 10])
+        base_trips = base_trips.filter(Q(tr_category_id=1) | Q(tc_financestatus_id=10), tc_financestatus_id__in=[1, 2, 4, 5, 6, 7, 9, 10])
         trips = base_trips
 
         records_total = trips.order_by().values('id').count()
@@ -7796,7 +7985,7 @@ def movementwise_pl_report_ajax_view(request):
 
         attached_bill_map = {}
         for b in AttachedBillInfo.objects.all().only('ab_bill_no', 'ab_selected_trips', 'ab_buy_cost',
-                                                     'ab_total_km_run'):
+                                                     'ab_total_km_run', 'ab_bill_amount', 'ab_toll_cost', 'ab_trip_costs'):
             if b.ab_selected_trips:
                 for tid in [tid.strip() for tid in b.ab_selected_trips.split(',') if tid.strip()]:
                     try:
@@ -7899,7 +8088,7 @@ def customerwise_pl_report_ajax_view(request):
         base_trips = get_filtered_trips(branch_id, trip_category_id, vehicle_source_id, from_date, to_date,
                                         selected_year,
                                         customer_id=customer_id)
-        base_trips = base_trips.filter(Q(tr_category_id=1) | Q(tc_financestatus_id=10), tc_financestatus_id__in=[2, 4, 5, 6, 7, 9, 10])
+        base_trips = base_trips.filter(Q(tr_category_id=1) | Q(tc_financestatus_id=10), tc_financestatus_id__in=[1, 2, 4, 5, 6, 7, 9, 10])
         if status_id:
             base_trips = base_trips.filter(tc_financestatus_id=status_id)
         trips = base_trips.select_related('tc_financestatus', 'tr_operational_status')
@@ -8008,7 +8197,7 @@ def customerwise_pl_report_ajax_view(request):
 
         attached_bill_map = {}
         for b in AttachedBillInfo.objects.all().only('ab_bill_no', 'ab_selected_trips', 'ab_buy_cost',
-                                                     'ab_total_km_run'):
+                                                     'ab_total_km_run', 'ab_bill_amount', 'ab_toll_cost', 'ab_trip_costs'):
             if b.ab_selected_trips:
                 for tid in [tid.strip() for tid in b.ab_selected_trips.split(',') if tid.strip()]:
                     try:
@@ -8162,409 +8351,53 @@ def customerwise_pl_report_view(request):
 def customerwise_pl_report_export_view(request):
     """
     High-performance export for Customerwise P&L Report directly to an Excel (.xlsx) file
-    using openpyxl write_only streaming to handle 20,000+ trips within seconds.
+    using openpyxl write_only streaming, matching customerwise_pl_report_ajax_view 100%.
     """
     try:
+        import json
         import openpyxl
         from openpyxl.cell import WriteOnlyCell
         from openpyxl.styles import Font, PatternFill, Alignment
         from io import BytesIO
+        from django.http import HttpRequest
 
-        branch_id = request.GET.get('branch')
-        trip_category_id = request.GET.get('trip_category')
-        customer_id = request.GET.get('customer')
-        vehicle_source_id = request.GET.get('vehicle_source')
-        status_id = request.GET.get('status')
         from_date = (request.GET.get('from_date') or request.GET.get('date_from') or '').strip()
         to_date = (request.GET.get('to_date') or request.GET.get('date_to') or '').strip()
-        selected_year = request.GET.get('year')
 
-        # Base queryset matching customerwise_pl_report_ajax_view
-        base_trips = get_filtered_trips(
-            branch_id, trip_category_id, vehicle_source_id, from_date, to_date,
-            selected_year, customer_id=customer_id
-        )
-        base_trips = base_trips.filter(
-            Q(tr_category_id=1) | Q(tc_financestatus_id=10),
-            tc_financestatus_id__in=[1, 2, 4, 5, 6, 7, 9, 10]
-        )
-        if status_id:
-            base_trips = base_trips.filter(tc_financestatus_id=status_id)
+        ajax_req = HttpRequest()
+        ajax_req.method = 'GET'
+        ajax_req.user = request.user
+        ajax_req.session = request.session
+        qd = request.GET.copy()
+        qd['draw'] = '1'
+        qd['start'] = '0'
+        qd['length'] = '-1'
+        ajax_req.GET = qd
 
-        trips = base_trips.select_related(
-            'tc_financestatus', 'tr_operational_status', 'tr_enquirynumber',
-            'tr_enquirynumber__en_customername', 'tr_departedlocation', 'tr_reportedlocation',
-            'tr_vehiclesource', 'tr_vehicletype_placed', 'tr_vehicletype', 'tr_consignmentnumber'
-        ).order_by('-tr_created_at')
+        ajax_resp = customerwise_pl_report_ajax_view(ajax_req)
+        payload = json.loads(ajax_resp.content.decode('utf-8'))
+        rows = payload.get('data', [])
 
-        all_matching_trips = list(trips)
-
-        # Scoped Pre-fetch
-        trip_id_to_pk = {t.id: t.id for t in all_matching_trips}
-        trip_num_to_pk = {str(t.tr_tripnumber).strip().upper(): t.id for t in all_matching_trips if t.tr_tripnumber}
-        all_query_ids = [str(t.id) for t in all_matching_trips] + [str(t.tr_tripnumber).strip() for t in
-                                                                   all_matching_trips if t.tr_tripnumber]
-        all_enq_ids = [t.tr_enquirynumber_id for t in all_matching_trips if t.tr_enquirynumber_id]
-
-        invoices = TransInvoiceInfo.objects.filter(
-            Q(ti_trip_id__in=trip_id_to_pk.keys()) |
-            Q(ti_consignment_id__in=[t.tr_consignmentnumber_id for t in all_matching_trips if
-                                     t.tr_consignmentnumber_id])
-        ).select_related('ti_trip', 'ti_consignment')
-
-        invoice_obj_map = {}
-        for i in invoices:
-            if i.ti_trip_id:
-                invoice_obj_map[i.ti_trip_id] = i
-            elif i.ti_consignment_id:
-                matching_trips = [t.id for t in all_matching_trips if t.tr_consignmentnumber_id == i.ti_consignment_id]
-                for mt_id in matching_trips:
-                    if mt_id not in invoice_obj_map:
-                        invoice_obj_map[mt_id] = i
-
-        expenses = Driverexpense.objects.filter(
-            trip_number__in=all_query_ids
-        ).only('id', 'trip_number', 'de_expense_type', 'de_total_cost').select_related('de_expense_type')
-
-        expense_map = {}
-        seen_de_ids = set()
-        for e in expenses:
-            if e.id in seen_de_ids:
-                continue
-            seen_de_ids.add(e.id)
-            t_id = None
-            s_key = str(e.trip_number).strip().upper() if e.trip_number else ""
-            if s_key in trip_num_to_pk:
-                t_id = trip_num_to_pk[s_key]
-            elif s_key.isdigit():
-                t_id = int(s_key)
-            if t_id and t_id in trip_id_to_pk:
-                expense_map.setdefault(t_id, []).append(e)
-
-        all_allotments = Vehicle_allotmentInfo.objects.filter(
-            va_enquirynumber_id__in=all_enq_ids
-        ).only('id', 'va_enquirynumber_id', 'va_vendor_id', 'va_specialbuy', 'va_vehiclenumber', 'va_vehiclenumber_mkt').select_related('va_vendor', 'va_vehiclenumber')
-        va_map = build_allotment_map(all_allotments)
-
-        # Pre-fetch Enquirynotevehicle in one single query to eliminate thousands of N+1 DB round-trips
-        env_by_enq_vt = {}
-        env_by_enq = {}
-        for env in Enquirynotevehicle.objects.filter(env_enquirynumber_id__in=all_enq_ids).values(
-            'env_enquirynumber_id', 'env_vehicletype_id', 'env_special_sale', 'env_sale'
-        ):
-            enq_id = env['env_enquirynumber_id']
-            vt_id = env['env_vehicletype_id']
-            env_by_enq_vt[(enq_id, vt_id)] = env
-            env_by_enq.setdefault(enq_id, []).append(env)
-
-        class DummyBill:
-            pass
-
-        bill_no_map = {}
-        for b in MarketBillInfo.objects.values('id', 'mb_bill_no', 'mb_selected_trips', 'mb_total_cost', 'mb_trip_details'):
-            if b['mb_selected_trips']:
-                for tid in [tid.strip() for tid in b['mb_selected_trips'].split(',') if tid.strip()]:
-                    d = DummyBill()
-                    d.mb_bill_no = b['mb_bill_no']
-                    d.mb_total_cost = b['mb_total_cost']
-                    d.mb_trip_details = b['mb_trip_details']
-                    try:
-                        bill_no_map[int(tid)] = d
-                    except:
-                        pass
-                    bill_no_map[str(tid).strip().upper()] = d
-
-        attached_bill_map = {}
-        for b in AttachedBillInfo.objects.values('id', 'ab_bill_no', 'ab_selected_trips', 'ab_buy_cost', 'ab_total_km_run'):
-            if b['ab_selected_trips']:
-                for tid in [tid.strip() for tid in b['ab_selected_trips'].split(',') if tid.strip()]:
-                    d = DummyBill()
-                    d.ab_bill_no = b['ab_bill_no']
-                    d.ab_buy_cost = b['ab_buy_cost']
-                    d.ab_total_km_run = b['ab_total_km_run']
-                    d.ab_selected_trips = b['ab_selected_trips']
-                    try:
-                        attached_bill_map[int(tid)] = d
-                    except:
-                        pass
-                    attached_bill_map[str(tid).strip().upper()] = d
-
-        # Fuel & Salary proration for OWN vehicles
-        fuel_lookup, salary_lookup = calculate_own_vehicle_fuel_and_salary(
-            all_matching_trips, date_from=from_date, date_to=to_date
-        )
-
-        vehicle_map = {}
-        for v in VehiclemasterInfo.objects.all().select_related('vm_ownership'):
-            if v.vm_registrationnumber:
-                owner = str(v.vm_ownership) if v.vm_ownership else ''
-                vehicle_map[v.vm_registrationnumber] = owner
-                vehicle_map[v.vm_registrationnumber.replace(" ", "").upper()] = owner
-
-        # Write-only workbook (avoids keeping entire DOM in memory)
-        wb = openpyxl.Workbook()
+        wb = openpyxl.Workbook(write_only=True)
         ws = wb.create_sheet(title="Customerwise P&L")
-
-        col_widths = {
-            'A': 8, 'B': 14, 'C': 24, 'D': 28, 'E': 22, 'F': 22,
-            'G': 16, 'H': 16, 'I': 20, 'J': 15, 'K': 15, 'L': 15, 'M': 12
-        }
-        for col_letter, width in col_widths.items():
-            ws.column_dimensions[col_letter].width = width
 
         headers = [
             "SNo", "Trip Date", "Cnote", "Customer Name", "From", "To",
             "Vehicle Source", "Vehicle No", "Veh Type", "Revenue",
             "Expenses", "Profit", "Profit %"
         ]
-        header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
-        header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
-        header_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
-
+        header_fill = PatternFill(start_color="1B365D", end_color="1B365D", fill_type="solid")
+        header_font = Font(color="FFFFFF", bold=True)
         header_cells = []
         for h in headers:
             cell = WriteOnlyCell(ws, value=h)
             cell.fill = header_fill
             cell.font = header_font
-            cell.alignment = header_align
+            cell.alignment = Alignment(horizontal="center", vertical="center")
             header_cells.append(cell)
         ws.append(header_cells)
 
-        def fast_get_enquiry_special_sell(trip):
-            if not trip or not trip.tr_enquirynumber_id:
-                return 0.0
-            enq_id = trip.tr_enquirynumber_id
-            vt_req_id = getattr(trip, 'tr_vehicletype_id', None)
-            vt_placed_id = getattr(trip, 'tr_vehicletype_placed_id', None)
-            if vt_req_id:
-                e = env_by_enq_vt.get((enq_id, vt_req_id))
-                if e:
-                    if e['env_special_sale'] is not None and float(e['env_special_sale']) > 0:
-                        return float(e['env_special_sale'])
-                    if e['env_sale'] is not None and float(e['env_sale']) > 0:
-                        return float(e['env_sale'])
-            if vt_placed_id:
-                e = env_by_enq_vt.get((enq_id, vt_placed_id))
-                if e:
-                    if e['env_special_sale'] is not None and float(e['env_special_sale']) > 0:
-                        return float(e['env_special_sale'])
-                    if e['env_sale'] is not None and float(e['env_sale']) > 0:
-                        return float(e['env_sale'])
-            e_list = env_by_enq.get(enq_id)
-            if e_list:
-                e = e_list[0]
-                if e['env_special_sale'] is not None and float(e['env_special_sale']) > 0:
-                    return float(e['env_special_sale'])
-                if e['env_sale'] is not None and float(e['env_sale']) > 0:
-                    return float(e['env_sale'])
-            return 0.0
-
-        def fast_get_enquiry_standard_sell(trip):
-            if not trip or not trip.tr_enquirynumber_id:
-                return 0.0
-            enq_id = trip.tr_enquirynumber_id
-            vt_req_id = getattr(trip, 'tr_vehicletype_id', None)
-            vt_placed_id = getattr(trip, 'tr_vehicletype_placed_id', None)
-            if vt_req_id:
-                e = env_by_enq_vt.get((enq_id, vt_req_id))
-                if e and e['env_sale'] is not None and float(e['env_sale']) > 0:
-                    return float(e['env_sale'])
-            if vt_placed_id:
-                e = env_by_enq_vt.get((enq_id, vt_placed_id))
-                if e and e['env_sale'] is not None and float(e['env_sale']) > 0:
-                    return float(e['env_sale'])
-            e_list = env_by_enq.get(enq_id)
-            if e_list:
-                e = e_list[0]
-                if e['env_sale'] is not None and float(e['env_sale']) > 0:
-                    return float(e['env_sale'])
-            if trip.tc_tripcost is not None and float(trip.tc_tripcost) > 0:
-                return float(trip.tc_tripcost)
-            return 0.0
-
-        def fast_get_transport_charge(trip, inv, va_info):
-            if not trip:
-                return 0.0
-            if inv and getattr(inv, 'ti_transportation_charges', None) is not None and safe_num(inv.ti_transportation_charges) > 0:
-                return safe_num(inv.ti_transportation_charges)
-
-            is_settled = getattr(trip, 'tc_financestatus_id', None) in [7, 9, 10]
-            is_special_sell_check = getattr(trip, 'tc_special_sell_check', False)
-            is_tripcost_check = getattr(trip, 'tc_tripcost_check', False)
-
-            if is_settled:
-                if is_special_sell_check:
-                    val = safe_num(trip.tc_special_sell)
-                    if val <= 0:
-                        val = safe_num(fast_get_enquiry_special_sell(trip))
-                    return val
-                elif is_tripcost_check:
-                    val = safe_num(trip.tc_tripcost)
-                    if val <= 0:
-                        val = safe_num(fast_get_enquiry_standard_sell(trip))
-                    return val
-                else:
-                    return 0.0
-            else:
-                if is_special_sell_check:
-                    val = safe_num(trip.tc_special_sell)
-                    if val <= 0:
-                        val = safe_num(fast_get_enquiry_special_sell(trip))
-                    return val
-                elif is_tripcost_check and safe_num(trip.tc_tripcost) > 0:
-                    return safe_num(trip.tc_tripcost)
-                else:
-                    val = safe_num(fast_get_enquiry_special_sell(trip))
-                    if val <= 0:
-                        val = safe_num(fast_get_enquiry_standard_sell(trip))
-                    return val
-
-        def fast_get_trip_selling(trip, inv, va_info):
-            if trip.tr_category_id in [2, 3] and trip.tc_financestatus_id != 10:
-                return 0.0
-            selling_trip = 0.0 if (trip.tr_category_id in [2, 3] and trip.tc_financestatus_id == 10) else fast_get_transport_charge(trip, inv, va_info)
-            selling_toll = safe_num(inv.ti_toll_charges) if inv else (safe_num(trip.tc_tollcost) if getattr(trip, 'tc_tollcost_check', True) else 0.0)
-            selling_supervisor = safe_num(inv.ti_docket_charges) if inv else (safe_num(trip.tc_supervisorcost) if getattr(trip, 'tc_supervisorcost_check', True) else 0.0)
-            selling_loading = safe_num(inv.ti_loading_charges) if inv else (safe_num(trip.tc_loadingcost) if getattr(trip, 'tc_loadingcost_check', True) else 0.0)
-            selling_unloading = safe_num(inv.ti_unloading_charges) if inv else (safe_num(trip.tc_unloadingcost) if getattr(trip, 'tc_unloadingcost_check', True) else 0.0)
-            selling_weighment = safe_num(inv.ti_weighment_charges) if inv else (safe_num(trip.tc_weighmentcost) if getattr(trip, 'tc_weighmentcost_check', True) else 0.0)
-
-            halting_days = safe_num(trip.tc_no_of_days_halting)
-            if halting_days <= 0:
-                halting_days = 1.0
-            tc_day_cost = safe_num(trip.tc_haltingcost)
-            if (getattr(trip, 'tc_total_halting_cost_check', False) or getattr(trip, 'tc_haltingcost_check', False)) and tc_day_cost > 0:
-                selling_halting = tc_day_cost * halting_days
-            elif inv and safe_num(inv.ti_halting_charges) > 0:
-                selling_halting = safe_num(inv.ti_halting_charges)
-            else:
-                selling_halting = 0.0
-
-            selling_handling = safe_num(inv.ti_handling_charges) if inv else (safe_num(trip.tc_handlingcost) if getattr(trip, 'tc_handlingcost_check', True) else 0.0)
-            selling_parking = safe_num(inv.ti_parking_charges) if inv else (safe_num(trip.tc_parkingcost) if getattr(trip, 'tc_parkingcost_check', True) else 0.0)
-            selling_rto = safe_num(trip.tc_rtocost) if getattr(trip, 'tc_rtocost_check', True) else 0.0
-            selling_beta = safe_num(trip.tc_betacost) if getattr(trip, 'tc_betacost_check', True) else 0.0
-            selling_cancellation = safe_num(inv.ti_cancellation_charges) if inv else (safe_num(trip.tc_cancellation) if getattr(trip, 'tc_cancellation_check', True) else 0.0)
-
-            return (selling_trip + selling_toll + selling_supervisor + selling_loading + selling_unloading +
-                    selling_weighment + selling_halting + selling_handling + selling_parking +
-                    selling_rto + selling_beta + selling_cancellation)
-
-        for idx, trip in enumerate(all_matching_trips, start=1):
-            inv = invoice_obj_map.get(trip.id)
-            trip_expenses = expense_map.get(trip.id, [])
-            va_info = resolve_trip_allotment(trip, va_map)
-            ab_bill = attached_bill_map.get(trip.id) or (
-                attached_bill_map.get(str(trip.tr_tripnumber).strip().upper()) if trip.tr_tripnumber else None)
-            mb_bill = bill_no_map.get(trip.id) or (
-                bill_no_map.get(str(trip.tr_tripnumber).strip().upper()) if trip.tr_tripnumber else None)
-
-            selling = fast_get_trip_selling(trip, inv, va_info)
-
-            # Buying calculation
-            v_source = trip.tr_vehiclesource_id
-            total_buying = 0.0
-
-            if v_source == 1:  # OWN
-                fuel = fuel_lookup.get(trip.id, 0.0) or 0.0
-                salary = salary_lookup.get(trip.id, 0.0) or 0.0
-                other_exp = 0.0
-                for e in trip_expenses:
-                    et = str(e.de_expense_type).lower() if e.de_expense_type else ""
-                    cv = safe_num(e.de_total_cost)
-                    if 'salary' in et or any(k in et for k in ['fuel', 'diesel']):
-                        pass
-                    else:
-                        other_exp += cv
-                total_buying = fuel + salary + other_exp
-
-            elif v_source == 2:  # ATTACHED
-                if ab_bill:
-                    km_run = max(0, safe_num(trip.tr_reportedkm_delivery or trip.tr_reportedkm) - safe_num(trip.tr_departedkm))
-                    ab_buy_cost = safe_num(ab_bill.ab_buy_cost)
-                    ab_total_km = safe_num(ab_bill.ab_total_km_run)
-                    if 0 < km_run < 5000:
-                        ab_rate = (ab_buy_cost / ab_total_km) if ab_total_km > 0 else 0
-                        total_buying = round(ab_rate * km_run, 2)
-                    else:
-                        num_trips = 1
-                        if ab_bill.ab_selected_trips:
-                            num_trips = len([it.strip() for it in ab_bill.ab_selected_trips.split(',') if it.strip()])
-                        if num_trips < 1: num_trips = 1
-                        total_buying = round(ab_buy_cost / num_trips, 2)
-                else:
-                    total_buying = 0.0
-
-            elif v_source == 3:  # MARKET
-                if mb_bill and mb_bill.mb_trip_details and str(trip.id) in mb_bill.mb_trip_details:
-                    details = mb_bill.mb_trip_details[str(trip.id)]
-                    total_buying = (
-                        safe_num(details.get('trip_cost', 0)) +
-                        safe_num(details.get('loading_cost', 0)) +
-                        safe_num(details.get('unloading_cost', 0)) +
-                        safe_num(details.get('parking_cost', 0)) +
-                        safe_num(details.get('halting_cost', 0)) +
-                        safe_num(details.get('weighment_cost', 0)) +
-                        safe_num(details.get('handling_cost', 0)) +
-                        safe_num(details.get('cancellation_cost', 0))
-                    )
-                else:
-                    tc_tripcost = safe_num(va_info.va_specialbuy) if (va_info and safe_num(va_info.va_specialbuy) > 0) else 0.0
-                    tc_tollcost = safe_num(trip.tc_tollcost) if getattr(trip, 'tc_tollcost_vendor_check', False) else 0.0
-                    tc_supervisorcost = safe_num(trip.tc_supervisorcost) if getattr(trip, 'tc_supervisorcost_vendor_check', False) else 0.0
-                    tc_loadingcost = safe_num(trip.tc_loadingcost) if getattr(trip, 'tc_loadingcost_vendor_check', False) else 0.0
-                    tc_unloadingcost = safe_num(trip.tc_unloadingcost) if getattr(trip, 'tc_unloadingcost_vendor_check', False) else 0.0
-                    tc_weighmentcost = safe_num(trip.tc_weighmentcost) if getattr(trip, 'tc_weighmentcost_vendor_check', False) else 0.0
-                    tc_handlingcost = safe_num(trip.tc_handlingcost) if getattr(trip, 'tc_handlingcost_vendor_check', False) else 0.0
-                    tc_parkingcost = safe_num(trip.tc_parkingcost) if getattr(trip, 'tc_parkingcost_vendor_check', False) else 0.0
-                    tc_rtocost = safe_num(trip.tc_rtocost) if getattr(trip, 'tc_rtocost_vendor_check', False) else 0.0
-                    tc_betacost = safe_num(trip.tc_betacost) if getattr(trip, 'tc_betacost_vendor_check', False) else 0.0
-                    tc_cancellation = safe_num(trip.tc_cancellation) if getattr(trip, 'tc_cancellation_vendor_check', False) else 0.0
-
-                    halting_days = safe_num(trip.tc_no_of_days_halting)
-                    if getattr(trip, 'tc_total_halting_cost_vendor_check', False) and safe_num(trip.tc_total_halting_cost) > 0:
-                        tc_haltingcost = safe_num(trip.tc_total_halting_cost)
-                    elif getattr(trip, 'tc_haltingcost_vendor_check', False) and safe_num(trip.tc_haltingcost) > 0:
-                        tc_haltingcost = safe_num(trip.tc_haltingcost) * halting_days
-                    else:
-                        tc_haltingcost = 0.0
-
-                    total_buying = (tc_tripcost + tc_tollcost + tc_supervisorcost + tc_loadingcost + tc_unloadingcost +
-                                    tc_weighmentcost + tc_haltingcost + tc_handlingcost + tc_parkingcost +
-                                    tc_rtocost + tc_betacost + tc_cancellation)
-
-            profit = selling - total_buying
-            profit_pct = (profit / selling * 100) if selling > 0 else 0.0
-
-            disp_date = ""
-            date_val = getattr(trip, 'tr_departeddate', None) or getattr(trip, 'tr_created_at', None)
-            if date_val:
-                try:
-                    disp_date = date_val.strftime("%d-%m-%Y")
-                except:
-                    disp_date = str(date_val)[:10]
-
-            veh_source_display = safe_str(trip.tr_vehiclesource)
-            if not veh_source_display and trip.tr_vehiclenumber:
-                clean_no = str(trip.tr_vehiclenumber).replace(" ", "").upper()
-                v_match = vehicle_map.get(clean_no) or vehicle_map.get(trip.tr_vehiclenumber)
-                veh_source_display = v_match if v_match else "MARKET"
-
-            row_data = [
-                idx,
-                disp_date,
-                get_trip_cnote_or_fallback(trip),
-                safe_str(trip.tr_enquirynumber.en_customername) if trip.tr_enquirynumber else "",
-                safe_str(trip.tr_departedlocation),
-                safe_str(trip.tr_reportedlocation),
-                veh_source_display,
-                safe_str(trip.tr_vehiclenumber),
-                safe_str(trip.tr_vehicletype_placed or trip.tr_vehicletype),
-                round(selling, 2),
-                round(total_buying, 2),
-                round(profit, 2),
-                f"{round(profit_pct, 2)}%"
-            ]
+        for row_data in rows:
             ws.append(row_data)
 
         output = BytesIO()
@@ -8671,6 +8504,25 @@ def location_pl_report_view(request):
         if t_id and t_id in trip_id_to_pk:
             expense_map.setdefault(t_id, []).append(e)
 
+    from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
+    trip_keys = set()
+    for t in trips_list:
+        if getattr(t, 'tr_tripnumber', None):
+            trip_keys.add(t.tr_tripnumber)
+        if getattr(t, 'tr_consignmentnumber', None) and getattr(t.tr_consignmentnumber, 'co_consignmentnumber', None):
+            trip_keys.add(t.tr_consignmentnumber.co_consignmentnumber)
+    petty_cash_map = {}
+    if trip_keys:
+        pc_qs = TMSPettyCashInfo.objects.filter(
+            tpc_job_no__in=list(trip_keys),
+            tpc_source_driver_expense_id__isnull=True
+        ).exclude(
+            tpc_remarks__icontains='[Auto-generated from Driver Settlement'
+        ).select_related('tpc_expense_type')
+        for pc in pc_qs:
+            if pc.tpc_job_no:
+                petty_cash_map.setdefault(pc.tpc_job_no, []).append(pc)
+
     all_allotments = Vehicle_allotmentInfo.objects.filter(
         va_enquirynumber_id__in=[t.tr_enquirynumber_id for t in all_trips if t.tr_enquirynumber_id]
     ).select_related('va_vendor', 'va_vehiclenumber')
@@ -8771,7 +8623,7 @@ def location_pl_report_view(request):
     if branch_id:
         own_trips_qs = own_trips_qs.filter(get_branch_filter_q(branch_id))
     if date_from and date_to:
-        own_trips_qs = own_trips_qs.filter(resolved_date__date__range=[date_from, date_to])
+        own_trips_qs = own_trips_qs.filter(resolved_date__range=[_local_day_start(date_from), _local_day_end(date_to)])
     elif date_from:
         own_trips_qs = own_trips_qs.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -8894,7 +8746,7 @@ def location_pl_report_view(request):
     if branch_id:
         att_base_trips = att_base_trips.filter(get_branch_filter_q(branch_id))
     if date_from and date_to:
-        att_base_trips = att_base_trips.filter(resolved_date__date__range=[date_from, date_to])
+        att_base_trips = att_base_trips.filter(resolved_date__range=[_local_day_start(date_from), _local_day_end(date_to)])
     elif date_from:
         att_base_trips = att_base_trips.filter(resolved_date__gte=_local_day_start(date_from))
     elif date_to:
@@ -9229,9 +9081,15 @@ def time_analysis_report_ajax_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -10239,9 +10097,15 @@ def invoice_pending_report_export_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -10681,9 +10545,9 @@ def driver_balance_report_export_view(request):
     for idx, driver in enumerate(drivers_qs.order_by('dm_name'), start=1):
         expenses_qs = Driverexpense.objects.filter(de_driver_id__driver=driver)
         if from_date:
-            expenses_qs = expenses_qs.filter(de_date__date__gte=from_date)
+            expenses_qs = expenses_qs.filter(de_date__gte=_local_day_start(from_date))
         if to_date:
-            expenses_qs = expenses_qs.filter(de_date__date__lte=to_date)
+            expenses_qs = expenses_qs.filter(de_date__lte=_local_day_end(to_date))
 
         advances_total = expenses_qs.filter(de_expense_type_id=1).aggregate(total=Sum('de_total_cost'))['total'] or 0
         expenses_total = expenses_qs.filter(de_expense_type_id=2).aggregate(total=Sum('de_total_cost'))['total'] or 0
@@ -10801,9 +10665,15 @@ def vehicle_log_report_export_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -11470,7 +11340,7 @@ def daily_trip_count_report_export_view(request):
     )
 
     if from_date and to_date:
-        trips = trips.filter(resolved_date__date__range=[from_date, to_date])
+        trips = trips.filter(resolved_date__range=[_local_day_start(from_date), _local_day_end(to_date)])
     elif from_date:
         trips = trips.filter(resolved_date__gte=_local_day_start(from_date))
     elif to_date:
@@ -11770,9 +11640,15 @@ def time_analysis_report_export_view(request):
                     (Q(tr_consignmentnumber__isnull=True) & Q(tr_tripnumber__icontains='BLR'))
                 )
             elif b_id == 3:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') | Q(tr_tripnumber__icontains='PNY'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='PNY') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='PNY'))
+                )
             elif b_id == 4:
-                trips = trips.filter(Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') | Q(tr_tripnumber__icontains='HYD'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='HYD') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='HYD'))
+                )
             else:
                 loc = Location_info.objects.get(id=b_id)
                 trips = trips.filter(tr_enquirynumber__en_customername__cu_name__icontains=loc.loc_name)
@@ -12268,11 +12144,15 @@ def diesel_vs_revenue_report_export_view(request):
             branch_obj = Location_info.objects.get(id=branch_id)
             branch_name = branch_obj.loc_name.upper()
             if "MAA" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='MAA') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='MAA') | Q(tr_tripnumber__icontains='MAA'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='MAA') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='MAA'))
+                )
             elif "BLR" in branch_name:
-                trips = trips.filter(Q(tr_enquirynumber__en_customername__cu_name__icontains='BLR') | Q(
-                    tr_consignmentnumber__co_consignmentnumber__icontains='BLR') | Q(tr_tripnumber__icontains='BLR'))
+                trips = trips.filter(
+                    Q(tr_consignmentnumber__co_consignmentnumber__icontains='BLR') |
+                    ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains='BLR'))
+                )
         except Location_info.DoesNotExist:
             pass
 
@@ -12663,6 +12543,10 @@ def transport_mis(request):
     selected_unit = request.GET.get("unit")
     from_date = request.GET.get("from_date")
     to_date = request.GET.get("to_date")
+    if not from_date and not to_date:
+        today = date.today()
+        from_date = today.replace(day=1).strftime("%Y-%m-%d")
+        to_date = today.strftime("%Y-%m-%d")
     selected_year = request.GET.get("year")
     selected_vehicle_source = request.GET.get("vehicle_source")
 
@@ -12755,12 +12639,12 @@ def transport_mis(request):
             budget_filter["bf_unit_reference__unit_name"] = selected_unit
 
     if from_date:
-        expenses_filter["exp_ext_expense_number__exp_service_start_date__date__gte"] = from_date
+        expenses_filter["exp_ext_expense_number__exp_service_start_date__gte"] = _local_day_start(from_date)
         budget_filter["bf_start_date_year__gte"] = from_date
         income_filter["ti_inv_date__gte"] = from_date
 
     if to_date:
-        expenses_filter["exp_ext_expense_number__exp_service_start_date__date__lte"] = to_date
+        expenses_filter["exp_ext_expense_number__exp_service_start_date__lte"] = _local_day_end(to_date)
         budget_filter["bf_start_date_year__lte"] = to_date
         income_filter["ti_inv_date__lte"] = to_date
 
@@ -12870,7 +12754,6 @@ def transport_mis(request):
     for item in attached_summary:
         month = item["ab_from_date__month"]
         if month in display_months_indices:
-            expense_dict[trans_cat][month] += float(item["total_attached"] or 0)
             expense_dict[toll_cat][month] += float(item["total_toll"] or 0)
             expense_dict[extra_km_cat][month] += float(item["total_extra_km"] or 0)
 
@@ -12882,9 +12765,9 @@ def transport_mis(request):
     if selected_branch:
         trip_filter["tr_updated_by__user_extinfo__emp_branch__loc_name"] = selected_branch
     if from_date:
-        trip_filter["tr_departeddate__date__gte"] = from_date
+        trip_filter["tr_departeddate__gte"] = _local_day_start(from_date)
     if to_date:
-        trip_filter["tr_departeddate__date__lte"] = to_date
+        trip_filter["tr_departeddate__lte"] = _local_day_end(to_date)
 
     if selected_vehicle_source in ['M-Dept', 'B-Dept']:
         trip_summary = []
@@ -12936,67 +12819,18 @@ def transport_mis(request):
         if month in display_months_indices:
             expense_dict[toll_cat][month] += float(item["total_toll_trip_closure"] or 0)
 
-    # --- Add Driver Settlement & Direct Petty Cash expenses to Actuals ---
+    # --- Add Direct & Driver Settlement Petty Cash expenses to Actuals ---
     betta_cat = "Driver Betta"
-    for cat in [betta_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat]:
+    acting_driver_cat = "Acting Driver"
+    cng_cat = "CNG"
+    incentive_drivers_cat = "Incentive-Drivers"
+    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat]:
         if cat not in expense_dict:
             expense_dict[cat] = {i: 0 for i in display_months_indices}
 
-    # 1. Driver Settlement (Driverexpense)
-    de_qs = Driverexpense.objects.filter(
-        Q(de_battacost__gt=0) | Q(de_parkingcost__gt=0) | Q(de_loadingcost__gt=0) |
-        Q(de_unloadingcost__gt=0) | Q(de_weighmentcost__gt=0) | Q(de_supervisorcost__gt=0) |
-        Q(de_handlingcost__gt=0)
-    ).select_related('de_expense_type', 'driver_name__dm_user_id__user_extinfo__emp_branch')
-    if selected_year:
-        de_qs = de_qs.filter(Q(de_date__year=selected_year) | (Q(de_date__isnull=True) & Q(trip_date__year=selected_year)))
-    if selected_vehicle_source in ['M-Dept', 'B-Dept']:
-        de_qs = de_qs.none()
-    elif selected_vehicle_source and selected_vehicle_source != "BVM - OWN":
-        de_qs = de_qs.none()
-
-    for de in de_qs:
-        dt = de.de_date.date() if de.de_date else de.trip_date
-        if not dt:
-            continue
-        if selected_year and dt.year != selected_year:
-            continue
-        if from_date and str(dt) < from_date:
-            continue
-        if to_date and str(dt) > to_date:
-            continue
-
-        if selected_branch:
-            branch_code = "MAA" if ("MAA" in selected_branch or "Chennai" in selected_branch) else (
-                "BLR" if ("BLR" in selected_branch or "Bangalore" in selected_branch) else selected_branch
-            )
-            emp_br = ''
-            if de.driver_name and de.driver_name.dm_user_id and hasattr(de.driver_name.dm_user_id, 'user_extinfo'):
-                if getattr(de.driver_name.dm_user_id.user_extinfo, 'emp_branch', None):
-                    emp_br = de.driver_name.dm_user_id.user_extinfo.emp_branch.loc_name or ''
-            tr_str = str(de.trip_number or de.de_trip_number or '')
-            if branch_code not in emp_br and branch_code not in tr_str:
-                continue
-
-        if dt.month in display_months_indices:
-            expense_dict[betta_cat][dt.month] += float(de.de_battacost or 0)
-            expense_dict[parking_cat][dt.month] += float(de.de_parkingcost or 0)
-            expense_dict[loading_cat][dt.month] += float(de.de_loadingcost or 0)
-            expense_dict[unloading_cat][dt.month] += float(de.de_unloadingcost or 0)
-            expense_dict[weighment_cat][dt.month] += float(de.de_weighmentcost or 0)
-            handling_val = float(de.de_supervisorcost or 0) + float(getattr(de, 'de_handlingcost', 0) or 0)
-            expense_dict[handling_exp_cat][dt.month] += handling_val
-            exp_type_str = str(getattr(de, 'de_expense_type', '') or '').lower()
-            if ('handling' in exp_type_str or 'supervisor' in exp_type_str) and not handling_val:
-                expense_dict[handling_exp_cat][dt.month] += float(getattr(de, 'de_total_cost', 0) or 0)
-
-    # 2. Direct Petty Cash (TMSPettyCashInfo) - Excluding auto-generated Driver Settlement vouchers
+    # Petty Cash (TMSPettyCashInfo) - Includes all Petty Cash vouchers (including Driver Settlement)
     from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
-    pc_qs = TMSPettyCashInfo.objects.filter(
-        tpc_source_driver_expense_id__isnull=True
-    ).exclude(
-        tpc_remarks__icontains='[Auto-generated from Driver Settlement'
-    ).select_related('tpc_expense_type', 'tpc_branch')
+    pc_qs = TMSPettyCashInfo.objects.all().select_related('tpc_expense_type', 'tpc_branch')
 
     if selected_vehicle_source in ['M-Dept', 'B-Dept']:
         pc_qs = pc_qs.none()
@@ -13013,7 +12847,8 @@ def transport_mis(request):
         )
         pc_qs = pc_qs.filter(
             Q(tpc_branch__loc_name__icontains=branch_code) |
-            Q(tpc_branch__loc_name=selected_branch)
+            Q(tpc_branch__loc_name=selected_branch) |
+            Q(tpc_job_no__icontains=branch_code)
         )
 
     for pc in pc_qs:
@@ -13033,6 +12868,12 @@ def transport_mis(request):
             amt = float(pc.tpc_amount or 0)
             if 'betta' in exp_name or 'batta' in exp_name or 'bata' in exp_name:
                 expense_dict[betta_cat][dt.month] += amt
+            elif 'acting' in exp_name:
+                expense_dict[acting_driver_cat][dt.month] += amt
+            elif 'cng' in exp_name:
+                expense_dict[cng_cat][dt.month] += amt
+            elif 'incentive' in exp_name:
+                expense_dict[incentive_drivers_cat][dt.month] += amt
             elif 'parking' in exp_name:
                 expense_dict[parking_cat][dt.month] += amt
             elif 'loading' in exp_name and 'unloading' not in exp_name:
@@ -13112,13 +12953,56 @@ def transport_mis(request):
     for item in market_summary:
         month = item["mb_bill_date__month"]
         if month in display_months_indices:
-            expense_dict[trans_cat][month] += float(item["total_transportation"] or 0)
             expense_dict[loading_cat][month] += float(item["total_loading"] or 0)
             expense_dict[unloading_cat][month] += float(item["total_unloading"] or 0)
             expense_dict[parking_cat][month] += float(item["total_parking"] or 0)
             expense_dict[halting_cat][month] += float(item["total_halting"] or 0)
             expense_dict[weighment_cat][month] += float(item["total_weighment"] or 0)
             expense_dict[handling_exp_cat][month] += float(item["total_handling"] or 0)
+
+    # --- Add Trip-wise Transportation (Attached Buy Cost + Market Trip Cost) from P&L Reports ---
+    import json
+    from django.http import HttpRequest, QueryDict
+
+    def _build_pl_request(d_from, d_to, br):
+        req = HttpRequest()
+        req.method = 'GET'
+        req.user = request.user
+        req.session = request.session
+        qd = QueryDict(mutable=True)
+        qd['draw'] = '1'
+        qd['start'] = '0'
+        qd['length'] = '-1'
+        if d_from:
+            qd['date_from'] = str(d_from)
+        if d_to:
+            qd['date_to'] = str(d_to)
+        if br:
+            qd['branch'] = str(br)
+        req.GET = qd
+        return req
+
+    pl_d_from = from_date or (f"{selected_year}-01-01" if selected_year else "")
+    pl_d_to = to_date or (f"{selected_year}-12-31" if selected_year else "")
+    pl_req = _build_pl_request(pl_d_from, pl_d_to, selected_branch)
+
+    def _sum_pl_col(resp):
+        payload = json.loads(resp.content.decode('utf-8'))
+        for r in payload.get('data', []):
+            d_str = str(r[1] or '').strip()
+            parts = d_str.split('-')
+            if len(parts) == 3 and parts[1].isdigit():
+                m = int(parts[1])
+                if m in display_months_indices:
+                    try:
+                        expense_dict[trans_cat][m] += float(r[21] or 0)
+                    except (TypeError, ValueError):
+                        pass
+
+    if not selected_vehicle_source or selected_vehicle_source == "ATTACHED":
+        _sum_pl_col(vendor_p_l_attached_report_ajax_view(pl_req))
+    if not selected_vehicle_source or selected_vehicle_source == "MARKET":
+        _sum_pl_col(vendor_p_l_mkt_report_ajax_view(pl_req))
 
     # --- Add Fuel Filling charges to "Diesel-Vehicle" Actual ---
     fuel_filter = {}
@@ -13226,7 +13110,9 @@ def transport_mis(request):
         )
 
     for pc in pc_maint_qs:
-        dt = pc.tpc_trip_date if (pc.tpc_trip_date and pc.tpc_trip_date.year >= 2000) else None
+        dt = pc.tpc_trip_date if (pc.tpc_trip_date and pc.tpc_trip_date.year >= 2000) else (
+            pc.tpc_transaction_date if (pc.tpc_transaction_date and pc.tpc_transaction_date.year >= 2000) else None
+        )
         if not dt:
             continue
         if selected_year and dt.year != selected_year:

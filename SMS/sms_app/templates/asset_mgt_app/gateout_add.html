@@ -7,10 +7,14 @@
     <div class="nav-pills-modern d-flex flex-wrap justify-content-center gap-2 mb-4">
         <a href="{% url 'gatein_update' gatein_id %}" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold" style="border-radius: 12px; color: #334155;">GATE-IN</a>
         <a href="{% url 'gateout_update' gatein_id %}" class="btn btn-warning active-step shadow-sm px-4 py-2 font-weight-bold text-white" style="border-radius: 12px; background: #f59e0b !important; color: #fff !important;">GATE-OUT</a>
-        {% if loadingbay_obj %}
-        <a href="{% url 'loadingbay_update' loadingbay_obj.id %}" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold" style="border-radius: 12px; color: #334155;">GOODS RECEIPT</a>
+        {% if gatein_form.instance.gateout_status|stringformat:"s" == "Completed" %}
+            {% if loadingbay_obj %}
+            <a href="{% url 'loadingbay_update' loadingbay_obj.id %}" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold" style="border-radius: 12px; color: #334155;">GOODS RECEIPT</a>
+            {% else %}
+            <a href="{% url 'loadingbay_insert' %}" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold" style="border-radius: 12px; color: #334155;">GOODS RECEIPT</a>
+            {% endif %}
         {% else %}
-        <a href="{% url 'loadingbay_insert' %}" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold" style="border-radius: 12px; color: #334155;">GOODS RECEIPT</a>
+            <a href="javascript:void(0)" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold disable_a_href" style="border-radius: 12px; color: #94a3b8; pointer-events: none; opacity: 0.6;" title="Complete Gate-Out status first">GOODS RECEIPT</a>
         {% endif %}
         <a href="#" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold" style="border-radius: 12px; color: #334155;">INSPECTION</a>
         <a href="#" class="btn btn-light shadow-sm px-4 py-2 font-weight-bold" style="border-radius: 12px; color: #334155;">DAMAGE/DEVIATION</a>
@@ -195,7 +199,7 @@
                         </div>
                         <div class="form-group form-group-modern">
                             <label class="form-label-modern field-label d-block">Status</label>
-                            {% render_field gatein_form.gatein_status class="form-control form-control-modern" id="gatein_status" %}
+                            {% render_field gatein_form.gateout_status class="form-control form-control-modern" id="gateout_status" %}
                         </div>
                     </div>
                 </div>

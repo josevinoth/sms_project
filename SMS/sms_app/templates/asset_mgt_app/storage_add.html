@@ -184,7 +184,7 @@
     <!-- Job Strip -->
     <div class="storage-progress-strip mb-3">
         <div class="storage-job-pill">Job # {{ wh_job_id|default:"—" }}</div>
-        <div class="storage-job-pill" style="background: #f1f5f9;">Invoice: {{ loadingbay_list.0.lb_invoice|default:goods_list.0.wh_goods_invoice|default:gatein_list.0.gatein_invoice|default:"—" }}</div>
+        <div class="storage-job-pill" style="background: #f1f5f9;">Invoice: {% with lb=loadingbay_list|first gd=goods_list|first gi=gatein_list|first %}{% if lb and lb.lb_invoice %}{{ lb.lb_invoice }}{% elif gd and gd.wh_goods_invoice %}{{ gd.wh_goods_invoice }}{% elif gi and gi.gatein_invoice %}{{ gi.gatein_invoice }}{% else %}—{% endif %}{% endwith %}</div>
         <div class="d-flex flex-wrap ml-auto" style="font-size: 0.82rem; color: inherit; opacity: 0.9; gap: 14px;">
             <span><strong>Arrival:</strong> {{ arrival_date|default:"—" }}</span>
             <span><strong>Unloading:</strong> {{ unloading_start_time|default:"—" }} → {{ unloading_end_time|default:"—" }}</span>

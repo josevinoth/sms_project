@@ -1445,7 +1445,7 @@ def trip_report(request):
     if branch in ('MAA', 'BLR'):
         trips = trips.filter(
             Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
-            Q(tr_tripnumber__icontains=branch)
+            ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains=branch))
         )
 
     # -------------------------
@@ -1740,7 +1740,7 @@ def _get_filtered_dmr_trips(params, customer_id, dept_id, dept_name, from_loc, t
     if branch in ('MAA', 'BLR'):
         qs = qs.filter(
             Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
-            Q(tr_tripnumber__icontains=branch)
+            ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains=branch))
         )
 
     search_value = (params.get('search') or params.get('search[value]') or '').strip()
@@ -2064,7 +2064,7 @@ def trip_report_ajax(request):
     if branch in ('MAA', 'BLR'):
         trips = trips.filter(
             Q(tr_consignmentnumber__co_consignmentnumber__icontains=branch) |
-            Q(tr_tripnumber__icontains=branch)
+            ((Q(tr_consignmentnumber__isnull=True) | Q(tr_consignmentnumber__co_consignmentnumber='')) & Q(tr_tripnumber__icontains=branch))
         )
 
     # Determine headers/template_key for this filter set (use customer/dept names if available)

@@ -419,7 +419,7 @@
                             // If it's the initial load of an edit page, use saved IDs. 
                             // Otherwise (new selection), check ALL trips by default.
                             var isChecked = (isInitialLoad ? savedIds.includes(String(trip.trip_no)) : true) ? "checked" : "";
-                            var displayCnote = trip.cnote || "";
+                            var displayCnote = trip.cnote || trip.trip_no || "";
                             var row = `<tr data-id="${trip.trip_no}" data-trip-id="${trip.id}" data-km="${trip.trip_km}" data-parking="${trip.parking_cost}" data-toll="${trip.toll_cost}" data-selling="${trip.buy_cost}">
                                     <td><input type="checkbox" class="trip-checkbox" value="${trip.trip_no}" ${isChecked}></td>
                                     <td>${trip.trip_date}</td>
