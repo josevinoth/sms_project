@@ -13,14 +13,15 @@ from sms_app.sub_models.emailmaster_mod import Emailmaster
 
 logger = logging.getLogger(__name__)
 
-# Configure recipient email(s) here (comma-separated)
+# Configure recipient email(s) and cutoff date here
 DEFAULT_HALT_TO = ""
 DEFAULT_HALT_CC = ""
+DEFAULT_HALT_START_DATE = "2026-12-22 00:01:00"
 
 
 def get_halt_cutoff_datetime() -> datetime.datetime:
     """Return timezone-aware cutoff datetime from HALT_DIGEST_START_DATE."""
-    raw = getattr(settings, "HALT_DIGEST_START_DATE", "2026-12-22 14:46:00")
+    raw = getattr(settings, "HALT_DIGEST_START_DATE", DEFAULT_HALT_START_DATE)
     tz = timezone.get_current_timezone()
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
         try:
@@ -127,11 +128,13 @@ def get_halted_trips(
     if threshold_hours is None:
         threshold_hours = float(getattr(settings, "HALT_THRESHOLD_HOURS", 6.0))
 
+    cutoff_dt = get_halt_cutoff_datetime()
     cutoff_threshold = now - datetime.timedelta(hours=threshold_hours)
 
     base_qs = (
         TripdetailInfo.objects.filter(
             tr_category_id=1,
+            tr_created_at__gte=cutoff_dt,
         )
         .exclude(
             Q(tc_financestatus_id__in=[3, 10, 11]) | Q(tc_cancellation_check=True)
