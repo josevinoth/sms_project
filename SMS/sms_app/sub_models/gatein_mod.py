@@ -25,6 +25,7 @@ class Gatein_info(models.Model):
     gatein_truck_number = models.CharField(blank=True, null=True, max_length=2000)
     gatein_truck_type = models.CharField(blank=True, null=True, max_length=2000)
     gatein_status = models.ForeignKey(StatusList, on_delete=models.CASCADE, default=6,null=True)
+    gateout_status = models.ForeignKey(StatusList, on_delete=models.CASCADE, related_name='gateout_status_records', default=6, null=True, blank=True)
     gatein_comodity = models.ForeignKey(Stock_type, on_delete=models.CASCADE,null=True)
     gatein_pre_id = models.ForeignKey(Gatein_pre_info, on_delete=models.CASCADE,default='',null=True)
     gatein_created_at = models.DateTimeField(null=True,auto_now_add=True)

@@ -419,6 +419,38 @@ def load_pre_gate_in_truck_details(request):
     Truck_Name=[]
     for i in Truck_Type:
         Truck_Name.append(VehicletypeInfo.objects.get(id=i).vt_vehicletype)
+
+    existing_gatein_data = None
+    existing_gi = Gatein_info.objects.filter(
+        gatein_truck_number_n__pregatein_number=pre_gatein_id,
+        gatein_truck_number_n__pregatein_truck_number=pre_gatein_truck_number_val
+    ).order_by('-id').first()
+    if existing_gi:
+        def _fmt_dt_local(dt):
+            if not dt:
+                return ''
+            return dt.astimezone(ist).strftime('%Y-%m-%dT%H:%M')
+        existing_gatein_data = {
+            'job_no': existing_gi.gatein_job_no or '',
+            'gatein_driver': existing_gi.gatein_driver or '',
+            'gatein_contact_number': existing_gi.gatein_contact_number or '',
+            'gatein_dl_number': existing_gi.gatein_dl_number or '',
+            'gatein_lock_type': existing_gi.gatein_lock_type_id or '',
+            'gatein_otl': existing_gi.gatein_otl or '',
+            'gatein_job_category': existing_gi.gatein_job_category_id or '',
+            'gatein_orig_doc_pouch': getattr(existing_gi.gatein_orig_doc_pouch, 'pk', existing_gi.gatein_orig_doc_pouch) or '',
+            'gatein_pouch_details': getattr(existing_gi.gatein_pouch_details, 'pk', existing_gi.gatein_pouch_details) or '',
+            'gatein_eway_bill': existing_gi.gatein_eway_bill or '',
+            'gatein_eway_validity': _fmt_dt_local(existing_gi.gatein_eway_validity),
+            'gatein_unloading_start_time': _fmt_dt_local(existing_gi.gatein_unloading_start_time),
+            'gatein_unloading_end_time': _fmt_dt_local(existing_gi.gatein_unloading_end_time),
+            'gatein_dock_out_date': _fmt_dt_local(existing_gi.gatein_dock_out_date),
+            'gatein_invoice_count': existing_gi.gatein_invoice_count if existing_gi.gatein_invoice_count is not None else '',
+            'gatein_billing_type': existing_gi.gatein_billing_type or '',
+            'gatein_forklift_hours': existing_gi.gatein_forklift_hours if existing_gi.gatein_forklift_hours is not None else '',
+            'gatein_no_of_forklifts': existing_gi.gatein_no_of_forklifts if existing_gi.gatein_no_of_forklifts is not None else '',
+        }
+
     data = {
             'Transporter': list(Transporter),
             'Driver_Name': list(Driver_Name),
@@ -429,6 +461,7 @@ def load_pre_gate_in_truck_details(request):
             'Truck_Type': list(Truck_Name),
             'dock_in_time': formatted_dock_in_time,
             'Customer_Id': list(Customer_Id),
+            'existing_gatein': existing_gatein_data,
         }
     # return HttpResponse(json.dumps(data))
     return JsonResponse((data))
@@ -597,6 +630,21 @@ def gatein_list_ajax(request):
             Q(gatein_invoice__icontains=search_value) |
             Q(gatein_customer__cu_name__icontains=search_value)
         )
+
+    col_search_fields = {
+        1: 'id',
+        2: 'gatein_created_at',
+        3: 'gatein_pre_id__gatein_pre_number',
+        6: 'gatein_job_no',
+        7: 'gatein_invoice',
+        8: 'gatein_customer__cu_name',
+        9: 'gatein_updated_at',
+        10: 'gatein_updated_by__username',
+    }
+    for col_idx, field_name in col_search_fields.items():
+        col_val = request.GET.get(f'columns[{col_idx}][search][value]', '').strip()
+        if col_val:
+            queryset = queryset.filter(**{f'{field_name}__icontains': col_val})
 
     total_records = Gatein_info.objects.count()
     filtered_records = queryset.count()

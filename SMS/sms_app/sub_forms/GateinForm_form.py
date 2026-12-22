@@ -17,6 +17,7 @@ class GateinaddForm(forms.ModelForm):
         super(GateinaddForm, self).__init__(*args, **kwargs)
         self.fields['gatein_driver'].empty_label = "--Select--"
         self.fields['gatein_status'].empty_label = "--Select--"
+        self.fields['gateout_status'].empty_label = "--Select--"
         self.fields['gatein_customer'].empty_label = "--Select--"
         self.fields['gatein_department'].empty_label = "--Select--"
         self.fields['gatein_department'].required = False
@@ -42,6 +43,7 @@ class GateinaddForm(forms.ModelForm):
         self.fields['gatein_updated_by'].required = False
         self.fields['gatein_job_status'].required = False
         self.fields['gatein_status'].required = False
+        self.fields['gateout_status'].required = False
         self.fields['gatein_billing_type'].empty_label = "--Select--"
         self.fields['gatein_billing_type'].required = False
         self.fields['gatein_billing_type'].queryset = VehicletypeInfo.objects.filter(

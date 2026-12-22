@@ -169,6 +169,7 @@
                     </tbody>
                 </table>
             </div>
+            <div id="stock_table_pagination" class="d-flex justify-content-between align-items-center mt-2 px-1"></div>
         </div>
 
     </form>
@@ -254,14 +255,62 @@ function loadCustomerStocks() {
                 tbody.appendChild(tr);
             });
             recalcStockTotals();
+            stockCurrentPage = 1;
+            renderStockPage();
         });
 }
 
+var stockCurrentPage = 1;
+var stockPageSize = 10;
+
 function filterStockRows() {
+    stockCurrentPage = 1;
+    renderStockPage();
+}
+
+function renderStockPage() {
     var q = (document.getElementById('stock_table_search').value || '').toLowerCase();
-    document.querySelectorAll('#customer_stocks_tbody tr').forEach(function(tr) {
-        tr.style.display = tr.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+    var allRows = Array.from(document.querySelectorAll('#customer_stocks_tbody tr'));
+    var matched = [];
+    allRows.forEach(function(tr) {
+        if (!q || tr.textContent.toLowerCase().indexOf(q) !== -1) {
+            matched.push(tr);
+        } else {
+            tr.style.display = 'none';
+        }
     });
+    var total = matched.length;
+    var totalPages = Math.max(1, Math.ceil(total / stockPageSize));
+    if (stockCurrentPage > totalPages) stockCurrentPage = totalPages;
+    var start = (stockCurrentPage - 1) * stockPageSize;
+    var end = start + stockPageSize;
+    matched.forEach(function(tr, idx) {
+        tr.style.display = (idx >= start && idx < end) ? '' : 'none';
+    });
+    var pagDiv = document.getElementById('stock_table_pagination');
+    if (!pagDiv) return;
+    if (total === 0) {
+        pagDiv.innerHTML = '';
+        return;
+    }
+    var html = '<small class="text-muted">Showing ' + (start + 1) + ' to ' + Math.min(end, total) + ' of ' + total + ' entries</small>';
+    html += '<nav><ul class="pagination pagination-sm mb-0">';
+    html += '<li class="page-item ' + (stockCurrentPage === 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goStockPage(' + (stockCurrentPage - 1) + ')">Prev</a></li>';
+    for (var p = 1; p <= totalPages; p++) {
+        if (totalPages <= 7 || p === 1 || p === totalPages || Math.abs(p - stockCurrentPage) <= 1) {
+            html += '<li class="page-item ' + (p === stockCurrentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goStockPage(' + p + ')">' + p + '</a></li>';
+        } else if (Math.abs(p - stockCurrentPage) === 2) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (stockCurrentPage === totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goStockPage(' + (stockCurrentPage + 1) + ')">Next</a></li>';
+    html += '</ul></nav>';
+    pagDiv.innerHTML = html;
+}
+
+function goStockPage(p) {
+    stockCurrentPage = p;
+    renderStockPage();
 }
 
 function toggleAllStocks(master) {

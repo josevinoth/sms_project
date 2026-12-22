@@ -116,7 +116,7 @@
     </div>
 
     <div class="form-section mb-4" style="">
-        <form method="POST" id="gate_in" action="" enctype="multipart/form-data" data-load_customer_model-url="{% url 'load_customer_model' %}" >
+        <form method="POST" id="gate_in" action="" enctype="multipart/form-data" data-load_customer_model-url="{% url 'load_customer_model' %}" novalidate>
             {% csrf_token %}
 
             <div class="row">
@@ -222,6 +222,21 @@
                             </div>
                         </div>
                         {% endif %}
+                    </div>
+
+                    <div id="geodis_fields" style="display:none;">
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">HSN Code</label>
+                            {% render_field gatein_form.gatein_HSC id="gatein_HSC" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">GST</label>
+                            {% render_field gatein_form.gatein_GST id="gatein_GST" class="form-control form-control-modern" %}
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">GST %</label>
+                            {% render_field gatein_form.gatein_GST_percent id="gatein_GST_percent" class="form-control form-control-modern" %}
+                        </div>
                     </div>
 
                     <div class="form-group form-group-modern">
@@ -577,9 +592,7 @@
                 {% render_field gatein_form.gatein_customer_type id="gatein_customer_type" class="form-control form-control-modern disable_a_href" %}
                 {% render_field gatein_form.gatein_department id="gatein_department" class="form-control form-control-modern" %}
                 {% render_field gatein_form.gatein_comodity id="gatein_comodity" class="form-control form-control-modern" %}
-                {% render_field gatein_form.gatein_HSC id="gatein_HSC" class="form-control form-control-modern" %}
-                {% render_field gatein_form.gatein_GST id="gatein_GST" class="form-control form-control-modern" %}
-                {% render_field gatein_form.gatein_GST_percent id="gatein_GST_percent" class="form-control form-control-modern" %}
+
                 {% render_field gatein_form.gatein_no_of_pcs id="gatein_no_of_pcs" class="form-control form-control-modern" %}
                 {% render_field gatein_form.gatein_destination id="gatein_destination" class="form-control form-control-modern" %}
                 {% render_field gatein_form.gatein_invoice_value id="gatein_invoice_value" class="form-control form-control-modern" %}
@@ -1026,40 +1039,50 @@
               'pre_gatein_id': pre_gatein_id,
         },
         success: function (data) {
-            var Transporter=data.Transporter;
-            var Driver_Name=data.Driver_Name;
-            var Driver_Contact=data.Driver_Contact;
-            var Driver_License=data.Driver_License;
-            var OTL=data.OTL;
-            var Truck_Number=data.Truck_Number;
-            var Truck_Type=data.Truck_Type;
-            var dock_in_time=data.dock_in_time;
-            document.getElementById("gatein_transporter").value =Transporter;
-            document.getElementById("gatein_truck_type").value =Truck_Type;
-            document.getElementById("gatein_truck_number").value =Truck_Number;
-            document.getElementById("gatein_otl").value =OTL;
-            document.getElementById("gatein_dl_number").value =Driver_License;
-            document.getElementById("gatein_contact_number").value =Driver_Contact;
-            document.getElementById("gatein_driver").value =Driver_Name;
-            document.getElementById("gatein_arrival_date").value =dock_in_time;
+            var setVal = function(id, val) {
+                var el = document.getElementById(id);
+                if (el && val !== undefined && val !== null) {
+                    el.value = Array.isArray(val) ? (val[0] !== undefined && val[0] !== null ? val[0] : '') : val;
+                }
+            };
+            setVal("gatein_transporter", data.Transporter);
+            setVal("gatein_truck_type", data.Truck_Type);
+            setVal("gatein_truck_number", data.Truck_Number);
+            setVal("gatein_otl", data.OTL);
+            setVal("gatein_dl_number", data.Driver_License);
+            setVal("gatein_contact_number", data.Driver_Contact);
+            setVal("gatein_driver", data.Driver_Name);
+            if (data.dock_in_time && data.dock_in_time[0]) {
+                setVal("gatein_arrival_date", data.dock_in_time[0].replace(' ', 'T').substring(0, 16));
+            }
             if (data.Customer_Id && data.Customer_Id[0]) {
                 $('#gatein_customer').val(data.Customer_Id[0]).trigger('change');
             }
+            if (data.existing_gatein) {
+                var eg = data.existing_gatein;
+                var fillFields = [
+                    'gatein_driver', 'gatein_contact_number', 'gatein_dl_number',
+                    'gatein_lock_type', 'gatein_otl', 'gatein_job_category',
+                    'gatein_orig_doc_pouch', 'gatein_pouch_details',
+                    'gatein_eway_bill', 'gatein_eway_validity',
+                    'gatein_unloading_start_time', 'gatein_unloading_end_time',
+                    'gatein_dock_out_date', 'gatein_invoice_count',
+                    'gatein_billing_type', 'gatein_forklift_hours', 'gatein_no_of_forklifts'
+                ];
+                fillFields.forEach(function (fid) {
+                    var el = document.getElementById(fid);
+                    if (el && eg[fid] !== undefined && eg[fid] !== '') {
+                        el.value = eg[fid];
+                    }
+                });
+                if (typeof toggleGateinOtl === 'function') toggleGateinOtl();
+                if (typeof toggleGateinJobCategory === 'function') toggleGateinJobCategory();
+                if (typeof togglePouchDetails === 'function') togglePouchDetails();
+                if (typeof calcForkliftCharges === 'function') calcForkliftCharges();
+            }
         }
       });
-      }
-
-      $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
-      $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
-      if ($('#gatein_customer').val()) {
-        fetchGateinStorageCost();
-      } else {
-        updateGateinJobWiseStorageCost();
-      }
     });
-
-    });
-      }
 
       $('#gatein_customer, #gatein_billing_type').on('change', fetchGateinStorageCost);
       $('#gatein_invoice_count').on('input change', updateGateinJobWiseStorageCost);
@@ -1442,14 +1465,67 @@ $(document).ready(function () {
                         'gatein_truck_number_val': truck_text
                     },
                     success: function(data) {
+                        var setVal = function(id, val) {
+                            var el = document.getElementById(id);
+                            if (el && val !== undefined && val !== null) {
+                                el.value = Array.isArray(val) ? (val[0] !== undefined && val[0] !== null ? val[0] : '') : val;
+                            }
+                        };
                         var cid = (data.Customer_Id && data.Customer_Id[0]) || data.customer_id;
                         if (cid) {
                             $('#gatein_customer').val(cid).trigger('change');
+                        }
+                        setVal('gatein_driver', data.Driver_Name);
+                        setVal('gatein_contact_number', data.Driver_Contact);
+                        setVal('gatein_dl_number', data.Driver_License);
+                        setVal('gatein_otl', data.OTL);
+                        setVal('gatein_transporter', data.Transporter);
+                        setVal('gatein_truck_type', data.Truck_Type);
+                        setVal('gatein_truck_number', data.Truck_Number);
+                        if (data.dock_in_time && data.dock_in_time[0]) {
+                            setVal('gatein_arrival_date', data.dock_in_time[0].replace(' ', 'T').substring(0, 16));
+                        }
+                        if (data.existing_gatein) {
+                            var eg = data.existing_gatein;
+                            var fillFields = [
+                                'gatein_driver', 'gatein_contact_number', 'gatein_dl_number',
+                                'gatein_lock_type', 'gatein_otl', 'gatein_job_category',
+                                'gatein_orig_doc_pouch', 'gatein_pouch_details',
+                                'gatein_eway_bill', 'gatein_eway_validity',
+                                'gatein_unloading_start_time', 'gatein_unloading_end_time',
+                                'gatein_dock_out_date', 'gatein_invoice_count',
+                                'gatein_billing_type', 'gatein_forklift_hours', 'gatein_no_of_forklifts'
+                            ];
+                            fillFields.forEach(function (fid) {
+                                var el = document.getElementById(fid);
+                                if (el && eg[fid] !== undefined && eg[fid] !== '') {
+                                    el.value = eg[fid];
+                                }
+                            });
+                            if (typeof toggleGateinOtl === 'function') toggleGateinOtl();
+                            if (typeof toggleGateinJobCategory === 'function') toggleGateinJobCategory();
+                            if (typeof togglePouchDetails === 'function') togglePouchDetails();
+                            if (typeof calcForkliftCharges === 'function') calcForkliftCharges();
                         }
                     }
                 });
             });
         }
+    });
+
+    $(document).ready(function() {
+        function toggleGeodisFields() {
+            var custText = ($('#gatein_customer option:selected').text() || '').trim().toUpperCase();
+            if (custText.indexOf('GEODIS') !== -1 && custText.indexOf('H&M') !== -1) {
+                $('#geodis_fields').show();
+                $('#gatein_HSC, #gatein_GST, #gatein_GST_percent').prop('required', true);
+            } else {
+                $('#geodis_fields').hide();
+                $('#gatein_HSC, #gatein_GST, #gatein_GST_percent').prop('required', false);
+            }
+        }
+        toggleGeodisFields();
+        $('#gatein_customer').on('change', toggleGeodisFields);
     });
 </script>
 {% endblock extra_js %}
