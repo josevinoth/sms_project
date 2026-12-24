@@ -160,7 +160,7 @@ def driver_expense_add(request, expense_id=0):
                     (exp.de_unloadingcost, 'Unloading', None),
                     (exp.de_weighmentcost, 'Weighment', None),
                     (exp.de_supervisorcost, 'Supervisor Cost', None),
-                    (exp.de_rtocost, 'RTO Expense', None),
+                    (exp.de_rtocost, 'Rates & Taxes', None),
                     (exp.de_battacost, 'Driver Betta', None),
                     (exp.de_handlingcost, 'Handling Cost', None),
                     (exp.de_salary_advance, 'Salary Advance', None),

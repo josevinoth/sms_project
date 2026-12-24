@@ -12887,6 +12887,8 @@ def transport_mis(request):
                 expense_dict[conveyance_cat][dt.month] += amt
             elif 'rto' in exp_name or 'rates & taxes' in exp_name or 'rates and taxes' in exp_name:
                 expense_dict[rates_taxes_cat][dt.month] += amt
+            elif 'toll' in exp_name:
+                expense_dict[toll_cat][dt.month] += amt
 
     # --- Add Driver Salary actuals to "Salaries & Wages-Drivers" ---
     from ..sub_models.driver_salary_mod import DriverSalaryInfo
