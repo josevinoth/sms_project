@@ -12821,7 +12821,9 @@ def transport_mis(request):
     acting_driver_cat = "Acting Driver"
     cng_cat = "CNG"
     incentive_drivers_cat = "Incentive-Drivers"
-    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat]:
+    conveyance_cat = "Conveyance Expenses"
+    rates_taxes_cat = "Rates & Taxes"
+    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat, conveyance_cat, rates_taxes_cat]:
         if cat not in expense_dict:
             expense_dict[cat] = {i: 0 for i in display_months_indices}
 
@@ -12877,10 +12879,14 @@ def transport_mis(request):
                 expense_dict[loading_cat][dt.month] += amt
             elif 'unloading' in exp_name:
                 expense_dict[unloading_cat][dt.month] += amt
-            elif 'weighment' in exp_name:
+            elif 'weighment' in exp_name or 'weightment' in exp_name:
                 expense_dict[weighment_cat][dt.month] += amt
             elif 'handling' in exp_name or 'supervisor' in exp_name or 'supervisor' in remarks_str:
                 expense_dict[handling_exp_cat][dt.month] += amt
+            elif 'conveyance' in exp_name:
+                expense_dict[conveyance_cat][dt.month] += amt
+            elif 'rto' in exp_name or 'rates & taxes' in exp_name or 'rates and taxes' in exp_name:
+                expense_dict[rates_taxes_cat][dt.month] += amt
 
     # --- Add Driver Salary actuals to "Salaries & Wages-Drivers" ---
     from ..sub_models.driver_salary_mod import DriverSalaryInfo

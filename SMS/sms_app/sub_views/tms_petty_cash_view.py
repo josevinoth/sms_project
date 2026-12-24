@@ -986,6 +986,11 @@ def tms_petty_cash_export_tally(request):
         'batta expense': 'Driver Betta',
         'driver betta': 'Driver Betta',
         'driver bata': 'Driver Betta',
+        'weighment cost': 'Weighment',
+        'weightment cost': 'Weighment',
+        'weighment': 'Weighment',
+        'rto': 'Rates & Taxes',
+        'rto cost': 'Rates & Taxes',
     }
 
     trans_petty_cash_ledgers = list(
