@@ -4352,9 +4352,6 @@ def _calculate_vendor_pl_attached_summary(base_trips, search_value, date_from, d
         empty_km_cost = round(empty_km_val * per_km_amount, 2)
         business_empty_km_cost = round(business_empty_km_val * per_km_amount, 2)
         total_toll_cost = round(tot_bill_toll, 2)
-        
-        # Buy Cost (Loaded / Business Cost) = exact remainder of the vehicle bill amount
-        total_buy_cost = round((tot_bill_amt - tot_bill_toll) - empty_km_cost - business_empty_km_cost, 2)
         total_expenses_all = round(tot_bill_amt, 2)
     else:
         cost_per_km = 0.0

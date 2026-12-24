@@ -1089,6 +1089,7 @@ def dispatch_list_ajax(request):
     if search_value:
         queryset = queryset.filter(
             Q(dispatch_num__icontains=search_value) |
+            Q(dispatch_pregateout__pregateout_id__icontains=search_value) |
             Q(dispatch_customer__cu_name__icontains=search_value) |
             Q(dispatch_transporter__icontains=search_value) |
             Q(dispatch_truck_number__icontains=search_value) |
@@ -1104,7 +1105,7 @@ def dispatch_list_ajax(request):
     order_dir = request.GET.get('order[0][dir]', 'desc')
 
     columns = [
-        'id', 'dispatch_created_at', 'dispatch_num', 'id', 'dispatch_customer__cu_name',
+        'id', 'dispatch_created_at', 'dispatch_num', 'dispatch_pregateout__pregateout_id', 'id', 'dispatch_customer__cu_name',
         'dispatch_transporter', 'dispatch_truck_number', 'dispatch_truck_type',
         'dispatch_cargo_picked', 'dispatch_sticker_pasted_bvm', 'dispatch_invoice_list',
         'dispatch_job_num_list', 'dispatch_status__status_title', 'dispatch_updated_by__username',
@@ -1157,6 +1158,7 @@ def dispatch_list_ajax(request):
             'dispatch_created_at': timezone.localtime(item.dispatch_created_at).strftime(
                 '%Y-%m-%d %H:%M:%S') if item.dispatch_created_at else '',
             'dispatch_num': item.dispatch_num or '',
+            'dispatch_pregateout': item.dispatch_pregateout.pregateout_id if getattr(item, 'dispatch_pregateout', None) else '',
             'gatepass': gatepass,
             'dispatch_customer': str(item.dispatch_customer.cu_name) if hasattr(item,
                                                                                 'dispatch_customer') and item.dispatch_customer else 'None',

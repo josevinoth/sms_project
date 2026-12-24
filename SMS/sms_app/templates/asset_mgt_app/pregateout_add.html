@@ -138,6 +138,12 @@
             <div class="form-section-title d-flex justify-content-between align-items-center">
                 <div><i class="fas fa-boxes text-primary mr-2"></i>CHECKED-IN STOCKS (SELECT TO MARK READY FOR DISPATCH)</div>
                 <div class="d-flex align-items-center">
+                    <select id="stock_page_size" class="form-control form-control-sm mr-2" style="width:auto;" onchange="changeStockPageSize(this.value)">
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
                     <input type="text" id="stock_table_search" class="form-control form-control-sm mr-2" style="width:220px;" placeholder="Search stock, job, invoice..." oninput="filterStockRows()">
                     <span class="badge badge-info" id="selected_stock_count">0 selected</span>
                 </div>
@@ -310,6 +316,12 @@ function renderStockPage() {
 
 function goStockPage(p) {
     stockCurrentPage = p;
+    renderStockPage();
+}
+
+function changeStockPageSize(val) {
+    stockPageSize = parseInt(val, 10) || 10;
+    stockCurrentPage = 1;
     renderStockPage();
 }
 

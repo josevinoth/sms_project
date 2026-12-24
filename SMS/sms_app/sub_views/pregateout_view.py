@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from ..models import Loadingbay_Info
 from django.http import JsonResponse
 from ..models import (
     Pregateout_info, PregateoutTruck, PregateoutStock,
@@ -156,8 +157,9 @@ def ajax_customer_checkedin_stocks(request):
             'partial_wt': pw if pw is not None else '',
             'bay': str(g.wh_bay) if g.wh_bay else '—',
             'customer_name': str(g.wh_customer_name) if g.wh_customer_name else '',
-            'consignee': g.wh_consignee or '',
-            'customer_type': str(g.wh_customer_type) if g.wh_customer_type else '',
+            'shipper': Loadingbay_Info.objects.filter(lb_job_no=g.wh_job_no).values_list('lb_shipper', flat=True).first() or '',
+            'consignee': Loadingbay_Info.objects.filter(lb_job_no=g.wh_job_no).values_list('lb_consignee', flat=True).first() or '',
+            'customer_type': customer_model or '',
             'branch': str(g.wh_branch) if g.wh_branch else '',
             'unit': str(g.wh_unit) if g.wh_unit else '',
             'stack': str(getattr(g, 'wh_stack_layer', '') or ''),
@@ -219,9 +221,9 @@ def ajax_pregateout_details(request):
             'weight': ps.dispatch_weight if ps.dispatch_weight is not None else (g.wh_goods_weight or 0),
             'status': ps.status,
             'customer_name': str(g.wh_customer_name) if g.wh_customer_name else '',
-            'consigner': g.wh_consigner or '',
-            'consignee': g.wh_consignee or '',
-            'customer_type': str(g.wh_customer_type) if g.wh_customer_type else '',
+            'consigner': Loadingbay_Info.objects.filter(lb_job_no=g.wh_job_no).values_list('lb_shipper', flat=True).first() or '',
+            'consignee': Loadingbay_Info.objects.filter(lb_job_no=g.wh_job_no).values_list('lb_consignee', flat=True).first() or '',
+            'customer_type': str(g.wh_customer_name.cu_businessmodel) if g.wh_customer_name and getattr(g.wh_customer_name, 'cu_businessmodel', None) else '',
             'branch': str(g.wh_branch) if g.wh_branch else '',
             'unit': str(g.wh_unit) if g.wh_unit else '',
             'bay': str(g.wh_bay) if g.wh_bay else '',

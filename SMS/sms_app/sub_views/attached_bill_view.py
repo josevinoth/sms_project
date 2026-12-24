@@ -107,7 +107,16 @@ def attached_bill_list(request):
 @login_required(login_url='login_page')
 def attached_bill_edit(request, id):
     record = get_object_or_404(AttachedBillInfo, id=id)
+    is_readonly = False
+    if not request.user.is_superuser:
+        from ..models import UserPageAccess
+        perm = UserPageAccess.objects.filter(user=request.user, page_key='tms_attached_bill').first()
+        is_readonly = not (perm and perm.can_edit)
+
     if request.method == "POST":
+        if is_readonly:
+            messages.error(request, "You do not have permission to edit this Attached Bill.")
+            return redirect('attached_bill_edit', id=id)
         form = AttachedBillForm(request.POST, request.FILES, instance=record)
         if form.is_valid():
             obj = form.save(commit=False)
@@ -149,7 +158,8 @@ def attached_bill_edit(request, id):
         {
             "form": form,
             "record": record,
-            "title": "Edit Attached Bill"
+            "title": "Edit Attached Bill",
+            "is_readonly": is_readonly,
         }
     )
 
@@ -765,9 +775,11 @@ def attached_bill_summary(request, id):
             'tr_departedlocation', 'tr_reportedlocation', 'tr_enquirynumber'
         ))
 
+    per_km_amount = ((actual_amount - toll_cost) / total_km_saved) if total_km_saved > 0 else 0
     # trip_days for display in summary
     summary_billed_trip_dates = set()
     trip_km_run = 0
+    loaded_buy_cost = 0.0
     for t in trips:
         start_km = t.tr_reportedkm_pickup if t.tr_reportedkm_pickup else (t.tr_departedkm or 0)
         closing_km = t.tr_reportedkm_delivery if t.tr_reportedkm_delivery else (t.tr_reportedkm or 0)
@@ -775,6 +787,7 @@ def attached_bill_summary(request, id):
             diff = closing_km - start_km
             if 0 < diff < 15000:
                 trip_km_run += diff
+                loaded_buy_cost += round(per_km_amount * diff, 2)
         if t.tr_departeddate:
             d = t.tr_departeddate.date()
             if d.weekday() != 6:  # Exclude Sundays (0=Monday, 6=Sunday)
@@ -791,11 +804,8 @@ def attached_bill_summary(request, id):
     trip_ratio = round(total_trips / days_run, 2) if days_run > 0 else 0
     trip_index = f"{total_trips} TRIPS / {days_run} WORKING DAYS = {trip_ratio} TRIPS/DAY" if days_run > 0 else f"{total_trips} TRIPS"
 
-    per_km_amount      = ((actual_amount - toll_cost) / total_km_saved) if total_km_saved > 0 else 0
     empty_km_buy_cost  = per_km_amount * empty_km
     business_empty_km_buy_cost = per_km_amount * business_empty_km
-    loaded_km          = total_km_saved - empty_km - business_empty_km
-    loaded_buy_cost    = per_km_amount * loaded_km
 
     # --- Selling = sum of all trip charges billed to customer ---
     from .transport_reports_view import get_tms_report_transport_charge

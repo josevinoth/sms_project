@@ -193,9 +193,11 @@
                     </div>
                 <!-- ================= ACTION BUTTONS ================= -->
                 <div class="action-row">
+                    {% if not is_readonly %}
                     <button type="submit" class="btn-modern btn-highlight">
                         <i class="fas fa-check"></i> Submit
                     </button>
+                    {% endif %}
                     <a href="{% url 'attached_bill_list' %}" class="btn-modern btn-cancel">
                         <i class="fas fa-times"></i> Cancel
                     </a>
@@ -854,4 +856,22 @@
 
 </style>
 
+{% if is_readonly %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.querySelector('form');
+    if (!form) return;
+    form.querySelectorAll('input, select, textarea').forEach(function(el) {
+        if (el.type === 'hidden') return;
+        if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') {
+            el.disabled = true;
+        } else {
+            el.readOnly = true;
+        }
+    });
+    const addBtn = document.getElementById('addTripsToForm');
+    if (addBtn) addBtn.style.display = 'none';
+});
+</script>
+{% endif %}
 {% endblock %}
