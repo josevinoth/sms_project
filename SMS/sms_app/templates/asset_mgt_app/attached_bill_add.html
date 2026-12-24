@@ -859,18 +859,31 @@
 {% if is_readonly %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const form = document.querySelector('form');
-    if (!form) return;
-    form.querySelectorAll('input, select, textarea').forEach(function(el) {
-        if (el.type === 'hidden') return;
-        if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') {
-            el.disabled = true;
-        } else {
-            el.readOnly = true;
-        }
-    });
+    function freezeContainer(container) {
+        if (!container) return;
+        container.querySelectorAll('input, select, textarea').forEach(function(el) {
+            if (el.type === 'hidden') return;
+            if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') {
+                el.disabled = true;
+            } else {
+                el.readOnly = true;
+            }
+        });
+    }
+
+    freezeContainer(document.querySelector('form'));
+
     const addBtn = document.getElementById('addTripsToForm');
     if (addBtn) addBtn.style.display = 'none';
+
+    const tripsTable = document.getElementById('tripsTable');
+    if (tripsTable) {
+        freezeContainer(tripsTable);
+        const observer = new MutationObserver(function() {
+            freezeContainer(tripsTable);
+        });
+        observer.observe(tripsTable, { childList: true, subtree: true });
+    }
 });
 </script>
 {% endif %}

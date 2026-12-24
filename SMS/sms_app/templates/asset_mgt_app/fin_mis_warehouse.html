@@ -68,6 +68,16 @@
                 <input type="date" id="to-date" name="to_date" value="{{ to_date }}" class="form-control form-control-modern">
             </div>
 
+            <div class="col-12 col-md-2 mb-2 mb-md-0">
+                <label for="unit-scale-filter" class="form-label-modern font-weight-bold">Value Unit</label>
+                <select id="unit-scale-filter" class="form-control form-control-modern" style="background-color: #fff3e0; border-color: #ffb74d; font-weight: 600;">
+                    <option value="raw">Raw</option>
+                    <option value="rupee">Rupees</option>
+                    <option value="lakh">Lakhs</option>
+                    <option value="crore">Crores</option>
+                </select>
+            </div>
+
             <div class="col-12 col-md-2 d-flex align-items-center" style="gap: 8px;">
                 <button type="button" onclick="updateFilters()" class="btn-modern btn-submit py-1 px-3 flex-grow-1" style="height: 36px;">
                     <i class="fas fa-filter mr-1"></i> Apply
@@ -290,9 +300,20 @@
       text: 'CSV',
 
       exportOptions: {
-          columns: ':visible'
+          columns: ':visible',
+          format: {
+              body: function (data, row, column, node) {
+                  return $(node).text().trim();
+              }
+          }
       },
       customize: function (csv) {
+      const unit = $('#unit-scale-filter').val();
+      let reportTitle = 'Warehouse MIS Report';
+      if (unit === 'lakh') reportTitle = 'Warehouse MIS Report (in Lakhs)';
+      else if (unit === 'crore') reportTitle = 'Warehouse MIS Report (in Crores)';
+      else if (unit === 'rupee') reportTitle = 'Warehouse MIS Report (in Rupees)';
+
       const monthCount = {{ months|length }};
       const topHeader = [
           'Warehouse',
@@ -303,15 +324,22 @@
           ...Array(monthCount).fill('Variance'),
           'Total Variance'
       ];
-      return topHeader.join(',') + '\n' + csv;
+      return reportTitle + '\n' + topHeader.join(',') + '\n' + csv;
   }
   },
 
               {
                   extend: 'excelHtml5',
                   text: 'Excel',
-
-                  exportOptions: { columns: ':visible' },
+                  title: 'Warehouse MIS Report',
+                  exportOptions: {
+                      columns: ':visible',
+                      format: {
+                          body: function (data, row, column, node) {
+                              return $(node).text().trim();
+                          }
+                      }
+                  },
                   customizeData: function (data) {
                       const monthCount = {{ months|length }};
                       const topHeader = [
@@ -325,11 +353,74 @@
                       ];
                       data.body.unshift(data.header);
                       data.header = topHeader;
+                  },
+                  customize: function (xlsx) {
+                      const sheet = xlsx.xl.worksheets['sheet1.xml'];
+                      const unit = $('#unit-scale-filter').val();
+                      let reportTitle = 'Warehouse MIS Report';
+                      if (unit === 'lakh') reportTitle = 'Warehouse MIS Report (in Lakhs)';
+                      else if (unit === 'crore') reportTitle = 'Warehouse MIS Report (in Crores)';
+                      else if (unit === 'rupee') reportTitle = 'Warehouse MIS Report (in Rupees)';
+
+                      $('c[r="A1"] is t, c[r="A1"] t', sheet).text(reportTitle);
+                      $('row:gt(2) c', sheet).attr('s', '50');
                   }
               }
           ]
       });
+
+      const savedUnit = localStorage.getItem('fin_mis_warehouse_unit_scale') || 'raw';
+      $('#unit-scale-filter').val(savedUnit);
+      if (savedUnit !== 'raw') {
+          applyUnitScale(savedUnit);
+      }
+      $('#unit-scale-filter').on('change', function () {
+          applyUnitScale($(this).val());
+      });
   });
+
+    function applyUnitScale(unit) {
+        if (!unit) unit = $('#unit-scale-filter').val() || 'raw';
+        localStorage.setItem('fin_mis_warehouse_unit_scale', unit);
+
+        let divisor = 1;
+        let decimals = 0;
+
+        if (unit === 'lakh') {
+            divisor = 100000;
+            decimals = 2;
+        } else if (unit === 'crore') {
+            divisor = 10000000;
+            decimals = 2;
+        }
+
+        $('#fin_table tbody td:not(:first-child)').each(function () {
+            if ($(this).attr('data-raw') === undefined) {
+                const initVal = parseFloat($(this).text().replace(/,/g, '').trim());
+                if (!isNaN(initVal)) {
+                    $(this).attr('data-raw', initVal);
+                }
+            }
+            const rawAttr = $(this).attr('data-raw');
+            if (rawAttr === undefined) return;
+            const raw = parseFloat(rawAttr);
+            if (isNaN(raw) || raw === 0) {
+                $(this).text('0');
+                return;
+            }
+
+            const converted = raw / divisor;
+            let formatted = '';
+            if (unit === 'raw') {
+                formatted = Math.round(converted).toString();
+            } else if (unit === 'rupee') {
+                formatted = Math.round(converted).toLocaleString('en-IN');
+            } else {
+                formatted = converted.toFixed(decimals);
+            }
+            $(this).text(formatted);
+        });
+    }
          document.getElementById('branch-filter').addEventListener('change', updateFilters);
         document.getElementById('unit-filter').addEventListener('change', updateFilters);
 
