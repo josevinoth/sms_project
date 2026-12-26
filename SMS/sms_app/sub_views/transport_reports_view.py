@@ -12823,7 +12823,8 @@ def transport_mis(request):
     incentive_drivers_cat = "Incentive-Drivers"
     conveyance_cat = "Conveyance Expenses"
     rates_taxes_cat = "Rates & Taxes"
-    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat, conveyance_cat, rates_taxes_cat]:
+    diesel_cat = "Diesel-Vehicle"
+    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat, conveyance_cat, rates_taxes_cat, diesel_cat]:
         if cat not in expense_dict:
             expense_dict[cat] = {i: 0 for i in display_months_indices}
 
@@ -12889,6 +12890,10 @@ def transport_mis(request):
                 expense_dict[rates_taxes_cat][dt.month] += amt
             elif 'toll' in exp_name:
                 expense_dict[toll_cat][dt.month] += amt
+            elif 'diesel' in exp_name:
+                expense_dict[diesel_cat][dt.month] += amt
+            elif 'halting' in exp_name:
+                expense_dict[halting_cat][dt.month] += amt
 
     # --- Add Driver Salary actuals to "Salaries & Wages-Drivers" ---
     from ..sub_models.driver_salary_mod import DriverSalaryInfo
@@ -12920,50 +12925,9 @@ def transport_mis(request):
         if month in display_months_indices:
             expense_dict[driver_salary_cat][month] += float(item["total_salary"] or 0)
 
-    # --- Add Market Bill charges to Actuals ---
-    from ..sub_models.market_bill_mod import MarketBillInfo
-    market_bill_filter = {}
-    if selected_year:
-        market_bill_filter["mb_bill_date__year"] = selected_year
-    if selected_branch:
-        market_bill_filter["mb_vendor__vend_branch__loc_name"] = selected_branch
-    if from_date:
-        market_bill_filter["mb_bill_date__gte"] = from_date
-    if to_date:
-        market_bill_filter["mb_bill_date__lte"] = to_date
-
-    # Only include Market Bills if MARKET is selected or if no specific source is selected
-    if selected_vehicle_source and selected_vehicle_source != "MARKET":
-        market_summary = []
-    else:
-        market_summary = (
-            MarketBillInfo.objects.filter(**market_bill_filter)
-            .exclude(mb_bill_date__isnull=True)
-            .values("mb_bill_date__month")
-            .annotate(
-                total_transportation=Sum('mb_trip_cost'),
-                total_loading=Sum('mb_loading_cost'),
-                total_unloading=Sum('mb_unloading_cost'),
-                total_parking=Sum('mb_parking_cost'),
-                total_halting=Sum('mb_halting_cost'),
-                total_weighment=Sum('mb_weighment_cost'),
-                total_handling=Sum('mb_handling_cost')
-            )
-        )
-
     unloading_cat = "Unloading"
     if unloading_cat not in expense_dict:
         expense_dict[unloading_cat] = {i: 0 for i in display_months_indices}
-
-    for item in market_summary:
-        month = item["mb_bill_date__month"]
-        if month in display_months_indices:
-            expense_dict[loading_cat][month] += float(item["total_loading"] or 0)
-            expense_dict[unloading_cat][month] += float(item["total_unloading"] or 0)
-            expense_dict[parking_cat][month] += float(item["total_parking"] or 0)
-            expense_dict[halting_cat][month] += float(item["total_halting"] or 0)
-            expense_dict[weighment_cat][month] += float(item["total_weighment"] or 0)
-            expense_dict[handling_exp_cat][month] += float(item["total_handling"] or 0)
 
     # --- Add Trip-wise Transportation (Attached Buy Cost + Market Trip Cost) from P&L Reports ---
     import json
@@ -12991,7 +12955,7 @@ def transport_mis(request):
     pl_d_to = to_date or (f"{selected_year}-12-31" if selected_year else "")
     pl_req = _build_pl_request(pl_d_from, pl_d_to, selected_branch)
 
-    def _sum_pl_col(resp):
+    def _sum_pl_col(resp, include_mkt_charges=False):
         payload = json.loads(resp.content.decode('utf-8'))
         for r in payload.get('data', []):
             d_str = str(r[1] or '').strip()
@@ -13001,13 +12965,20 @@ def transport_mis(request):
                 if m in display_months_indices:
                     try:
                         expense_dict[trans_cat][m] += float(r[21] or 0)
+                        if include_mkt_charges:
+                            expense_dict[loading_cat][m] += float(r[23] or 0)
+                            expense_dict[unloading_cat][m] += float(r[24] or 0)
+                            expense_dict[weighment_cat][m] += float(r[25] or 0)
+                            expense_dict[halting_cat][m] += float(r[26] or 0)
+                            expense_dict[handling_exp_cat][m] += float(r[27] or 0)
+                            expense_dict[parking_cat][m] += float(r[28] or 0)
                     except (TypeError, ValueError):
                         pass
 
     if not selected_vehicle_source or selected_vehicle_source == "ATTACHED":
-        _sum_pl_col(vendor_p_l_attached_report_ajax_view(pl_req))
+        _sum_pl_col(vendor_p_l_attached_report_ajax_view(pl_req), include_mkt_charges=False)
     if not selected_vehicle_source or selected_vehicle_source == "MARKET":
-        _sum_pl_col(vendor_p_l_mkt_report_ajax_view(pl_req))
+        _sum_pl_col(vendor_p_l_mkt_report_ajax_view(pl_req), include_mkt_charges=True)
 
     # --- Add Fuel Filling charges to "Diesel-Vehicle" Actual ---
     fuel_filter = {}
@@ -13030,8 +13001,8 @@ def transport_mis(request):
         )
 
     diesel_cat = "Diesel-Vehicle"
-    # Overwrite Diesel-Vehicle with Fuel Filling data
-    expense_dict[diesel_cat] = {i: 0 for i in display_months_indices}
+    if diesel_cat not in expense_dict:
+        expense_dict[diesel_cat] = {i: 0 for i in display_months_indices}
 
     for item in fuel_summary:
         month = item["ff_date__month"]
