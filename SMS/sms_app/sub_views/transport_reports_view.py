@@ -3361,6 +3361,23 @@ def vendor_p_l_mkt_report_ajax_view(request):
 
             if trip.tr_vehiclesource_id == 1:  # OWN
                 buying_toll += safe_num(trip.tc_tollcost)
+            elif trip.tr_vehiclesource_id == 3:  # MARKET
+                if getattr(trip, 'tc_loadingcost_vendor_check', False):
+                    buying_loading += safe_num(trip.tc_loadingcost)
+                if getattr(trip, 'tc_unloadingcost_vendor_check', False):
+                    buying_unloading += safe_num(trip.tc_unloadingcost)
+                if getattr(trip, 'tc_weighmentcost_vendor_check', False):
+                    buying_weighment += safe_num(trip.tc_weighmentcost)
+                if getattr(trip, 'tc_supervisorcost_vendor_check', False):
+                    buying_aai += safe_num(trip.tc_supervisorcost)
+                if getattr(trip, 'tc_parkingcost_vendor_check', False):
+                    buying_parking += safe_num(trip.tc_parkingcost)
+                if getattr(trip, 'tc_total_halting_cost_vendor_check', False) and safe_num(trip.tc_total_halting_cost) > 0:
+                    buying_halting += safe_num(trip.tc_total_halting_cost)
+                elif getattr(trip, 'tc_haltingcost_vendor_check', False):
+                    buying_halting += safe_num(trip.tc_haltingcost) * safe_num(trip.tc_no_of_days_halting)
+                if getattr(trip, 'tc_handlingcost_vendor_check', False):
+                    buying_handling += safe_num(trip.tc_handlingcost)
             buying_cancellation += safe_num(trip.tc_cancellation)
             if trip.tr_vehiclesource_id == 1:
                 buying_toll += safe_num(trip.tc_tollcost)
