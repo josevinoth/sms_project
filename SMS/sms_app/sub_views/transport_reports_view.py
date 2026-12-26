@@ -3361,14 +3361,6 @@ def vendor_p_l_mkt_report_ajax_view(request):
 
             if trip.tr_vehiclesource_id == 1:  # OWN
                 buying_toll += safe_num(trip.tc_tollcost)
-            elif trip.tr_vehiclesource_id == 3:  # MARKET
-                buying_loading += safe_num(trip.tc_loadingcost)
-                buying_unloading += safe_num(trip.tc_unloadingcost)
-                buying_weighment += safe_num(trip.tc_weighmentcost)
-                buying_aai += safe_num(trip.tc_supervisorcost)
-                buying_parking += safe_num(trip.tc_parkingcost)
-                buying_halting += (safe_num(trip.tc_haltingcost))
-                buying_handling += safe_num(trip.tc_handlingcost)
             buying_cancellation += safe_num(trip.tc_cancellation)
             if trip.tr_vehiclesource_id == 1:
                 buying_toll += safe_num(trip.tc_tollcost)
