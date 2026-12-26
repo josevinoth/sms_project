@@ -12830,7 +12830,7 @@ def transport_mis(request):
 
     # Petty Cash (TMSPettyCashInfo) - Includes all Petty Cash vouchers (including Driver Settlement)
     from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
-    pc_qs = TMSPettyCashInfo.objects.all().select_related('tpc_expense_type', 'tpc_branch')
+    pc_qs = TMSPettyCashInfo.objects.all().select_related('tpc_expense_type', 'tpc_branch', 'tpc_vehicle_source', 'tpc_vehicle_number__vm_ownership')
 
     if selected_vehicle_source in ['M-Dept', 'B-Dept']:
         pc_qs = pc_qs.none()
@@ -12866,6 +12866,17 @@ def transport_mis(request):
             exp_name = (pc.tpc_expense_type.tms_exp_type_name if pc.tpc_expense_type else '').lower()
             remarks_str = (pc.tpc_remarks or '').lower()
             amt = float(pc.tpc_amount or 0)
+            # Avoid double-counting MARKET trip-linked Petty Cash already included in vendor_p_l_mkt_report_ajax_view
+            is_mkt_trip_pc = False
+            if pc.tpc_job_no and str(pc.tpc_job_no).strip():
+                src_name = ''
+                if pc.tpc_vehicle_source:
+                    src_name = (pc.tpc_vehicle_source.ow_ownership or '').upper()
+                elif pc.tpc_vehicle_number and pc.tpc_vehicle_number.vm_ownership:
+                    src_name = (pc.tpc_vehicle_number.vm_ownership.ow_ownership or '').upper()
+                if 'MARKET' in src_name:
+                    is_mkt_trip_pc = True
+
             if 'betta' in exp_name or 'batta' in exp_name or 'bata' in exp_name:
                 expense_dict[betta_cat][dt.month] += amt
             elif 'acting' in exp_name:
@@ -12874,15 +12885,15 @@ def transport_mis(request):
                 expense_dict[cng_cat][dt.month] += amt
             elif 'incentive' in exp_name:
                 expense_dict[incentive_drivers_cat][dt.month] += amt
-            elif 'parking' in exp_name:
+            elif 'parking' in exp_name and not is_mkt_trip_pc:
                 expense_dict[parking_cat][dt.month] += amt
-            elif 'loading' in exp_name and 'unloading' not in exp_name:
+            elif 'loading' in exp_name and 'unloading' not in exp_name and not is_mkt_trip_pc:
                 expense_dict[loading_cat][dt.month] += amt
-            elif 'unloading' in exp_name:
+            elif 'unloading' in exp_name and not is_mkt_trip_pc:
                 expense_dict[unloading_cat][dt.month] += amt
-            elif 'weighment' in exp_name or 'weightment' in exp_name:
+            elif ('weighment' in exp_name or 'weightment' in exp_name) and not is_mkt_trip_pc:
                 expense_dict[weighment_cat][dt.month] += amt
-            elif 'handling' in exp_name or 'supervisor' in exp_name or 'supervisor' in remarks_str:
+            elif ('handling' in exp_name or 'supervisor' in exp_name or 'supervisor' in remarks_str) and not is_mkt_trip_pc:
                 expense_dict[handling_exp_cat][dt.month] += amt
             elif 'conveyance' in exp_name:
                 expense_dict[conveyance_cat][dt.month] += amt
@@ -12892,7 +12903,7 @@ def transport_mis(request):
                 expense_dict[toll_cat][dt.month] += amt
             elif 'diesel' in exp_name:
                 expense_dict[diesel_cat][dt.month] += amt
-            elif 'halting' in exp_name:
+            elif 'halting' in exp_name and not is_mkt_trip_pc:
                 expense_dict[halting_cat][dt.month] += amt
 
     # --- Add Driver Salary actuals to "Salaries & Wages-Drivers" ---
