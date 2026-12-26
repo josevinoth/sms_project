@@ -3464,19 +3464,77 @@ def vendor_p_l_mkt_report_export_view(request):
     filtered by date range and optional criteria.
     """
     try:
-        from ..sub_models.vendor_info_mod import Vendor_info
-        from ..sub_models.vendorratemaster1_mod import VendorratemasterInfo1
+        from django.http import HttpRequest, QueryDict
+        import json
         import openpyxl
-        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+        from openpyxl.styles import Font, PatternFill, Alignment
         from io import BytesIO
 
         date_from = (request.GET.get('date_from') or request.GET.get('from_date') or '').strip()
         date_to = (request.GET.get('date_to') or request.GET.get('to_date') or '').strip()
-        from_loc_id = request.GET.get('from_location', '').strip()
-        to_loc_id = request.GET.get('to_location', '').strip()
-        branch = request.GET.get('branch', '').strip()
-        vendor_id = request.GET.get('vendor_id', '').strip()
-        veh_no = request.GET.get('veh_no', '').strip()
+
+        ajax_req = HttpRequest()
+        ajax_req.method = 'GET'
+        ajax_req.user = request.user
+        ajax_req.session = request.session
+        qd = request.GET.copy()
+        qd['draw'] = '1'
+        qd['start'] = '0'
+        qd['length'] = '-1'
+        if date_from:
+            qd['date_from'] = date_from
+        if date_to:
+            qd['date_to'] = date_to
+        ajax_req.GET = qd
+
+        ajax_resp = vendor_p_l_mkt_report_ajax_view(ajax_req)
+        payload = json.loads(ajax_resp.content.decode('utf-8'))
+        rows = payload.get('data', [])
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "MARKET P&L"
+
+        headers = [
+            "S No", "Date", "Cnote", "From", "To", "Customer", "Veh No", "Veh Type",
+            "Trip Charges", "Toll charges", "Loading charges", "Unloading Charges",
+            "Weighment charges", "Halting Charges", "Handling Charges", "Parking Charges",
+            "Cancellation Charges", "Selling", "Invoice No", "Vendor Name", "Bill No",
+            "Trip Cost", "Toll Expenses", "Loading Expenses", "Unloading Expenses",
+            "Weighment Expenses", "Halting Expenses", "Handling Expenses", "Parking Expenses",
+            "Cancellation Expenses", "Buying", "Profit", "Profit % with Selling", "Profit % with Buying"
+        ]
+        ws.append(headers)
+
+        header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
+        header_font = Font(bold=True, color="FFFFFF")
+        for cell in ws[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+        for r in rows:
+            ws.append(r)
+
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+
+        date_suffix = ""
+        if date_from and date_to:
+            date_suffix = f"_{date_from}_to_{date_to}"
+        elif date_from:
+            date_suffix = f"_from_{date_from}"
+        elif date_to:
+            date_suffix = f"_to_{date_to}"
+
+        filename = f"Market_PL_Report{date_suffix}.xlsx"
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
 
         # Identify all invoiced trip IDs
         invoiced_trip_ids = list(TransInvoiceInfo.objects.filter(ti_trip__isnull=False).values_list('ti_trip_id', flat=True))
@@ -10017,6 +10075,63 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
 
 @login_required(login_url='login_page')
 def invoice_pending_report_export_view(request):
+    try:
+        from django.http import HttpRequest
+        import json
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill, Alignment
+        from io import BytesIO
+
+        ajax_req = HttpRequest()
+        ajax_req.method = 'GET'
+        ajax_req.user = request.user
+        ajax_req.session = request.session
+        qd = request.GET.copy()
+        qd['draw'] = '1'
+        qd['start'] = '0'
+        qd['length'] = '-1'
+        ajax_req.GET = qd
+
+        ajax_resp = invoice_pending_report_ajax_view(ajax_req)
+        payload = json.loads(ajax_resp.content.decode('utf-8'))
+        rows = payload.get('data', [])
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Invoice Pending Report"
+
+        headers = [
+            "SNo", "Branch", "Customer Short Name", "Planning Date", "Cnote No", "From", "To", "Dept",
+            "Veh No", "Veh Type", "Veh Source", "Consignee", "Reference No", "No. of Pcs", "Weight", "Trip Status",
+            "Transportation Charges", "Toll Charges", "Parking Charges", "Loading Charges", "Unloading Charges",
+            "Halting Charges", "Docket Charges", "Weighment Charges", "Handling Charges", "Cancellation Charges",
+            "TOTAL"
+        ]
+        ws.append(headers)
+        header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
+        header_font = Font(bold=True, color="FFFFFF")
+        for cell in ws[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+        for r in rows:
+            ws.append(r)
+
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="Invoice_Pending_Report.xlsx"'
+        return response
+    except Exception as e:
+        return HttpResponse(f"Error generating Excel report: {str(e)}", status=500)
+
+
+def _legacy_invoice_pending_report_export_view(request):
     """
     Dedicated server-side streaming Excel export for Invoice Pending Report.
     Filters by from_date, to_date, branch, vehicle_source, and trip_status.
