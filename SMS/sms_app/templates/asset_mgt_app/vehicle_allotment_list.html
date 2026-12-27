@@ -20,6 +20,39 @@
         outline: none !important;
         color: var(--text-main) !important;
     }
+    /* DataTable scrollX visible header filter alignment */
+.dataTables_scrollHead table thead tr:first-child th {
+    vertical-align: top !important;
+    padding: 8px !important;
+}
+
+.dataTables_scrollHead table thead tr:first-child th input.filter-input {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    min-width: 70px;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+}
+
+.dataTables_scrollHead table thead tr:nth-child(2) th {
+    vertical-align: middle !important;
+}
+
+#enquirynote_list thead tr:first-child th input.filter-input {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 6px;
+    z-index: 1;
+}
+
+#enquirynote_list thead tr:nth-child(2) th {
+    position: relative;
+    vertical-align: middle;
+}
 </style>
 
 <div class="container-fluid py-4">
@@ -28,6 +61,10 @@
     <div class="modern-header mb-4 d-flex justify-content-between align-items-center">
         <h2 class="mb-0 text-white"><i class="fas fa-truck-loading mr-2"></i> Vehicle Allotment List</h2>
         <div class="d-flex gap-2 align-items-center">
+
+            <button type="button" id="startVehicleAllotmentTour" class="btn-modern btn-cancel py-2 px-3" style="font-size: 1rem; border-radius: 12px;">
+                <i class="fas fa-question-circle"></i> Start Tour
+            </button>
             <a href="{% url 'enquirynote_insert' %}" class="btn-modern btn-submit py-2 px-4 ml-2" style="font-size: 1rem; text-decoration: none; border-radius: 12px;">
                 <i class="fas fa-plus"></i> Add New
             </a>
@@ -330,5 +367,233 @@
     });
 </script>
 
+
+<!-- Vehicle Allotment List - Driver.js Tour -->
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
+
+<style>
+    .driver-popover {
+        font-family: inherit !important;
+        border-radius: 14px !important;
+        padding: 20px !important;
+        width: 350px !important;
+        max-width: calc(100vw - 40px) !important;
+        border: 1px solid #dce8ee !important;
+        box-shadow: 0 10px 35px rgba(0,0,0,0.18) !important;
+    }
+
+    .driver-popover-title {
+        font-size: 20px !important;
+        font-weight: 700 !important;
+        color: #173b55 !important;
+    }
+
+    .driver-popover-description {
+        font-size: 14px !important;
+        line-height: 1.7 !important;
+        color: #526477 !important;
+    }
+
+    .driver-popover-close-btn {
+        color: #13aecb !important;
+    }
+
+    .driver-popover-next-btn {
+        background-color: #18b9d2 !important;
+        color: white !important;
+        border-radius: 6px !important;
+        text-shadow: none !important;
+    }
+
+    .driver-popover-prev-btn {
+        background-color: #f1f5f7 !important;
+        color: #26364a !important;
+        border-radius: 6px !important;
+        text-shadow: none !important;
+    }
+
+    .driver-popover-progress-text {
+        color: #18b9d2 !important;
+    }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const startTourButton =
+        document.getElementById("startVehicleAllotmentTour");
+
+    if (!startTourButton || !window.driver ||
+        !window.driver.js ||
+        typeof window.driver.js.driver !== "function") {
+
+        console.error("Vehicle Allotment Driver.js failed to load.");
+        return;
+    }
+
+    const vehicleAllotmentTour = window.driver.js.driver({
+
+        showProgress: true,
+        animate: true,
+        allowClose: true,
+        popoverOffset: 18,
+        overlayOpacity: 0.45,
+
+        nextBtnText: "Next",
+        prevBtnText: "Previous",
+        doneBtnText: "Finish",
+
+        steps: [
+
+            {
+                element: ".modern-header",
+                popover: {
+                    title: "Vehicle Allotment List",
+                    description: "Welcome! This page helps you view and manage vehicle allotment records."
+                }
+            },
+
+
+            {
+                element: ".modern-header a[href*='enquirynote_insert']",
+                popover: {
+                    title: "Add New",
+                    description: "Use this button to open the Add Enquiry page."
+                }
+            },
+
+            {
+                element: ".modern-header a[href*='select_all=true']",
+                popover: {
+                    title: "Show All",
+                    description: "Use this option to display all available records."
+                }
+            },
+
+            {
+                element: "form[method='get']",
+                popover: {
+                    title: "Filter & Search Records",
+                    description: "Use these filters to find vehicle allotment records."
+                }
+            },
+
+            {
+                element: "input[name='enquiry_number']",
+                popover: {
+                    title: "Enquiry Number",
+                    description: "Enter an enquiry number to find its related records."
+                }
+            },
+
+            {
+                element: "#vehicle_number_filter",
+                popover: {
+                    title: "Vehicle Number",
+                    description: "Enter at least two characters to see vehicle number suggestions."
+                }
+            },
+
+            {
+                element: "input[name='date_from']",
+                popover: {
+                    title: "From Date",
+                    description: "Choose the starting date for your search."
+                }
+            },
+
+            {
+                element: "input[name='date_to']",
+                popover: {
+                    title: "To Date",
+                    description: "Choose the ending date for your search."
+                }
+            },
+
+            {
+                element: "form[method='get'] button[type='submit']",
+                popover: {
+                    title: "Search",
+                    description: "Click Search to apply the selected filters."
+                }
+            },
+
+            {
+                element: "form[method='get'] a[href*='vehicle_allotment_list']",
+                popover: {
+                    title: "Clear Filters",
+                    description: "Use Clear to reset the search filters."
+                }
+            },
+
+            {
+                element: "#enquirynote_list",
+                popover: {
+                    title: "Vehicle Allotment Records",
+                    description: "This table displays enquiry, customer, location, vehicle, trip and status information."
+                }
+            },
+
+            {
+    element: ".dataTables_scrollHead thead tr:first-child",
+    popover: {
+        title: "Column Filters",
+        description: "Use the input boxes above the column names to filter individual columns.",
+        side: "bottom",
+        align: "start"
+    }
+},
+            {
+                element: "#enquirynote_list tbody tr td:nth-child(3)",
+                popover: {
+                    title: "Edit Record",
+                    description: "Use the Edit icon to open the enquiry record for updating, when editing is allowed."
+                }
+            },
+
+            {
+                element: "#enquirynote_list tbody tr td:nth-child(9)",
+                popover: {
+                    title: "Vehicle Details",
+                    description: "View allotted vehicle numbers and use the available links to open vehicle details or tracking."
+                }
+            },
+
+            {
+                element: "#enquirynote_list tbody tr td:nth-child(10)",
+                popover: {
+                    title: "Trip Details",
+                    description: "View existing trips or use Add New to create a trip when available."
+                }
+            },
+
+            {
+                element: "#enquirynote_list tbody tr td:nth-child(11)",
+                popover: {
+                    title: "Trip Settlement",
+                    description: "Review the settlement and invoice status of the related trips."
+                }
+            },
+
+            {
+                element: "#enquirynote_list tbody tr td:nth-child(14)",
+                popover: {
+                    title: "Enquiry Status",
+                    description: "Check the current status of each enquiry."
+                }
+            }
+
+        ]
+    });
+
+    startTourButton.addEventListener("click", function () {
+        vehicleAllotmentTour.drive();
+    });
+
+});
+</script>
 
 {% endblock content %}

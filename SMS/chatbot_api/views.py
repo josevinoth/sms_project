@@ -8,7 +8,7 @@ from sms_app.models import (
     Trip_closure_files_Info,
     TransInvoiceInfo,
 )
-from django.http import JsonResponse
+from django.http import JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 
@@ -64,10 +64,10 @@ logger = logging.getLogger(__name__)
 
 import os
 from pathlib import Path
-from dotenv import load_dotenv
+
 
 # Load environment variables from the project root .env file
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
@@ -172,46 +172,69 @@ def get_ollama_fallback(domain):
     )
 
 # Ollama AI response with conversation memory
-def get_ollama_reply(message, domain, history=None):
+
+def build_ollama_messages(message, domain, history=None):
+    """
+    Build Ollama messages using the system prompt and conversation history.
+    """
 
     prompt = f"""
-    You are the official AI assistant for BVM Management System.
+        You are the official AI assistant for BVM Management System.
 
-    BVM is a Business Management System.
+        BVM is a Business Management System containing exactly 8 modules.
 
-    Modules:
-    1. AMS - Asset Management System:
-    Assets, vendors, customers and branches.
+        Modules:
 
-    2. EMS - Employee Management System:
-    Employees and departments.
+        1. AMS - Asset Management System:
+           Assets, vendors, customers and branches.
 
-    3. FMS - Finance Management System:
-    Finance-related operations.
+        2. EMS - Employee Management System:
+           Employees and departments.
 
-    4. PMS - Packaging Management System:
-    Packaging management operations.
+        3. FMS - Finance Management System:
+           Finance-related operations.
 
-    5. TMS - Transport Management System:
-    Trips, vehicles, drivers and settlements.
+        4. PMS - Project Management System:
+           Project management operations.
 
-    6. WMS - Warehouse Management System:
-    Warehouse goods, gate-in and dispatch.
+        5. WMS - Warehouse Management System:
+           Warehouse goods, gate-in and dispatch.
 
-    7. SMS - Sales Management System:
-    Sales management operations.
-    
-    Instructions:
-    - Answer in simple English.
-    - Keep answers short and useful.
-    - Prefer 3-5 bullet points.
-    - Avoid unnecessary explanations.
-    - Use previous conversation to understand follow-up questions.
-    - Never invent actual company data.
-    - Do not claim features that are not established.
-    - If the user asks about benefits, explain relevant benefits.
+        6. SMS - Shipment Management System:
+           Shipment and consignment management operations.
 
-    Current domain: {DOMAIN_NAMES[domain]}
+        7. TMS - Transport Management System:
+           Trips, vehicles, drivers and settlements.
+
+        8. Reports - Reports Management:
+           POD, Customer Invoice and DMR reports.
+
+        
+Instructions:
+- Answer the user's exact question directly.
+- Keep answers short, clear and useful.
+- For simple questions, answer in 1-2 sentences.
+- Use bullet points only when necessary.
+- Explain all 8 modules ONLY when the user explicitly asks about all BVM modules.
+- Never add unrelated module information.
+- Never associate a test code, number or keyword with a module unless verified.
+- For memory-based questions, retrieve only the exact requested information.
+- If asked to recall a code or name, return only that code or name.
+- Never add an explanation, module association or description when recalling a code or name.
+- Treat previous assistant responses as conversation context, not verified facts.
+- Do not repeat previous assistant responses.
+- Use previous conversation only when relevant to the current question.
+- Never invent actual company data or claim unverified features.
+- If the answer is unknown, clearly say so.
+- Answer in simple English.
+- BVM Management System is the overall system name.
+- EMS means Employee Management System and is only one BVM module.
+- Never identify EMS as the overall BVM project name.
+- Do not assume the user has provided information just because it appears in the system prompt or current domain.
+- When asked what the user said in the current conversation, use only that conversation's user messages.
+- If the user has not provided the requested information in that conversation, clearly say so.
+
+        Current domain: {DOMAIN_NAMES[domain]}
     """
 
     messages = [
@@ -222,15 +245,25 @@ def get_ollama_reply(message, domain, history=None):
     ]
 
     if history:
-        messages.extend(history[-4:])
+        messages.extend(history[-8:])
 
     messages.append({
         "role": "user",
         "content": message
     })
 
-    try:
+    return messages
 
+
+def get_ollama_reply(message, domain, history=None):
+
+    messages = build_ollama_messages(
+        message,
+        domain,
+        history
+    )
+
+    try:
         response = requests.post(
             f"{OLLAMA_URL}/api/chat",
             json={
@@ -238,14 +271,12 @@ def get_ollama_reply(message, domain, history=None):
                 "messages": messages,
                 "stream": False,
                 "keep_alive": "10m",
-
                 "options": {
-                    "num_predict": 180,
+                    "num_predict": 800,
                     "num_ctx": 2048,
                     "temperature": 0.3
                 }
             },
-
             timeout=OLLAMA_TIMEOUT
         )
 
@@ -254,22 +285,159 @@ def get_ollama_reply(message, domain, history=None):
         return result["message"]["content"].strip()
 
     except requests.exceptions.Timeout:
-
         logger.warning("Ollama Timeout Error")
-
         return get_ollama_fallback(domain)
 
     except requests.exceptions.ConnectionError:
-
         logger.warning("Ollama Connection Error")
-
         return get_ollama_fallback(domain)
 
     except requests.exceptions.RequestException:
-
         logger.exception("Ollama Request Error")
-
         return get_ollama_fallback(domain)
+
+
+def stream_ollama_response(messages):
+    """
+    Stream Ollama response tokens one by one.
+    """
+
+    try:
+        response = requests.post(
+            f"{OLLAMA_URL}/api/chat",
+            json={
+                "model": OLLAMA_MODEL,
+                "messages": messages,
+                "stream": True,
+                "keep_alive": "10m",
+                "options": {
+                    "num_predict": 800,
+                    "num_ctx": 2048,
+                    "temperature": 0.3
+                }
+            },
+            stream=True,
+            timeout=OLLAMA_TIMEOUT
+        )
+
+        response.raise_for_status()
+
+        for line in response.iter_lines(decode_unicode=True):
+            if not line:
+                continue
+
+            if isinstance(line, bytes):
+                line = line.decode("utf-8")
+
+            chunk = json.loads(line)
+
+            content = chunk.get("message", {}).get("content", "")
+
+            if content:
+                yield content
+
+            if chunk.get("done", False):
+                logger.info(
+                    "Ollama streaming completed. "
+                    "Total duration: %s",
+                    chunk.get("total_duration")
+                )
+    except requests.exceptions.RequestException:
+        logger.exception("Ollama Streaming Request Error")
+        raise
+
+def stream_event(event_type, **data):
+    """
+    Convert a streaming event into a newline-delimited JSON string.
+    """
+
+    return json.dumps({
+        "type": event_type,
+        **data
+    }) + "\n"
+
+
+def generate_chatbot_stream(
+    user,
+    conversation,
+    message,
+    domain,
+    history
+):
+    """
+    Stream Ollama tokens and save the completed conversation.
+    """
+
+    full_reply = ""
+
+    yield stream_event(
+        "meta",
+        conversation_id=conversation.id,
+        domain=domain,
+        domain_name=DOMAIN_NAMES[domain]
+    )
+
+    messages = build_ollama_messages(
+        message,
+        domain,
+        history
+    )
+
+    try:
+        for token in stream_ollama_response(messages):
+            full_reply += token
+
+            yield stream_event(
+                "token",
+                content=token
+            )
+
+        if not full_reply.strip():
+            full_reply = get_ollama_fallback(domain)
+
+            yield stream_event(
+                "token",
+                content=full_reply
+            )
+    except Exception:
+        logger.exception("Ollama Streaming Error")
+
+        if not full_reply.strip():
+            full_reply = get_ollama_fallback(domain)
+
+            yield stream_event(
+                "token",
+                content=full_reply
+            )
+        yield stream_event(
+            "error",
+            message="The AI response could not be completed."
+        )
+
+    usage_status = (
+        "fallback"
+        if full_reply.strip()
+        else "unanswered"
+    )
+
+    log_chatbot_usage(
+        user=user,
+        question=message,
+        domain=domain,
+        reply=full_reply,
+        status=usage_status
+    )
+
+    ChatHistory.objects.create(
+        conversation=conversation,
+        user=user,
+        user_message=message,
+        bot_reply=full_reply
+    )
+
+    conversation.save()
+
+    yield stream_event("done")
 
 # Normalize domain names
 def normalize_domain(domain):
@@ -340,6 +508,12 @@ def get_domain_reply(
             f"I can help you with: {', '.join(topics)}. "
             "Please ask your question."
         )
+
+    logger.warning(
+        "DEBUG DOMAIN ROUTING: domain=%s, message=%s",
+        domain,
+        message
+    )
 
 
     # REPORTS - PRIORITY ROUTING
@@ -607,6 +781,12 @@ def get_domain_reply(
         if pms_reply is not None:
             return pms_reply
 
+    logger.warning(
+        "DEBUG BEFORE EMS ROUTING: domain=%s, message=%s",
+        domain,
+        message
+    )
+
     # 10. Employee Management
     if domain == "ems" and is_employee_count_question(message):
         return get_employee_count_reply(message)
@@ -723,6 +903,14 @@ def chatbot_response(request):
                 title=message[:60] or "New Chat"
             )
 
+            # Clear previous database-query context for a new chat
+            request.session.pop("chatbot_last_model", None)
+            request.session.pop("chatbot_last_plan", None)
+            request.session.modified = True
+
+            logger.info(
+                "New chat started. Previous query context cleared."
+            )
         export_data = {}
 
         reply = get_domain_reply(
@@ -769,6 +957,10 @@ def chatbot_response(request):
 
                     ai_answer = ai_payload.get("answer", "")
 
+                    logger.info("DEBUG AI PIPELINE ANSWER: %s", ai_answer)
+
+                    logger.info("DEBUG AI ANSWER CHECK: %s", bool(ai_answer))
+
                     if ai_answer and not ai_answer.startswith((
                         "I'm sorry, I couldn't understand",
                         "Something went wrong.",
@@ -782,46 +974,43 @@ def chatbot_response(request):
 
             except Exception:
                 logger.exception("AI Query Pipeline Fallback Error")
-        # Layer 3: Ollama fallback with session memory
+
+        logger.info("DEBUG: Entering Ollama streaming fallback")
+        # Layer 3: Ollama streaming fallback
         if reply is None:
-            history = request.session.get("bvm_chat_history", [])
 
-            if not isinstance(history, list):
-                history = []
+            history_records = ChatHistory.objects.filter(
+                user=request.user,
+                conversation=conversation
+            ).order_by("-created_at")[:4]
 
-            reply = get_ollama_reply(
-                message,
-                domain,
-                history
-            )
-            if reply.startswith((
-                    "I'm unable to connect",
-                    "Unable to connect",
-                    "The AI assistant is taking longer",
-                    "The AI assistant encountered"
-            )):
-                usage_status = "unanswered"
-            else:
-                usage_status = "fallback"
+            history = []
 
-            if not reply.startswith((
-                "I'm unable to connect",
-                "Unable to connect",
-                "The AI assistant is taking longer",
-                "The AI assistant encountered"
-            )):
+            for chat in reversed(history_records):
                 history.append({
                     "role": "user",
-                    "content": message
+                    "content": chat.user_message
                 })
 
                 history.append({
                     "role": "assistant",
-                    "content": reply
+                    "content": chat.bot_reply
                 })
+            response = StreamingHttpResponse(
+                generate_chatbot_stream(
+                    request.user,
+                    conversation,
+                    message,
+                    domain,
+                    history
+                ),
+                content_type="application/x-ndjson"
+            )
 
-                request.session["bvm_chat_history"] = history[-10:]
-                request.session.modified = True
+            response["Cache-Control"] = "no-cache"
+            response["X-Accel-Buffering"] = "no"
+
+            return response
 
 
         # Create a new conversation if no existing conversation

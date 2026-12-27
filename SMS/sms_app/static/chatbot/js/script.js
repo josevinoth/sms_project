@@ -314,7 +314,26 @@ chatBody.scrollTop = chatBody.scrollHeight;
                 return;
             }
 
-            const data = await response.json();
+
+// Handle streaming and normal JSON responses
+const contentType = response.headers.get("content-type") || "";
+
+if (contentType.includes("application/x-ndjson")) {
+
+    if (!response.ok) {
+        addMessage(
+            "Unable to process the streaming response.",
+            "bot-message"
+        );
+        return;
+    }
+
+    await readStreamingResponse(response);
+    return;
+}
+
+const data = await response.json();
+
 
             chatBody.innerHTML = "";
 
@@ -597,6 +616,88 @@ chatBody.addEventListener("click", function (event) {
     }
 });
 
+
+async function readStreamingResponse(response) {
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    let buffer = "";
+    let fullReply = "";
+    let conversationId = null;
+
+    // Temporary message element for live tokens
+    const streamingMessage = document.createElement("div");
+    streamingMessage.className = "message bot-message";
+
+    chatBody.appendChild(streamingMessage);
+
+    function scrollToBottom() {
+        chatBody.scrollTop = chatBody.scrollHeight;
+    }
+
+    function processEvent(event) {
+
+        if (event.type === "meta") {
+
+            conversationId = event.conversation_id;
+
+            if (conversationId) {
+                currentConversationId = conversationId;
+            }
+
+        } else if (event.type === "token") {
+
+            fullReply += event.content;
+            streamingMessage.textContent = fullReply;
+
+            scrollToBottom();
+
+        } else if (event.type === "error") {
+
+            console.error("Streaming error:", event.message);
+
+        }
+    }
+
+    while (true) {
+
+        const { value, done } = await reader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split("\n");
+
+        buffer = lines.pop();
+
+        for (const line of lines) {
+
+            if (!line.trim()) continue;
+
+            const event = JSON.parse(line);
+
+            processEvent(event);
+        }
+    }
+
+    buffer += decoder.decode();
+
+    if (buffer.trim()) {
+        processEvent(JSON.parse(buffer));
+    }
+
+    // Replace temporary text with normal formatted message
+    streamingMessage.remove();
+
+    addMessage(
+        fullReply || "No response received.",
+        "bot-message"
+    );
+}
+
+
     // Send message to Django Backend
     async function sendMessage() {
 
@@ -629,7 +730,21 @@ chatBody.addEventListener("click", function (event) {
                 })
             });
 
-            const data = await response.json();
+            // Handle streaming and normal JSON responses
+const contentType = response.headers.get("content-type") || "";
+
+if (contentType.includes("application/x-ndjson")) {
+
+    if (!response.ok) {
+        addMessage("Unable to process the streaming response.", "bot-message");
+        return;
+    }
+
+    await readStreamingResponse(response);
+    return;
+}
+
+const data = await response.json();
 
             console.log("API RESPONSE DATA:", data);
             console.log("API REPLY:", data.reply);
