@@ -138,6 +138,18 @@
                         <label class="form-label-modern field-label d-block">Total Packages (No of Pcs)</label>
                         {% render_field loadingbay_form.lb_no_of_pkg id="lb_no_of_pkg" class="form-control form-control-modern" %}
                     </div>
+                    {% if 'DAMCO' in gatein_customer_name|upper %}
+                    <div id="lb_so_number_group" class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">SO Number</label>
+                        <input type="text" name="lb_so_number" id="lb_so_number" class="form-control form-control-modern" value="{{ gatein_so_number|default:'' }}">
+                    </div>
+                    {% endif %}
+                    {% if 'DAMCO' in gatein_customer_name|upper or 'GEODIS' in gatein_customer_name|upper %}
+                    <div id="lb_no_of_pcs_group" class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">No. of Pcs (As per Inv)</label>
+                        <input type="number" name="lb_no_of_pcs" id="lb_no_of_pcs" class="form-control form-control-modern" value="{{ gatein_no_of_pcs|default:'' }}">
+                    </div>
+                    {% endif %}
                     <div class="form-group form-group-modern">
                         <label class="form-label-modern field-label d-block">Invoice Weight - Gross (KG)</label>
                         {% render_field loadingbay_form.lb_weight id="lb_weight" class="form-control form-control-modern" %}

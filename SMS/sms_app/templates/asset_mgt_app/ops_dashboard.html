@@ -1449,57 +1449,9 @@
         color: #1c1917 !important;
     }
     /* =====================================================================
-       OPS DASHBOARD - GLASSMORPHISM LAYER (DARK & WARM BEIGE LIGHT MODE)
+       OPS DASHBOARD - LIGHT MODE GLASSMORPHISM LAYER ([data-theme="light"])
+       (Dark mode keeps original solid/crisp styling)
        ===================================================================== */
-    .ops-dashboard-root {
-        background:
-            radial-gradient(circle at 10% 15%, rgba(14, 165, 233, 0.42) 0%, transparent 36%),
-            radial-gradient(circle at 88% 18%, rgba(139, 92, 246, 0.36) 0%, transparent 36%),
-            radial-gradient(circle at 52% 85%, rgba(16, 185, 129, 0.28) 0%, transparent 40%),
-            radial-gradient(circle at 35% 50%, rgba(37, 99, 235, 0.24) 0%, transparent 45%),
-            #030718 !important;
-    }
-
-    .ops-top-bar,
-    .ops-panel,
-    .ops-calendar-panel {
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(15, 28, 70, 0.36) 45%, rgba(10, 20, 54, 0.44) 100%) !important;
-        backdrop-filter: blur(20px) saturate(180%);
-        -webkit-backdrop-filter: blur(20px) saturate(180%);
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
-    }
-
-    .ops-panel-header,
-    .cal-header-bar {
-        background: rgba(255, 255, 255, 0.06) !important;
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
-    }
-
-    .filter-pill,
-    .ops-gauge-card,
-    .cal-selected-info,
-    .ops-tt-toggle-group {
-        background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(12, 24, 64, 0.34) 100%) !important;
-        backdrop-filter: blur(14px) saturate(160%);
-        -webkit-backdrop-filter: blur(14px) saturate(160%);
-        border: 1px solid rgba(255, 255, 255, 0.18) !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-    }
-
-    .ops-gauge-card:hover {
-        background: linear-gradient(145deg, rgba(56, 189, 248, 0.16) 0%, rgba(20, 38, 92, 0.48) 100%) !important;
-        border-color: rgba(125, 211, 252, 0.55) !important;
-    }
-
-    .ops-matrix-table th,
-    .ops-mini-table th {
-        background: rgba(8, 17, 48, 0.72) !important;
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-    }
 
     [data-theme="light"],
     [data-theme="light"] .ops-dashboard-root {
@@ -1589,10 +1541,8 @@
     }
 
     .ops-mini-gauge-card {
-        background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(12, 24, 64, 0.34) 100%);
-        backdrop-filter: blur(12px) saturate(150%);
-        -webkit-backdrop-filter: blur(12px) saturate(150%);
-        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: linear-gradient(180deg, rgba(14, 27, 74, 0.85) 0%, rgba(8, 16, 48, 0.92) 100%);
+        border: 1px solid rgba(56, 189, 248, 0.22);
         border-radius: 5px;
         padding: 0.18rem 0.24rem;
         display: flex;
@@ -1601,7 +1551,7 @@
         justify-content: space-between;
         min-width: 0;
         min-height: 0;
-        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
 
     .ops-mini-gauge-card.is-local {

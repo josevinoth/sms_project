@@ -336,11 +336,39 @@ def get_cs_kpi_dashboard_data(request):
     # 6. Trip Settled (tc_financestatus_id = 7)
     trip_settled = non_invoiced_trips.filter(tc_financestatus_id=7).count()
 
+    def get_distinct_no_cnote_cancellation_pairs(fin_status_id):
+        cnote_pairs = set(
+            non_invoiced_trips.filter(tc_financestatus_id=fin_status_id)
+            .values_list('tr_enquirynumber_id', 'tr_vehiclenumber')
+        )
+        no_cnote_pairs = set(
+            TripdetailInfo.objects.filter(
+                tr_enquirynumber__in=enquiries_qs,
+                tr_consignmentnumber__isnull=True,
+                tc_financestatus_id=fin_status_id,
+            )
+            .exclude(id__in=all_invoiced_ids)
+            .values_list('tr_enquirynumber_id', 'tr_vehiclenumber')
+        )
+        return no_cnote_pairs - cnote_pairs
+
+    no_cnote_canc_without_billing_pairs = get_distinct_no_cnote_cancellation_pairs(11)
+    no_cnote_canc_with_billing_pairs = get_distinct_no_cnote_cancellation_pairs(10)
+    no_cnote_cancelled_count = len(no_cnote_canc_without_billing_pairs | no_cnote_canc_with_billing_pairs)
+
     # 7. Cancellation without Billing (tc_financestatus_id = 11)
-    cancellation_without_billing = non_invoiced_trips.filter(tc_financestatus_id=11).count()
+    # Include distinct (enquiry, vehicle) cancelled trips without a C-Note
+    cancellation_without_billing = (
+        non_invoiced_trips.filter(tc_financestatus_id=11).count()
+        + len(no_cnote_canc_without_billing_pairs)
+    )
 
     # 8. Cancellation with Billing (tc_financestatus_id = 10)
-    cancellation_with_billing = non_invoiced_trips.filter(tc_financestatus_id=10).count()
+    # Include distinct (enquiry, vehicle) cancelled trips without a C-Note
+    cancellation_with_billing = (
+        non_invoiced_trips.filter(tc_financestatus_id=10).count()
+        + len(no_cnote_canc_with_billing_pairs)
+    )
 
     # 9. Ready For Invoice (tc_financestatus_id = 9)
     ready_for_invoice = non_invoiced_trips.filter(tc_financestatus_id=9).count()
@@ -881,6 +909,28 @@ def get_cs_kpi_dashboard_data(request):
     allotment_by_date = dict(
         month_allotments.values('va_enquirynumber__en_created_at__date').annotate(cnt=Count('id')).values_list('va_enquirynumber__en_created_at__date', 'cnt')
     )
+    # Exclude distinct (enquiry, vehicle) cancelled trips without a C-Note from calendar allotted target
+    month_no_cnote_cancelled_pairs = set(
+        TripdetailInfo.objects.filter(
+            tr_enquirynumber__in=month_enquiries,
+            tr_consignmentnumber__isnull=True,
+            tc_financestatus_id__in=[10, 11],
+        )
+        .exclude(id__in=all_invoiced_ids)
+        .values_list('tr_enquirynumber__en_created_at__date', 'tr_enquirynumber_id', 'tr_vehiclenumber')
+    )
+    month_cnote_cancelled_pairs = set(
+        TripdetailInfo.objects.filter(
+            tr_enquirynumber__in=month_enquiries,
+            tr_consignmentnumber__isnull=False,
+            tc_financestatus_id__in=[10, 11],
+        )
+        .exclude(id__in=all_invoiced_ids)
+        .values_list('tr_enquirynumber__en_created_at__date', 'tr_enquirynumber_id', 'tr_vehiclenumber')
+    )
+    for d_key, _eid, _veh in (month_no_cnote_cancelled_pairs - month_cnote_cancelled_pairs):
+        if d_key in allotment_by_date:
+            allotment_by_date[d_key] = max(allotment_by_date[d_key] - 1, 0)
 
     # C-Notes and Trips for those enquiries (grouped by enquiry creation date)
     month_cnotes = ConsignmentdetailInfo.objects.filter(
@@ -1108,10 +1158,15 @@ def get_cs_kpi_dashboard_data(request):
         Q(va_vehiclenumber__isnull=False) | (Q(va_vehiclenumber_mkt__isnull=False) & ~Q(va_vehiclenumber_mkt=''))
     )
     valid_allotted_count = valid_allotted_qs.count()
-    veh_cancelled_count = Vehicle_allotmentInfo.objects.filter(
-        va_enquirynumber__in=enquiries_qs, va_status_id=4
-    ).count()
-    cnote_allot_pct = round((cnotes_created / valid_allotted_count) * 100) if valid_allotted_count > 0 else 0
+    effective_allotted_for_score = max(valid_allotted_count - no_cnote_cancelled_count, 0)
+    veh_cancelled_count = (
+        Vehicle_allotmentInfo.objects.filter(
+            va_enquirynumber__in=enquiries_qs, va_status_id=4
+        ).count()
+        + no_cnote_cancelled_count
+    )
+    effective_not_loaded = max(veh_allotted_no_cnote - no_cnote_cancelled_count, 0)
+    cnote_allot_pct = round((cnotes_created / effective_allotted_for_score) * 100) if effective_allotted_for_score > 0 else 0
 
     allot_by_user = {}
     for row in valid_allotted_qs.values('va_enquirynumber__en_assignedto__first_name', 'va_enquirynumber__en_assignedto__username').annotate(cnt=Count('id')):
@@ -1264,8 +1319,9 @@ def get_cs_kpi_dashboard_data(request):
     kpi_summary_table = {
         'cnote_vs_allotted': {
             'summary': f"{cnotes_created} vs {valid_allotted_count}",
-            'not_loaded': f"{veh_allotted_no_cnote} veh not loaded",
+            'not_loaded': f"{effective_not_loaded} veh not loaded",
             'cancelled': f"{veh_cancelled_count} veh cancelled",
+            'cancelled_no_cnote': no_cnote_cancelled_count,
             'target': valid_allotted_count,
             'actual': cnotes_created,
             'pct': f"{cnote_allot_pct}%",
