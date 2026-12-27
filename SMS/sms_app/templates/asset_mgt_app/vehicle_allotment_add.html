@@ -107,6 +107,49 @@
 	.vehicle-allotment-modern .modal-vehicle-check {
 		accent-color: var(--accent-blue);
 	}
+ /* Driver.js Popover - Fixed Styling */
+.driver-popover {
+    z-index: 100000 !important;
+
+    width: 340px !important;
+    min-width: 280px !important;
+    max-width: calc(100vw - 32px) !important;
+
+    max-height: calc(100vh - 32px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+
+    box-sizing: border-box !important;
+    border-radius: 14px !important;
+    padding: 18px !important;
+
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.18) !important;
+}
+
+.driver-popover-title {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+}
+
+.driver-popover-description {
+    font-size: 13px !important;
+    line-height: 1.6 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+}
+
+.driver-popover-footer {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+}
+
+.driver-popover-next-btn,
+.driver-popover-prev-btn {
+    border-radius: 6px !important;
+}
 </style>
 <div class="px-3">
 	<div id="top-alert" class="alert alert-warning w-50 mb-2" role="alert" style="display: none;"></div>
@@ -121,6 +164,8 @@
 						<div class="d-flex align-items-center justify-content-between flex-wrap">
 							<h2 class="mb-0 text-white"><i class="fas fa-truck-loading mr-2"></i> Add Vehicle Allotment</h2>
 							<div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                            <button type="button" id="startVehicleAllotmentTour" class="btn-modern btn-cancel m-0" style="font-size: 0.95rem; border-radius: 12px;"><i class="fas fa-question-circle"></i> Start Tour
+                            </button>
 							<a href="{% url 'vehicle_allotment_insert' enquiry_num_id %}" class="btn-modern btn-highlight-cyan m-0">
 								<i class="fas fa-plus"></i> Add
 							</a>
@@ -957,6 +1002,7 @@ function setDateFieldValue(selector, value) {
 		});
 	}
 </script>
+
 <script>
 	function fetchVehicleQuantity(vehicleTypeId) {
 		const enquiryId = "{{ enquiry_num_id }}";
@@ -2294,5 +2340,248 @@ $("#va_vehiclesource").on("change", function () {
     });
 </script>
 {% endif %}
+
+
+<!-- Vehicle Allotment Driver.js Tour -->
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
+
+<style>
+    .driver-popover {
+        font-family: inherit !important;
+        border-radius: 14px !important;
+        padding: 20px !important;
+        width: 350px !important;
+        max-width: calc(100vw - 40px) !important;
+        border: 1px solid #dce8ee !important;
+        box-shadow: 0 10px 35px rgba(0,0,0,0.18) !important;
+    }
+
+    .driver-popover-title {
+        font-size: 20px !important;
+        font-weight: 700 !important;
+        color: #173b55 !important;
+    }
+
+    .driver-popover-description {
+        font-size: 14px !important;
+        line-height: 1.7 !important;
+        color: #526477 !important;
+    }
+
+    .driver-popover-close-btn {
+        color: #13aecb !important;
+    }
+
+    .driver-popover-next-btn {
+        background-color: #18b9d2 !important;
+        color: white !important;
+        border-radius: 6px !important;
+        text-shadow: none !important;
+    }
+
+    .driver-popover-prev-btn {
+        background-color: #f1f5f7 !important;
+        color: #26364a !important;
+        border-radius: 6px !important;
+        text-shadow: none !important;
+    }
+
+    .driver-popover-progress-text {
+        color: #18b9d2 !important;
+    }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const startTourButton =
+        document.getElementById("startVehicleAllotmentTour");
+
+    if (!startTourButton || !window.driver || !window.driver.js ||
+        typeof window.driver.js.driver !== "function") {
+        console.error("Vehicle Allotment Driver.js failed to load.");
+        return;
+    }
+    function getFieldBox(selector) {
+    const field = document.querySelector(selector);
+
+    if (!field) {
+        console.warn("Tour element not found:", selector);
+        return null;
+    }
+
+    return field.closest(".form-group-modern") || field;
+}
+    const vehicleAllotmentTour = window.driver.js.driver({
+
+        showProgress: true,
+        animate: true,
+        allowClose: true,
+        popoverOffset: 18,
+        overlayOpacity: 0.45,
+
+        nextBtnText: "Next",
+        prevBtnText: "Previous",
+        doneBtnText: "Finish",
+
+        steps: [
+
+    {
+        element: "#va_enquirynumber",
+        popover: {
+            title: "Enquiry Number",
+            description: "This field displays the enquiry linked to this vehicle allotment."
+        }
+    },
+
+    {
+        element: "#va_vehiclecategory_requested",
+        popover: {
+            title: "Vehicle Category Requested",
+            description: "Displays the vehicle category requested for this enquiry."
+        }
+    },
+
+    {
+        element: "#va_vehicletype",
+        popover: {
+            title: "Vehicle Type Requested",
+            description: "Select or verify the vehicle type requested by the customer."
+        }
+    },
+
+    {
+        element: getFieldBox("#va_vehicletype_placed"),
+        popover: {
+            title: "Vehicle Type Placed",
+            description: "Select the actual vehicle type arranged for this enquiry.",
+            side: "right",
+            align: "center"
+        }
+    },
+
+    {
+        element: "#va_vehiclesource",
+        popover: {
+            title: "Vehicle Source",
+            description: "Select the vehicle source, such as Own, Attached or Market."
+        }
+    },
+
+    {
+    element: getFieldBox("#va_vehiclenumber"),
+    popover: {
+        title: "Vehicle Number",
+        description: "Select the vehicle number assigned to this allotment.",
+        side: "right",
+        align: "center"
+    }
+},
+
+    {
+        element: "#va_vehiclenumber_mkt",
+        popover: {
+            title: "Market Vehicle Number",
+            description: "Enter the registration number when using a market vehicle."
+        }
+    },
+
+    {
+        element: getFieldBox("#va_vendor"),
+        popover: {
+            title: "Vendor Name",
+            description: "Select the vendor associated with the vehicle allotment.",
+            side: "right",
+            align: "center"
+        }
+    },
+
+    {
+        element: "#va_drivername",
+        popover: {
+            title: "Driver Name",
+            description: "Enter or verify the assigned driver's name."
+        }
+    },
+
+    {
+        element: "#va_drivernumber",
+        popover: {
+            title: "Driver Number",
+            description: "Enter the driver's contact number."
+        }
+    },
+
+    {
+        element: "#va_driver_lic",
+        popover: {
+            title: "Driver License",
+            description: "Enter or verify the driver's license details."
+        }
+    },
+
+    {
+        element: "#va_driver_lic_expiry",
+        popover: {
+            title: "License Expiry",
+            description: "Check the expiry date of the driver's license."
+        }
+    },
+
+    {
+        element: "#va_standardbuy",
+        popover: {
+            title: "Commercial Details",
+            description: "Review the standard buy, special buy, standard sell, special sell and profit details."
+        }
+    },
+
+    {
+        element: "#va_status",
+        popover: {
+            title: "Vehicle Allotment Status",
+            description: "Select or review the current status of this vehicle allotment."
+        }
+    },
+
+    {
+        element: "#id_va_remarks",
+        popover: {
+            title: "Remarks",
+            description: "Add any additional information or remarks related to this allotment."
+        }
+    },
+
+    {
+        element: "#vehicle_allotment_submit_id",
+        popover: {
+            title: "Submit Vehicle Allotment",
+            description: "Click Submit to save the vehicle allotment details."
+        }
+    },
+
+    {
+        element: "#vehicle_allotment_submit_email_id",
+        popover: {
+            title: "Submit & Email",
+            description: "Use this option to submit the allotment and send an email."
+        }
+    },
+
+
+
+]
+    });
+
+    startTourButton.addEventListener("click", function () {
+        vehicleAllotmentTour.drive();
+    });
+
+});
+</script>
+
 
 {% endblock extra_js %}

@@ -2,11 +2,129 @@
 {% load widget_tweaks %}
 
 {% block content %}
+<style>
+/* Main Tour Popup */
+.driver-popover {
+    font-family: inherit !important;
+    background: #ffffff !important;
+    color: #26364a !important;
+    border: 1px solid #dce8ee !important;
+    border-radius: 14px !important;
+    padding: 20px !important;
+    box-shadow: 0 8px 28px rgba(30, 70, 90, 0.16) !important;
+    width: 350px !important;
+    max-width: calc(100vw - 40px) !important;
+    box-sizing: border-box !important;
+}
+
+/* Preserve Page Font */
+.driver-popover * {
+    font-family: inherit !important;
+    box-sizing: border-box !important;
+}
+
+/* Title */
+.driver-popover .driver-popover-title {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: #173b55 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-bottom: 12px !important;
+}
+
+/* Description */
+.driver-popover .driver-popover-description {
+    font-size: 14px !important;
+    line-height: 1.7 !important;
+    color: #526477 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+/* Close X Button */
+.driver-popover .driver-popover-close-btn {
+    color: #13aecb !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 4px !important;
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 24px !important;
+    line-height: 1 !important;
+    top: 10px !important;
+    right: 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+}
+/* Next and Finish */
+.driver-popover .driver-popover-next-btn {
+    background: #18b9d2 !important;
+    color: #ffffff !important;
+    border: 1px solid #18b9d2 !important;
+    border-radius: 7px !important;
+    font-weight: 600 !important;
+    padding: 6px 12px !important;
+}
+
+/* Previous */
+.driver-popover .driver-popover-prev-btn {
+    background: #f1f5f7 !important;
+    color: #405466 !important;
+    border: 1px solid #dce5ea !important;
+    border-radius: 7px !important;
+    padding: 6px 12px !important;
+}
+
+/* Progress */
+.driver-popover .driver-popover-progress-text {
+    color: #13a9c5 !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+    width: auto !important;
+    min-width: 65px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+/* Footer Alignment */
+.driver-popover .driver-popover-footer {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Highlighted Field */
+.driver-active-element {
+    outline: 4px solid rgba(24, 185, 210, 0.25) !important;
+    outline-offset: 3px !important;
+    border-radius: 8px !important;
+}</style>
+
+
 <div class="container-fluid py-4 trip-detail-modern">
     <!-- Page Header -->
     <div class="modern-header mb-4 d-flex justify-content-between align-items-center">
         <h2 class="mb-0 text-white"><i class="fas fa-route mr-2"></i> Add/Update Trip Detail</h2>
         <div class="trip-header-actions">
+
+          <button type="button" id="tripDetailStartTour"
+    class="btn-modern btn-cancel py-2 px-3"
+    style="font-size: 1rem; border-radius: 12px;">
+    <i class="fas fa-question-circle"></i> Start Tour
+</button>
             <a href="{% url 'tripdetail_insert' %}" class="btn-modern btn-submit py-2 px-4 mr-2">
                 <i class="fas fa-plus"></i> ADD
             </a>
@@ -1588,4 +1706,378 @@ document.addEventListener("DOMContentLoaded", function () {
 	});
 </script>
 {% endif %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const startTourBtn = document.getElementById("tripDetailStartTour");
+
+    if (!startTourBtn) {
+        console.error("Start Tour button not found!");
+        return;
+    }
+
+    if (
+        !window.driver ||
+        !window.driver.js ||
+        typeof window.driver.js.driver !== "function"
+    ) {
+        console.error("Driver.js failed to load.");
+        return;
+    }
+
+    const tripDetailSteps = [
+        {
+            element: "#tr_enquirynumber",
+            popover: {
+                title: "Enquiry Number",
+                description: "Displays the enquiry linked to this trip.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_tripnumber",
+            popover: {
+                title: "Trip Number",
+                description: "Displays the unique trip number.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_vehiclenumber",
+            popover: {
+                title: "Vehicle Number",
+                description: "Select or view the vehicle allotted for this trip.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_consignmentnumber",
+            popover: {
+                title: "Consignment Number",
+                description: "Displays the consignment linked to this trip.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_vehiclesource",
+            popover: {
+                title: "Vehicle Source",
+                description: "Displays the source of the allotted vehicle.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_vehicletype",
+            popover: {
+                title: "Vehicle Type Requested",
+                description: "Displays the vehicle type requested for this trip.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_vehicletype_placed",
+            popover: {
+                title: "Vehicle Type Placed",
+                description: "Displays the actual vehicle type allotted.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_drivername",
+            popover: {
+                title: "Driver Name",
+                description: "Displays the driver assigned to the vehicle.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_drivernumber",
+            popover: {
+                title: "Driver Number",
+                description: "Displays the contact number of the assigned driver.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_driver_lic",
+            popover: {
+                title: "Driver License",
+                description: "Displays the assigned driver's license details.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_category",
+            popover: {
+                title: "Trip Category",
+                description: "Select the trip category for this trip.",
+                side: "bottom",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_departedlocation",
+            popover: {
+                title: "From Location",
+                description: "Select the location from which the trip starts.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_departeddate_pickup",
+            popover: {
+                title: "Loading Vehicle Reported Date & Time",
+                description: "Enter the date and time when the vehicle reports for loading.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_departedkm",
+            popover: {
+                title: "Loading Vehicle Reported KM",
+                description: "Enter the vehicle's reported kilometre reading at loading.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_loading_time",
+            popover: {
+                title: "Loading Dock-In Time",
+                description: "Enter the time when the vehicle enters the loading dock.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_dock_out_time",
+            popover: {
+                title: "Loading Dock-Out Time",
+                description: "Enter the time when the vehicle leaves the loading dock.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_departeddate",
+            popover: {
+                title: "Vehicle Started Date & Time",
+                description: "Enter the date and time when the vehicle starts the trip.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_reportedkm_pickup",
+            popover: {
+                title: "Vehicle Started KM",
+                description: "Enter or view the kilometre reading when the vehicle starts.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_reportedlocation",
+            popover: {
+                title: "To Location",
+                description: "Select or view the destination location.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_reporteddate",
+            popover: {
+                title: "Unloading Vehicle Reported Date & Time",
+                description: "Enter the date and time when the vehicle reports at the destination.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_reportedkm",
+            popover: {
+                title: "Unloading Vehicle Reported KM",
+                description: "Enter the kilometre reading reported at the destination.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_departeddate_delivery",
+            popover: {
+                title: "Unloading Dock-In Time",
+                description: "Enter the time when the vehicle enters the unloading dock.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_unloading_time",
+            popover: {
+                title: "Unloading Dock-Out Time",
+                description: "Enter the time when the vehicle leaves the unloading dock.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_reporteddate_pickup",
+            popover: {
+                title: "Unloading Vehicle Started Date & Time",
+                description: "Enter the time when the vehicle starts from the destination.",
+                side: "right",
+                align: "start"
+            }
+        },
+        {
+            element: "#utilized_km_display",
+            popover: {
+                title: "Utilized KM",
+                description: "Displays the automatically calculated kilometre difference.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_high_value",
+            popover: {
+                title: "Goods High Value Check",
+                description: "Select whether the trip contains high-value goods.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tc_financestatus",
+            popover: {
+                title: "Trip Status",
+                description: "View or update the current financial status of the trip.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tc_financestatus_display",
+            popover: {
+                title: "Trip Status",
+                description: "Displays the frozen Trip Closed status.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_remarks",
+            popover: {
+                title: "Remarks",
+                description: "Enter any additional information about the trip.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tc_no_of_pods",
+            popover: {
+                title: "Number of PODs",
+                description: "Enter the number of Proof of Delivery documents.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tc_pod_attachments",
+            popover: {
+                title: "POD Attachments",
+                description: "Upload the required POD documents or images.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tc_pod",
+            popover: {
+                title: "Invoice Number",
+                description: "Enter or view the invoice number.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#pod-sign-btn",
+            popover: {
+                title: "POD Signature",
+                description: "Use this button to add the Proof of Delivery signature.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tr_gps_report",
+            popover: {
+                title: "GPS Report",
+                description: "Upload the GPS report document for the trip.",
+                side: "top",
+                align: "start"
+            }
+        },
+        {
+            element: "#tripdetail_submit_id",
+            popover: {
+                title: "Submit",
+                description: "Click Submit to save the trip details.",
+                side: "top",
+                align: "start"
+            }
+        }
+    ];
+
+    const visibleSteps = tripDetailSteps.filter(function (step) {
+        const element = document.querySelector(step.element);
+
+        return element &&
+               element.getClientRects().length > 0 &&
+               window.getComputedStyle(element).visibility !== "hidden";
+    });
+
+    const tripDetailTour = window.driver.js.driver({
+        showProgress: true,
+        animate: true,
+        allowClose: true,
+        popoverOffset: 18,
+        overlayOpacity: 0.45,
+        nextBtnText: "Next",
+        prevBtnText: "Previous",
+        doneBtnText: "Finish",
+        steps: visibleSteps
+    });
+
+    startTourBtn.addEventListener("click", function () {
+        tripDetailTour.drive();
+    });
+
+});
+</script>
+{% block extra_js %}
+
+<!-- Driver.js Tour Library -->
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
+
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+
+{% endblock extra_js %}
+
 {% endblock %}

@@ -147,14 +147,32 @@ def resolve_followup_question(request, question):
         return "TMS enquiries " + question
 
     # Case 2: Follow-up does not mention the previous model.
-    # Example: How many are unassigned?
-    if last_model and (not has_model_keyword or has_filter_reference):
+    # Only resolve clear follow-up questions.
+    followup_starters = [
+        "how many",
+        "show me",
+        "show only",
+        "list",
+        "count",
+        "filter by",
+        "what about",
+        "and ",
+    ]
 
+    is_followup_question = (
+            any(question_lower.startswith(word) for word in followup_starters)
+            or has_reference
+    )
+
+    if (
+            last_model
+            and is_followup_question
+            and not has_model_keyword
+    ):
         previous_subject = CONTEXT_NAMES.get(last_model)
 
         if previous_subject:
             return previous_subject + " " + question
-
     return question
 
 def format_count_answer(model_name, count, question):
