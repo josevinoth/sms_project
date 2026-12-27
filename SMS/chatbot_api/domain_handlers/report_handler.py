@@ -12,6 +12,7 @@ from sms_app.sub_views.dmr_report_view import (
 )
 from sms_app.models import TransInvoiceInfo
 from datetime import datetime
+from sms_app.sub_views.tripdetail_add_view import generate_combined_pod_pdf
 
 def is_report_query(message):
     message = message.lower()
@@ -112,6 +113,18 @@ def handle_report_query(message, request, is_admin=False):
         if not trip:
             return "Trip not found or you don't have access to this trip."
 
+        # Check whether POD documents are available
+        pdf_buf = generate_combined_pod_pdf(trip.tr_tripnumber)
+
+        if not pdf_buf:
+            return (
+                f"POD document is not available for "
+                f"trip {trip.tr_tripnumber}. "
+                "Please upload the POD document first."
+            )
+
+        pdf_buf.close()
+
         pod_url = reverse(
             "chatbot_download_pod",
             kwargs={"trip_id": trip.id}
@@ -198,12 +211,56 @@ def handle_report_query(message, request, is_admin=False):
 
     if "goods movement" in message or "dmr" in message:
 
+        # Single-trip DMR report
+        if trip_number:
+
+            trip = get_customer_trip(
+                request,
+                trip_number,
+                is_admin=is_admin
+            )
+
+            if not trip:
+                return (
+                    "Trip not found or you don't have "
+                    "access to this trip."
+                )
+
+            dmr_url = reverse(
+                "chatbot_download_dmr",
+                kwargs={"trip_id": trip.id}
+            )
+
+            return (
+                f"DMR report found for {trip_number}.\n"
+                f"Excel URL: {dmr_url}"
+            )
+
         # Check for date-range DMR first
+        # Extract dates in YYYY-MM-DD format first
         dates = re.findall(
             r"\b\d{4}-\d{2}-\d{2}\b",
             original_message
         )
 
+        # Also support natural dates like 1st December 2026
+        if len(dates) < 2:
+            natural_dates = re.findall(
+                r"\b(\d{1,2})(?:st|nd|rd|th)?\s+"
+                r"(January|February|March|April|May|June|"
+                r"July|August|September|October|November|December)"
+                r"\s+(\d{4})\b",
+                original_message,
+                re.IGNORECASE
+            )
+
+            dates = [
+                datetime.strptime(
+                    f"{day} {month} {year}",
+                    "%d %B %Y"
+                ).strftime("%Y-%m-%d")
+                for day, month, year in natural_dates
+            ]
 
         if len(dates) >= 2:
 
@@ -235,11 +292,10 @@ def handle_report_query(message, request, is_admin=False):
             if is_admin:
 
                 customer_match = re.search(
-                    r"\bfor\s+(.+?)\s+from\s+\d{4}-\d{2}-\d{2}",
+                    r"\bfor\s+(.+?)\s+from\s+",
                     original_message,
                     re.IGNORECASE
                 )
-
                 if not customer_match:
                     return (
                         "Please specify the customer name. "

@@ -2,6 +2,8 @@
 # chatbot_api/services/report_service.py
 
 import io
+import logging
+logger = logging.getLogger(__name__)
 
 from pypdf import PdfWriter, PdfReader
 
@@ -48,8 +50,8 @@ def build_combined_pdf_for_invoices(inv_no_list):
             )
             master_inv.refresh_from_db()
 
-        except Exception as e:
-            print("INVOICE PDF SYNC ERROR:", e)
+        except Exception:
+            logger.exception("INVOICE PDF SYNC ERROR")
 
         # 1. Primary uploaded invoice PDF
         if master_inv.ti_invoice_pdf:
@@ -62,9 +64,8 @@ def build_combined_pdf_for_invoices(inv_no_list):
                     combined_writer.add_page(page)
                     total_pages += 1
 
-            except Exception as e:
-                print(f"Error reading invoice PDF {inv_no}:", e)
-
+            except Exception:
+                logger.exception("Error reading invoice PDF %s", inv_no)
             finally:
                 try:
                     master_inv.ti_invoice_pdf.close()
@@ -82,9 +83,8 @@ def build_combined_pdf_for_invoices(inv_no_list):
                     combined_writer.add_page(page)
                     total_pages += 1
 
-        except Exception as e:
-            print(f"Error rendering Ann-1 {inv_no}:", e)
-
+        except Exception:
+            logger.exception("Error rendering Ann-1 %s", inv_no)
         # 3. Ann-2 Combined CNote
         try:
             ann2_bytes = _render_cnote_pdf_bytes(master_inv)
@@ -96,9 +96,8 @@ def build_combined_pdf_for_invoices(inv_no_list):
                     combined_writer.add_page(page)
                     total_pages += 1
 
-        except Exception as e:
-            print(f"Error rendering Ann-2 {inv_no}:", e)
-
+        except Exception:
+            logger.exception("Error rendering Ann-2 %s", inv_no)
         # 4. Ann-3 Merged invoice documents
         if master_inv.ti_merged_pdf:
             try:
@@ -110,9 +109,8 @@ def build_combined_pdf_for_invoices(inv_no_list):
                     combined_writer.add_page(page)
                     total_pages += 1
 
-            except Exception as e:
-                print(f"Error reading merged PDF {inv_no}:", e)
-
+            except Exception:
+                logger.exception("Error reading merged PDF %s", inv_no)
             finally:
                 try:
                     master_inv.ti_merged_pdf.close()

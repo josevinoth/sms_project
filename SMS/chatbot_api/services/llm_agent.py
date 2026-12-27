@@ -8,7 +8,8 @@ from typing import Any, Dict, List, Optional
 import requests
 
 from chatbot_api.tools import TOOL_DEFINITIONS, execute_tool
-
+import logging
+logger = logging.getLogger(__name__)
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 
@@ -49,10 +50,9 @@ def run_agent(
             )
             resp.raise_for_status()
             data = resp.json()
-        except Exception as exc:
-            print("Tool Agent Ollama Error:", exc)
+        except Exception:
+            logger.exception("Tool Agent Ollama Error")
             return None
-
         assistant_msg = data.get("message") or {}
         tool_calls = assistant_msg.get("tool_calls") or []
         messages.append(assistant_msg)
