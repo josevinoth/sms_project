@@ -131,6 +131,23 @@
                             {% render_field form.nad_assess_num id="nad_assess_num" class="form-control form-control-modern disable_a_href" %}
                         </div>
                         <div class="form-group-modern">
+                            <label class="form-label-modern">Master BOM / Dim Code</label>
+                            <select name="nad_bom_rule" id="nad_bom_rule_select" class="form-control form-control-modern">
+                                <option value="">-- Select Dim / BOM Code --</option>
+                                {% for br in bom_rules %}
+                                    <option value="{{ br.id }}"
+                                        data-l="{{ br.br_max_length_m }}"
+                                        data-w="{{ br.br_max_width_m }}"
+                                        data-h="{{ br.br_max_height_m }}"
+                                        data-wt="{{ br.br_max_weight_kg }}"
+                                        data-req="{{ br.br_req_type_id|default:'' }}"
+                                        {% if form.instance.nad_bom_rule_id == br.id %}selected{% endif %}>
+                                        {{ br.br_bom_code|default:br.br_name }} ({{ br.br_customer.cu_name|default:"Any" }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group-modern">
                             <label class="form-label-modern">Requirement Type</label>
                             {% render_field form.nad_type_of_req id="nad_type_of_req" onchange="requirement_type()" class="form-control form-control-modern" %}
                         </div>
@@ -461,6 +478,21 @@
             buttonClass: 'form-control form-control-modern custom-multiselect-button',
             maxHeight: 250,
             dropUp: false
+        });
+
+        $('#nad_bom_rule_select').on('change', function () {
+            var opt = $(this).find('option:selected');
+            if (!opt.val()) return;
+            var l = parseFloat(opt.data('l')) || 0;
+            var w = parseFloat(opt.data('w')) || 0;
+            var h = parseFloat(opt.data('h')) || 0;
+            var wt = parseFloat(opt.data('wt')) || 0;
+            var req = opt.data('req');
+            if (l > 0) $('#nad_length').val((l * 100).toFixed(1));
+            if (w > 0) $('#nad_width').val((w * 100).toFixed(1));
+            if (h > 0) $('#nad_height').val((h * 100).toFixed(1));
+            if (wt > 0) $('#nad_job_weight').val(wt);
+            if (req) $('#nad_type_of_req').val(req).trigger('change');
         });
 
         $('#nad_wood_type').on('change', function () {

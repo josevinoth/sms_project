@@ -13,6 +13,15 @@ class PkBomRuleMaster(models.Model):
     )
 
     br_name = models.CharField(max_length=150)
+    br_customer = models.ForeignKey('sms_app.CustomerInfo', on_delete=models.SET_NULL, null=True, blank=True)
+    br_bom_code = models.CharField(max_length=80, blank=True, default='', help_text='Unique Dimension / BOM Tag Code')
+    br_man_hours_per_box = models.FloatField(default=8.0, help_text='Man-hours required to complete 1 box')
+    br_skilled_workers = models.PositiveIntegerField(default=0)
+    br_skilled_hours = models.FloatField(default=0.0)
+    br_unskilled_workers = models.PositiveIntegerField(default=0)
+    br_unskilled_hours = models.FloatField(default=0.0)
+    br_helper_workers = models.PositiveIntegerField(default=0)
+    br_helper_hours = models.FloatField(default=0.0)
     br_req_type = models.ForeignKey(Natypeofreq, on_delete=models.SET_NULL, null=True, blank=True)
     br_template_type = models.CharField(max_length=30, choices=TEMPLATE_CHOICES, default='all')
 

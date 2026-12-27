@@ -146,7 +146,7 @@ def pk_invoice_get_customer_jobs(request):
             'description': '; '.join(items_desc_list),
             'qty': box_qty,
             'unit_rate': unit_rate,
-            'base_value': total_job_val if total_job_val > 0 else float(cs.cs_totalbox_cost or 0.0),
+            'base_value': total_job_val if total_job_val > 0 else float(cs.cs_final_cost or cs.cs_total_cost_wm or cs.cs_total_cost_wom or 0.0),
             'pod_id': primary_pod_id or ''
         })
 

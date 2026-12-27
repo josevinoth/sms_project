@@ -130,10 +130,25 @@ def get_manpower_consumption_logs(request):
             'amount': amt,
         })
 
+    prefill = None
+    if not log_data:
+        from ..models import PkcostingInfo
+        ci = PkcostingInfo.objects.filter(ct_job_no__iexact=job_no, ct_po_dimension__isnull=False).select_related('ct_po_dimension__pod_nad__nad_bom_rule').first()
+        bom = getattr(getattr(getattr(ci, 'ct_po_dimension', None), 'pod_nad', None), 'nad_bom_rule', None)
+        if bom:
+            qty = float(ci.ct_na_quantity or 1.0)
+            if (bom.br_skilled_workers or 0) > 0:
+                prefill = {'worker_type': 'Skilled', 'no_of_workers': bom.br_skilled_workers, 'hours_worked': round(float(bom.br_skilled_hours or 0) * qty, 2)}
+            elif (bom.br_unskilled_workers or 0) > 0:
+                prefill = {'worker_type': 'Unskilled', 'no_of_workers': bom.br_unskilled_workers, 'hours_worked': round(float(bom.br_unskilled_hours or 0) * qty, 2)}
+            elif (bom.br_helper_workers or 0) > 0:
+                prefill = {'worker_type': 'Helper', 'no_of_workers': bom.br_helper_workers, 'hours_worked': round(float(bom.br_helper_hours or 0) * qty, 2)}
+
     return JsonResponse({
         'status': 'success',
         'job_no': job_no,
         'logs': log_data,
+        'prefill': prefill,
         'total_amount': round(total_amount, 2),
         'total_hours': round(total_hours, 2),
         'count': len(log_data)
