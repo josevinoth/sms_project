@@ -175,6 +175,7 @@ def format_count_answer(model_name, count, question):
         "Branch": "branches",
         "Department_info": "departments",
         "Enquiry_Info": "enquiries",
+        "TransInvoiceInfo": "invoices",
     }
 
     name = readable_names.get(model_name, model_name)
@@ -733,28 +734,70 @@ def chatbot_response(request):
 
                 answer = "No trips without recorded POD files were found."
 
+
             else:
 
                 answer = (
+
                     f"Found {total_count:,} trips without recorded POD files.\n\n"
+
                     "Here are the matching trips:\n\n"
+
+                )
+
+                # Create Markdown table
+
+                answer += (
+
+                    "| S.No. | Trip Number | Driver | Financial Status |\n"
+
+                    "| --- | --- | --- | --- |\n"
+
                 )
 
                 for index, trip in enumerate(pod_results, start=1):
+                    trip_number = (
+
+                            trip.get("tr_tripnumber") or "N/A"
+
+                    )
+
+                    driver = (
+
+                            trip.get("tr_drivername") or "N/A"
+
+                    )
+
+                    financial_status = (
+
+                            trip.get("tc_financestatus__status") or "N/A"
+
+                    )
+
+                    # Escape pipe characters
+
+                    trip_number = str(trip_number).replace("|", "\\|")
+
+                    driver = str(driver).replace("|", "\\|")
+
+                    financial_status = str(financial_status).replace("|", "\\|")
+
                     answer += (
-                        f"{index}. Trip Number: "
-                        f"{trip.get('tr_tripnumber', '')} | "
-                        f"Driver: {trip.get('tr_drivername') or 'N/A'} | "
-                        f"Financial Status: "
-                        f"{trip.get('tc_financestatus__status') or 'N/A'}\n"
+
+                        f"| {index} | {trip_number} | "
+
+                        f"{driver} | {financial_status} |\n"
+
                     )
 
                 if total_count > len(pod_results):
                     answer += (
-                        f"\nShowing {len(pod_results)} of "
-                        f"{total_count:,} matching trips."
-                    )
 
+                        f"\nShowing {len(pod_results)} of "
+
+                        f"{total_count:,} matching trips."
+
+                    )
         # -------------------------------------------------
         # Invoice pending response
         # -------------------------------------------------
@@ -809,12 +852,23 @@ def chatbot_response(request):
         if operation == "aggregate":
 
             if model_name == "TransInvoiceInfo":
-                answer = (
-                    f"Total invoiced this month: ₹{result:,.2f}."
+
+                has_month_filter = any(
+                    item.get("field") == "ti_inv_date"
+                    for item in query_plan.get("filters", [])
                 )
+
+                if has_month_filter:
+                    answer = (
+                        f"Total invoiced this month: ₹{result:,.2f}."
+                    )
+                else:
+                    answer = (
+                        f"Total invoiced amount: ₹{result:,.2f}."
+                    )
+
             else:
                 answer = f"Aggregate result: {result}"
-
         # -------------------------------------------------
         # 9. Format count response
         # -------------------------------------------------
@@ -840,6 +894,7 @@ def chatbot_response(request):
                 "Enquirynotevehicle": "enquiry vehicles",
                 "Location_info": "locations",
                 "ConsignmentdetailInfo": "consignment shipments",
+                "TransInvoiceInfo": "invoices",
             }
 
             readable_name = readable_names.get(
@@ -937,8 +992,15 @@ def chatbot_response(request):
                     answer = f"There are {count:,} shipments from {location_name}."
                 else:
                     answer = f"There are {count:,} matching consignment shipments."
+
+            elif (
+                    model_name == "TransInvoiceInfo"
+                    and "this month" in original_question.lower()
+            ):
+                answer = f"There are {count:,} invoices this month."
+
             else:
-                answer = f"There are {count} {readable_name} in the database."
+                answer = f"There are {count:,} {readable_name} in the database."
         # -------------------------------------------------
         # 10. Format list response
         # -------------------------------------------------

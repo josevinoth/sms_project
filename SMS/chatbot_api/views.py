@@ -1,4 +1,5 @@
-
+from django.core.cache import cache
+import hashlib
 import requests
 import json
 
@@ -39,6 +40,11 @@ from .domain_handlers.report_handler import (is_report_query,handle_report_query
 from django.http import HttpResponse, HttpResponseNotFound, Http404
 from django.contrib.auth.decorators import login_required
 from io import BytesIO
+
+from .domain_handlers.fms_handler import (
+    handle_fms_query,
+    is_fms_query,
+)
 
 import openpyxl
 from openpyxl.styles import Font
@@ -168,8 +174,38 @@ def get_ollama_fallback(domain):
         "Please try again later."
     )
 
-# Ollama AI response with conversation memory
+# Ollama AI response with conversation memory and caching
 def get_ollama_reply(message, domain, history=None):
+    print("CACHE MESSAGE:", repr(message))
+    print("CACHE HISTORY:", repr(history))
+    # Create a unique cache key using model, domain, question and history
+    cache_data = {
+        "model": OLLAMA_MODEL,
+        "domain": domain,
+        "message": message.strip().lower(),
+        "history": (history or [])[-4:],
+    }
+
+    cache_string = json.dumps(
+        cache_data,
+        sort_keys=True,
+        default=str
+    )
+
+    cache_hash = hashlib.md5(
+        cache_string.encode("utf-8")
+    ).hexdigest()
+
+    cache_key = f"bvm_ollama_{cache_hash}"
+
+    # Check whether a response already exists in cache
+    cached_reply = cache.get(cache_key)
+
+    if cached_reply is not None:
+        print("CHATBOT CACHE HIT:", cache_key)
+        return cached_reply
+
+    print("CHATBOT CACHE MISS:", cache_key)
 
     prompt = f"""
     You are the official AI assistant for BVM Management System.
@@ -197,7 +233,7 @@ def get_ollama_reply(message, domain, history=None):
 
     7. SMS - Sales Management System:
     Sales management operations.
-    
+
     Instructions:
     - Answer in simple English.
     - Keep answers short and useful.
@@ -247,8 +283,20 @@ def get_ollama_reply(message, domain, history=None):
         )
 
         response.raise_for_status()
+
         result = response.json()
-        return result["message"]["content"].strip()
+
+        reply = result["message"]["content"].strip()
+
+        # Cache successful responses for 30 minutes
+        if reply:
+            cache.set(
+                cache_key,
+                reply,
+                timeout=1800
+            )
+
+        return reply
 
     except requests.exceptions.Timeout:
         print("Ollama Timeout Error")
@@ -261,7 +309,6 @@ def get_ollama_reply(message, domain, history=None):
     except requests.exceptions.RequestException as error:
         print("Ollama Request Error:", error)
         return get_ollama_fallback(domain)
-
 
 # Normalize domain names
 def normalize_domain(domain):
@@ -475,8 +522,11 @@ def get_domain_reply(
     message_lower = message.lower()
 
     is_tms_enquiry = (
-            "tms" in message_lower
-            and any(word in message_lower for word in ["enquiry", "enquiries"])
+            domain == "tms"
+            and any(
+        word in message_lower
+        for word in ["enquiry", "enquiries"]
+    )
     )
 
     is_tms_enquiry_followup = (
@@ -600,6 +650,17 @@ def get_domain_reply(
 
         if pms_reply is not None:
             return pms_reply
+
+    # FMS - Finance Management System
+    if domain == "fms" or is_fms_query(message):
+
+        fms_reply = handle_fms_query(
+            message,
+            is_staff=is_staff
+        )
+
+        if fms_reply is not None:
+            return fms_reply
 
     # 10. Employee Management
     if domain == "ems" and is_employee_count_question(message):

@@ -489,6 +489,40 @@ def build_count_plan(model_label, question):
 
     question_lower = question.lower()
     filters = []
+    # Invoice date filters
+    if model_label == "sms_app.TransInvoiceInfo":
+        if "this month" in question_lower:
+            today = datetime.now().date()
+            month_start = today.replace(day=1)
+
+            if today.month == 12:
+                next_month = today.replace(
+                    year=today.year + 1,
+                    month=1,
+                    day=1
+                )
+            else:
+                next_month = today.replace(
+                    month=today.month + 1,
+                    day=1
+                )
+
+            month_end = next_month - timedelta(days=1)
+
+            filters.extend([
+                {
+                    "model": model_label,
+                    "field": "ti_inv_date",
+                    "lookup": "gte",
+                    "value": month_start.isoformat()
+                },
+                {
+                    "model": model_label,
+                    "field": "ti_inv_date",
+                    "lookup": "lte",
+                    "value": month_end.isoformat()
+                }
+            ])
 
     # Asset assignment
     if model_label == "sms_app.AssetInfo":
@@ -715,7 +749,6 @@ def build_count_plan(model_label, question):
 
         # Fallback: month name (e.g. "for december month" or "this month")
         if not date_filters:
-            from datetime import datetime
             q_lower = question.lower()
             month_map = {
                 "january": 1, "jan": 1, "february": 2, "feb": 2,
@@ -1200,6 +1233,53 @@ def understand_question(question):
             "relevant_models": []
         }
 
+    # Pending TMS enquiries
+    if re.search(r"\bpending\s+(?:tms\s+)?enquir(?:y|ies)\b", question_lower):
+        model_label = "sms_app.EnquirynoteInfo"
+
+        query_plan = {
+            "understood": True,
+            "operation": "list",
+            "models": [model_label],
+            "fields": {
+                model_label: [
+                    "en_enquirynumber",
+                    "en_status__status_title",
+                    "en_created_at"
+                ]
+            },
+            "filters": [
+                {
+                    "model": model_label,
+                    "field": "en_status__status_title",
+                    "lookup": "exact",
+                    "value": "YTS"
+                },
+                {
+                    "model": model_label,
+                    "field": "en_status__status_title",
+                    "lookup": "exact",
+                    "value": "Work In Progress"
+                }
+            ],
+            "filter_operator": "OR",
+            "relationships": [],
+            "group_by": [],
+            "order_by": [
+                {
+                    "model": model_label,
+                    "field": "en_created_at",
+                    "direction": "descending"
+                }
+            ],
+            "limit": extract_requested_limit(question, default=20)
+        }
+
+        return {
+            "query_plan": query_plan,
+            "relevant_models": [model_label]
+        }
+
     relevant_models = get_relevant_schema(question)
 
     if not relevant_models:
@@ -1212,19 +1292,25 @@ def understand_question(question):
     model_label = relevant_models[0]["model_name"]
     question_lower = question.lower()
 
-    # Monthly invoice amount
+    # Invoice amount aggregation
     if (
             model_label == "sms_app.TransInvoiceInfo"
             and any(term in question_lower for term in [
         "how much",
         "total amount",
         "total value",
+        "total invoiced amount",
+        "invoiced amount",
+        "invoice amount",
+        "total invoice amount",
         "sum",
     ])
     ):
+        filters = []
+
+        # Apply current-month filter when requested
         if "this month" in question_lower:
             today = datetime.now().date()
-
             month_start = today.replace(day=1)
 
             if today.month == 12:
@@ -1241,40 +1327,42 @@ def understand_question(question):
 
             month_end = next_month - timedelta(days=1)
 
-            query_plan = {
-                "understood": True,
-                "operation": "aggregate",
-                "models": [model_label],
-                "fields": {},
-                "filters": [
-                    {
-                        "model": model_label,
-                        "field": "ti_inv_date",
-                        "lookup": "gte",
-                        "value": month_start.isoformat()
-                    },
-                    {
-                        "model": model_label,
-                        "field": "ti_inv_date",
-                        "lookup": "lte",
-                        "value": month_end.isoformat()
-                    }
-                ],
-                "filter_operator": "AND",
-                "aggregate": {
-                    "function": "sum",
-                    "field": "ti_total"
+            filters = [
+                {
+                    "model": model_label,
+                    "field": "ti_inv_date",
+                    "lookup": "gte",
+                    "value": month_start.isoformat()
                 },
-                "relationships": [],
-                "group_by": [],
-                "order_by": [],
-                "limit": 100
-            }
+                {
+                    "model": model_label,
+                    "field": "ti_inv_date",
+                    "lookup": "lte",
+                    "value": month_end.isoformat()
+                }
+            ]
 
-            return {
-                "query_plan": query_plan,
-                "relevant_models": relevant_models
-            }
+        query_plan = {
+            "understood": True,
+            "operation": "aggregate",
+            "models": [model_label],
+            "fields": {},
+            "filters": filters,
+            "filter_operator": "AND",
+            "aggregate": {
+                "function": "sum",
+                "field": "ti_total"
+            },
+            "relationships": [],
+            "group_by": [],
+            "order_by": [],
+            "limit": 100
+        }
+
+        return {
+            "query_plan": query_plan,
+            "relevant_models": relevant_models
+        }
 
     # Count questions
     count_phrases = [

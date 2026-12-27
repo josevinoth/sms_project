@@ -105,6 +105,14 @@ def execute_pod_pending_query(limit=20):
     # Get trips, sorted by latest creation date
     all_trips = (
         TripdetailInfo.objects
+        .filter(
+            tr_operational_status__status__in=[
+                "Trip Closed",
+                "Trip Settled",
+                "Awaiting Trip Settlement",
+                "Ready for Invoice",
+            ]
+        )
         .exclude(tr_tripnumber__isnull=True)
         .exclude(tr_tripnumber="")
         .order_by("-tr_created_at")
