@@ -48,7 +48,7 @@
             </g>
 
             <!-- Elegant Script "Happy New Year" -->
-            <text x="34" y="23" font-family="'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive" font-size="16" font-weight="700" fill="url(#bvmHnyGold)" letter-spacing="0.3">Happy New Year</text>
+            <text class="bvm-hny-script" x="34" y="23" font-size="16" font-weight="700" fill="url(#bvmHnyGold)" letter-spacing="0.3">Happy New Year</text>
 
             <!-- Subtle Golden Swash + 2027 -->
             <path d="M36 28 Q82 32 130 27" stroke="url(#bvmHnyGold)" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="0.75"/>
@@ -100,6 +100,9 @@
             }
             #bvm-header-ny-toast.is-paused {
                 opacity: 0.6;
+            }
+            html body #bvm-header-ny-toast svg text.bvm-hny-script {
+                font-family: 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive !important;
             }
             #bvm-header-ny-toast .bvm-hny-star-1 {
                 transform-origin: 14px 17.4px;
