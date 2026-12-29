@@ -408,6 +408,17 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                 i = row_index
                 row_index += 1
 
+                _inv_q = float(getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', 0) or 0)
+                _job_stocks = stock_values.filter(wh_job_no=stock_value.wh_job_no)
+                _chk_q = sum(float(g.wh_goods_pieces or 0) for g in _job_stocks)
+                _last_job_stock = _job_stocks.last()
+                _is_last_job_row = bool(_last_job_stock and stock_value.id == _last_job_stock.id)
+                if _is_last_job_row and _inv_q > 0 and _chk_q < _inv_q:
+                    qty_remark = f"{int(_inv_q - _chk_q)} BOX RECEIVED SHORTAGE"
+                elif _is_last_job_row and _inv_q > 0 and _chk_q > _inv_q:
+                    qty_remark = f"{int(_chk_q - _inv_q)} BOX RECEIVED EXCESS"
+                else:
+                    qty_remark = stock_value.wh_comments
                 if "DHL" in customer_name_str:
                     is_first_job_row = stock_value.wh_job_no not in seen_jobs
                     seen_jobs.add(stock_value.wh_job_no)
@@ -447,14 +458,14 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         stock_value.wh_storage_time,
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                         str(getattr(stock_value.wh_fumigation_action, 'action_taken_by', '') or 'None')
 
                     ]
                 elif "EIPL" in customer_name_str:
                     is_first_eipl_row = stock_value.wh_job_no not in seen_jobs
                     seen_jobs.add(stock_value.wh_job_no)
-                    eipl_total_pcs = sum((g.wh_goods_pieces or 0) for g in stock_values.filter(wh_job_no=stock_value.wh_job_no)) if is_first_eipl_row else 0
+                    eipl_total_pcs = getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_eipl_row else 0
                     eipl_inv_wt = getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_eipl_row else 0
                     row = [
                         i + 1,
@@ -492,7 +503,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         stock_value.wh_storage_time,
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
 
                 elif "DBS" in customer_name_str:
@@ -511,7 +522,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
                         (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
-                        (sum((g.wh_goods_pieces or 0) for g in stock_values.filter(wh_job_no=stock_value.wh_job_no)) if is_first_job_row else 0),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -525,7 +536,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
 
                     ]
                 elif "JEENA" in customer_name_str:
@@ -542,7 +553,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         stock_value.wh_invoice_value,
                         getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
                         (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
-                        (sum((g.wh_goods_pieces or 0) for g in stock_values.filter(wh_job_no=stock_value.wh_job_no)) if is_first_job_row else 0),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -553,7 +564,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_packing_list', '')),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
 
                 elif "MAERSK" in customer_name_str:
@@ -570,7 +581,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
                         stock_value.wh_goods_pieces,
-                        (sum((g.wh_goods_pieces or 0) for g in stock_values.filter(wh_job_no=stock_value.wh_job_no)) if is_first_job_row else 0),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_cbm,
                         (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
@@ -584,7 +595,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         getattr(stock_value.wh_gate_injob_no_id, 'gatein_otl', ''),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
 
                 elif "DSV" in customer_name_str:
@@ -604,7 +615,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
                         (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
-                        (sum((g.wh_goods_pieces or 0) for g in stock_values.filter(wh_job_no=stock_value.wh_job_no)) if is_first_job_row else 0),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -617,7 +628,7 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
                 elif "GEODIS(H&M)" in customer_name_str:
 
