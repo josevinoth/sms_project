@@ -422,7 +422,11 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                 elif _is_last_job_row and _inv_q > 0 and _chk_q > _inv_q:
                     qty_remark = f"{int(_chk_q - _inv_q)} BOX RECEIVED EXCESS"
                 else:
-                    qty_remark = stock_value.wh_comments
+                    _c = str(stock_value.wh_comments or '')
+                    if _inv_q > 0 and _chk_q == _inv_q and ('BOX RECEIVED SHORTAGE' in _c.upper() or 'BOX RECEIVED EXCESS' in _c.upper()):
+                        qty_remark = ''
+                    else:
+                        qty_remark = stock_value.wh_comments
                 if "DHL" in customer_name_str:
                     is_first_job_row = stock_value.wh_job_no not in seen_jobs
                     seen_jobs.add(stock_value.wh_job_no)
