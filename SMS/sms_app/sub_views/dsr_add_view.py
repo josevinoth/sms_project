@@ -395,6 +395,12 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
             seen_jobs = set()
             row_index = 0
 
+            job_chk_qty = {}
+            job_last_id = {}
+            for _sv in stock_values:
+                _jn = _sv.wh_job_no
+                job_chk_qty[_jn] = job_chk_qty.get(_jn, 0.0) + float(_sv.wh_goods_pieces or 0)
+                job_last_id[_jn] = _sv.id
             for stock_value in stock_values:
 
                 # Determine if this customer requires job-level grouping
@@ -409,10 +415,8 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                 row_index += 1
 
                 _inv_q = float(getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', 0) or 0)
-                _job_stocks = stock_values.filter(wh_job_no=stock_value.wh_job_no)
-                _chk_q = sum(float(g.wh_goods_pieces or 0) for g in _job_stocks)
-                _last_job_stock = _job_stocks.last()
-                _is_last_job_row = bool(_last_job_stock and stock_value.id == _last_job_stock.id)
+                _chk_q = job_chk_qty.get(stock_value.wh_job_no, 0.0)
+                _is_last_job_row = (stock_value.id == job_last_id.get(stock_value.wh_job_no))
                 if _is_last_job_row and _inv_q > 0 and _chk_q < _inv_q:
                     qty_remark = f"{int(_inv_q - _chk_q)} BOX RECEIVED SHORTAGE"
                 elif _is_last_job_row and _inv_q > 0 and _chk_q > _inv_q:
