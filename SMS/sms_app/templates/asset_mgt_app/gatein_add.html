@@ -362,40 +362,6 @@
                         </script>
                     </div>
                     <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">E-Way bill#</label>
-                        <select id="gatein_eway_toggle" class="form-control form-control-modern" onchange="toggleGateinEwayFields()">
-                            <option value="">--Select--</option>
-                            <option value="YES">YES</option>
-                            <option value="NO">NO</option>
-                        </select>
-                    </div>
-                    <div id="gatein_eway_extra" style="display: none;">
-                        <div class="form-group form-group-modern">
-                            <label class="form-label-modern field-label d-block">E-Way Bill Number#</label>
-                            {% render_field gatein_form.gatein_eway_bill id="gatein_eway_bill" class="form-control form-control-modern" %}
-                        </div>
-                        <div class="form-group form-group-modern">
-                            <label class="form-label-modern field-label d-block">E-Way Bill Validity</label>
-                            {% render_field gatein_form.gatein_eway_validity id="gatein_eway_validity" type="datetime-local" class="form-control form-control-modern" %}
-                        </div>
-                    </div>
-                    <script>
-                        function toggleGateinEwayFields() {
-                            var sel = document.getElementById('gatein_eway_toggle');
-                            var extra = document.getElementById('gatein_eway_extra');
-                            if (!sel || !extra) return;
-                            extra.style.display = (sel.value === 'YES') ? 'block' : 'none';
-                        }
-                        document.addEventListener('DOMContentLoaded', function() {
-                            var numEl = document.getElementById('gatein_eway_bill');
-                            var sel = document.getElementById('gatein_eway_toggle');
-                            if (numEl && sel && numEl.value.trim() !== '') {
-                                sel.value = 'YES';
-                            }
-                            toggleGateinEwayFields();
-                        });
-                    </script>
-                    <div class="form-group form-group-modern">
                         <label class="form-label-modern field-label d-block">Gate-in (Date &amp; Time) (Auto generated)</label>
                         <input type="text" id="gatein_auto_datetime" class="form-control form-control-modern disable_a_href" value="{{ gatein_form.instance.gatein_created_at|date:'d-m-Y H:i'|default:'' }}" readonly tabindex="-1">
                         {% if not gatein_form.instance.gatein_created_at %}
