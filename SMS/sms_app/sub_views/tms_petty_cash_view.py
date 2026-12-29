@@ -95,10 +95,9 @@ def get_user_branch_code(request):
     return ''
 
 
-def generate_tms_petty_cash_number(model_class, field_name, branch_obj=None, voucher_date=None):
+def generate_tms_petty_cash_number(model_class, field_name, branch_obj=None, voucher_date=None, credit_ledger=None):
     """
-    Generates [BranchCode]_T_26-27_yy_xxx strictly based on voucher_date.
-    No fallback date is permitted.
+    Generates TMS voucher number based on branch, credit ledger, and voucher_date.
     """
     if not voucher_date:
         raise ValueError("Voucher Date is strictly required to generate TMS voucher number. No fallback date is permitted.")
@@ -123,8 +122,21 @@ def generate_tms_petty_cash_number(model_class, field_name, branch_obj=None, vou
         loc_name_lower = branch_obj.loc_name.lower()
         if "blr" in loc_name_lower or "bengaluru" in loc_name_lower or "bangalore" in loc_name_lower:
             branch_prefix = "B"
-            
-    prefix = f"{branch_prefix}_T_{fy}_{month_str}_"
+
+    series_code = "T"
+    if credit_ledger and getattr(credit_ledger, 'ledger_name', None):
+        ledger_lower = credit_ledger.ledger_name.lower()
+        if "bank" in ledger_lower:
+            if "naresh" in ledger_lower:
+                series_code = "T_B1"
+            elif "saravanan" in ledger_lower:
+                series_code = "T_B2"
+            else:
+                series_code = "T_B"
+        elif "admin" in ledger_lower:
+            series_code = "A"
+
+    prefix = f"{branch_prefix}_{series_code}_{fy}_{month_str}_"
     
     # fetch all existing numbers with this prefix to get the maximum sequence
     existing_nums = model_class.objects.filter(**{f"{field_name}__startswith": prefix}).values_list(field_name, flat=True)
@@ -308,7 +320,19 @@ def tms_petty_cash_add(request, tpc_id=0):
 
             v_fy = get_financial_year(voucher_date)
             v_month = f"{voucher_date.month:02d}"
-            expected_prefix = f"{branch_prefix}_T_{v_fy}_{v_month}_"
+            series_code = "T"
+            if saved_tpc.tpc_credit_ledger and getattr(saved_tpc.tpc_credit_ledger, 'ledger_name', None):
+                ledger_lower = saved_tpc.tpc_credit_ledger.ledger_name.lower()
+                if "bank" in ledger_lower:
+                    if "naresh" in ledger_lower:
+                        series_code = "T_B1"
+                    elif "saravanan" in ledger_lower:
+                        series_code = "T_B2"
+                    else:
+                        series_code = "T_B"
+                elif "admin" in ledger_lower:
+                    series_code = "A"
+            expected_prefix = f"{branch_prefix}_{series_code}_{v_fy}_{v_month}_"
 
             created_user = request.user if (request.user and request.user.is_authenticated) else None
             if not created_user and request.session.get('ses_userID'):
@@ -319,11 +343,11 @@ def tms_petty_cash_add(request, tpc_id=0):
                     pass
 
             if tpc_id == 0:
-                saved_tpc.tpc_number = generate_tms_petty_cash_number(TMSPettyCashInfo, 'tpc_number', saved_tpc.tpc_branch, voucher_date=voucher_date)
+                saved_tpc.tpc_number = generate_tms_petty_cash_number(TMSPettyCashInfo, 'tpc_number', saved_tpc.tpc_branch, voucher_date=voucher_date, credit_ledger=saved_tpc.tpc_credit_ledger)
                 saved_tpc.tpc_created_by = created_user
             else:
                 if not saved_tpc.tpc_number or not saved_tpc.tpc_number.startswith(expected_prefix):
-                    saved_tpc.tpc_number = generate_tms_petty_cash_number(TMSPettyCashInfo, 'tpc_number', saved_tpc.tpc_branch, voucher_date=voucher_date)
+                    saved_tpc.tpc_number = generate_tms_petty_cash_number(TMSPettyCashInfo, 'tpc_number', saved_tpc.tpc_branch, voucher_date=voucher_date, credit_ledger=saved_tpc.tpc_credit_ledger)
                 if not saved_tpc.tpc_created_by and created_user:
                     saved_tpc.tpc_created_by = created_user
             saved_tpc.tpc_updated_by = created_user

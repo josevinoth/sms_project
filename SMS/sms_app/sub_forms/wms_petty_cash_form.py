@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django import forms
 from ..models import WMSPettyCashInfo, WMSExpenseTypeInfo, MyUser
 
@@ -35,18 +36,23 @@ class WMSPettyCashForm(forms.ModelForm):
 
         if 'wpc_category' in self.fields:
             self.fields['wpc_category'].queryset = self.fields['wpc_category'].queryset.filter(
-                exp_category_name__icontains='Cash'
+                Q(exp_category_name__icontains='Cash') | Q(exp_category_name__icontains='Bank')
             )
 
         if 'wpc_expense_type' in self.fields:
             self.fields['wpc_expense_type'].queryset = WMSExpenseTypeInfo.objects.filter(wms_exp_type_status=True)
 
         if 'wpc_credit_ledger' in self.fields:
-            from django.db.models import Q
             self.fields['wpc_credit_ledger'].queryset = self.fields['wpc_credit_ledger'].queryset.filter(
                 Q(ledger_name__icontains='WH')
                 | Q(ledger_name__iexact='Petty Cash Bank(Vivek)')
-            ).exclude(ledger_name__icontains='Admin')
+            )
+            user = getattr(self.request, 'user', None)
+            user_role = (self.request.session.get('ses_role') or '').lower() if self.request else ''
+            if not ((user and user.is_authenticated and (user.is_superuser or user.is_staff)) or user_role in ('admin', 'superadmin', 'superuser')):
+                self.fields['wpc_credit_ledger'].queryset = self.fields['wpc_credit_ledger'].queryset.exclude(
+                    ledger_name__icontains='Admin'
+                )
 
         if 'wpc_customer' in self.fields:
             self.fields['wpc_customer'].queryset = self.fields['wpc_customer'].queryset.filter(cu_name__icontains='(W)')
