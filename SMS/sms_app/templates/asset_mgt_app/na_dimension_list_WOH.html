@@ -23,6 +23,7 @@
 					<th style="min-width: 140px;">Created On</th>
 					<th style="min-width: 160px;">Assessment Number</th>
 					<th style="min-width: 160px;">Item Number</th>
+					<th style="min-width: 160px;">Dim / BOM Code</th>
 					<th style="min-width: 140px;">Requirement Type</th>
 					<th style="min-width: 80px;">UOM</th>
 					<th style="min-width: 80px;">Length</th>
@@ -42,6 +43,9 @@
 					<td class="font-weight-bold">{{na_dimensioninfo.nad_assess_num}}</td>
 					<td>
 						{{na_dimensioninfo.nad_item}}
+					</td>
+					<td>
+						{{na_dimensioninfo.nad_bom_rule.br_bom_code|default:"-"}}
 						{% if na_dimensioninfo.nad_customer_part_code %}
 							<br><span class="badge badge-light border text-primary small"><i class="fas fa-tag mr-1"></i>{{ na_dimensioninfo.nad_customer_part_code }}</span>
 						{% endif %}

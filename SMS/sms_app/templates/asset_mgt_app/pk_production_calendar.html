@@ -1,0 +1,172 @@
+{% extends 'asset_mgt_app/base_modern.html' %}
+{% block title %}Production Calendar{% endblock %}
+
+{% block content %}
+<style>
+    .cal-hero {
+        background: linear-gradient(135deg, #0ea5e9, #10b981);
+        color: #fff;
+        border-radius: 14px;
+        padding: 1.1rem 1.5rem;
+        box-shadow: 0 6px 18px rgba(14, 165, 233, 0.18);
+    }
+    .cal-card {
+        border-radius: 14px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+    }
+    .cal-table th {
+        background: #0f172a !important;
+        color: #f8fafc !important;
+        font-size: 0.78rem;
+        letter-spacing: 0.3px;
+        border-color: #1e293b !important;
+        vertical-align: middle;
+    }
+    .cal-table td {
+        vertical-align: top;
+        height: 135px;
+        min-height: 135px;
+        font-size: 0.82rem;
+        padding: 8px !important;
+    }
+    .cal-task-pill {
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid #cbd5e1;
+        border-left: 3px solid #0ea5e9;
+        border-radius: 6px;
+        padding: 4px 6px;
+        margin-bottom: 4px;
+    }
+    body.dark-mode .cal-card,
+    html[data-theme="dark"] .cal-card {
+        background: #1e293b !important;
+        border-color: #334155 !important;
+        color: #e2e8f0 !important;
+    }
+    body.dark-mode .cal-table,
+    body.dark-mode .cal-table td,
+    html[data-theme="dark"] .cal-table,
+    html[data-theme="dark"] .cal-table td {
+        background-color: #0f172a !important;
+        color: #e2e8f0 !important;
+        border-color: #334155 !important;
+    }
+    body.dark-mode .cal-team-cell,
+    html[data-theme="dark"] .cal-team-cell {
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+    }
+    body.dark-mode .cal-cell-booked,
+    html[data-theme="dark"] .cal-cell-booked {
+        background-color: rgba(14, 165, 233, 0.16) !important;
+    }
+    body.dark-mode .cal-cell-overloaded,
+    html[data-theme="dark"] .cal-cell-overloaded {
+        background-color: rgba(239, 68, 68, 0.22) !important;
+    }
+    body.dark-mode .cal-task-pill,
+    html[data-theme="dark"] .cal-task-pill {
+        background: #1e293b !important;
+        border-color: #475569 !important;
+        color: #f8fafc !important;
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <div class="cal-hero d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="mb-0 font-weight-bold">📅 Production Calendar</h4>
+            <small style="opacity: 0.92;">14-Day Team-Wise Production Schedule &amp; Capacity Overview</small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'pk_production_team_master' %}" class="btn btn-light btn-sm font-weight-bold mr-2">⚙️ Team Master &amp; Norms</a>
+            <a href="{% url 'pk_production_attendance' %}" class="btn btn-light btn-sm font-weight-bold mr-2">👥 Daily Attendance</a>
+            <a href="{% url 'pk_production_dashboard' %}" class="btn btn-outline-light btn-sm font-weight-bold">← Production Dashboard</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show py-2" role="alert">
+                {{ message }}
+                <button type="button" class="close" data-dismiss="alert">&times;</button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row mb-3">
+        <div class="col-md-3 col-6 mb-2">
+            <div class="card cal-card p-3">
+                <small class="text-muted font-weight-bold text-uppercase">Active Teams</small>
+                <h4 class="mb-0 font-weight-bold text-primary">{{ teams|length }}</h4>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+            <div class="card cal-card p-3">
+                <small class="text-muted font-weight-bold text-uppercase">Scheduled Tasks (14d)</small>
+                <h4 class="mb-0 font-weight-bold text-success">{{ schedules|length }}</h4>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+            <div class="card cal-card p-3">
+                <small class="text-muted font-weight-bold text-uppercase">Daily Shift / Team</small>
+                <h4 class="mb-0 font-weight-bold text-info">80.0 hrs</h4>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+            <div class="card cal-card p-3">
+                <small class="text-muted font-weight-bold text-uppercase">Window</small>
+                <h4 class="mb-0 font-weight-bold text-dark">{{ days.0|date:"d M" }} – {{ days.13|date:"d M" }}</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="card cal-card">
+        <div class="card-body p-0 table-responsive">
+            <table class="table table-bordered table-sm mb-0 cal-table">
+                <thead>
+                    <tr>
+                        <th style="min-width: 155px;">Team (Capacity)</th>
+                        {% for d in days %}
+                            <th class="text-center" style="min-width: 125px;">
+                                {{ d|date:"D d M" }}
+                                {% if d == tomorrow %}<span class="badge badge-warning ml-1">Tomorrow</span>{% endif %}
+                            </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in calendar_rows %}
+                        <tr>
+                            <td class="font-weight-bold cal-team-cell">
+                                {{ row.team.name }}<br>
+                                <small class="text-muted">{{ row.team.headcount }} workers · {{ row.team.regular_capacity_hours }}h</small>
+                            </td>
+                            {% for cell in row.cells %}
+                                <td class="{% if cell.is_overloaded %}table-danger cal-cell-overloaded{% elif cell.booked > 0 %}table-info cal-cell-booked{% endif %}">
+                                    {% if cell.booked > 0 %}
+                                        <div class="font-weight-bold mb-1">
+                                            {{ cell.booked }}h / {{ cell.capacity }}h
+                                            {% if cell.ot > 0 %}<span class="badge badge-danger">OT: {{ cell.ot }}h</span>{% endif %}
+                                        </div>
+                                        {% for t in cell.tasks %}
+                                            <div class="cal-task-pill">
+                                                <strong>PO: {{ t.po.po_num|default:t.po_id }}</strong> ({{ t.qty|floatformat:0 }} qty)<br>
+                                                <small class="text-muted">Del: {{ t.delivery_date|date:"d M" }} · {{ t.status }}</small>
+                                            </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted small">Free</span>
+                                    {% endif %}
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -267,8 +267,17 @@
             stock_type_text = (val || "").toLowerCase();
         }
         
-        // Ensure CFT is only calculated for Wood/Timber
-        if (stock_type_text.includes("wood") || stock_type_text.includes("timber") || val == "1") {
+        // Calculate Sq.ft for Plywood, CFT for Wood/Timber
+        if (stock_type_text.includes("plywood") || stock_type_text.includes("ply")) {
+            $("#cft_display_section").show();
+            var l = parseFloat($("#ct_length_req").val()) || 0;
+            var w = parseFloat($("#ct_width_req").val()) || 0;
+            var qty = parseFloat($("#ct_quantity_req").val()) || 0;
+            var sqft = l * w;
+            var overall_sqft = sqft * qty;
+            $("#display_cft").val(sqft.toFixed(3));
+            $("#display_overall_cft").val(overall_sqft.toFixed(3));
+        } else if (stock_type_text.includes("wood") || stock_type_text.includes("timber") || val == "1") {
             $("#cft_display_section").show();
             var l = parseFloat($("#ct_length_req").val()) || 0;
             var w = parseFloat($("#ct_width_req").val()) || 0;
@@ -433,6 +442,30 @@
         $("#ct_rate").val(rate);
         change_cost_type();
     });
+
+    function syncSelectedBatchRate() {
+        var totalCost = 0;
+        var totalQty = 0;
+        var firstRate = null;
+        $('.multi-stock-checkbox:checked').each(function() {
+            var row = $(this).closest('tr');
+            var rate = parseFloat($(this).data('rate')) || 0;
+            var qty = parseFloat(row.find('.take-qty-input').val()) || 0;
+            if (firstRate === null) firstRate = rate;
+            if (qty > 0) {
+                totalCost += rate * qty;
+                totalQty += qty;
+            }
+        });
+        if (firstRate !== null) {
+            var effectiveRate = totalQty > 0 ? (totalCost / totalQty) : firstRate;
+            var displayQty = totalQty > 0 ? totalQty : (parseFloat($("#ct_quantity_req").val()) || 1);
+            $("#ct_rate").val(effectiveRate.toFixed(2));
+            $("#ct_totalbox_cost").val((effectiveRate * displayQty).toFixed(2));
+        }
+    }
+    $(document).on('change', '.multi-stock-checkbox', syncSelectedBatchRate);
+    $(document).on('input change', '.take-qty-input', syncSelectedBatchRate);
 
     // Intercept main form submission to handle multi-stock selection
     $('form').on('submit', function(e) {

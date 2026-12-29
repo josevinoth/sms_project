@@ -1,0 +1,86 @@
+{% extends 'asset_mgt_app/base_modern.html' %}
+{% block title %}Team Master &amp; Dimension Effort Norms{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 p-3 rounded text-white" style="background: linear-gradient(135deg, #0ea5e9, #10b981);">
+        <div>
+            <h4 class="mb-0 font-weight-bold">⚙️ Team Master &amp; Dimension Effort Norms</h4>
+            <small>Configure production teams and dimension-based man-hours per box (POs auto-schedule automatically &amp; indent at 9:00 PM)</small>
+        </div>
+        <div>
+            <a href="{% url 'pk_production_calendar' %}" class="btn btn-light btn-sm font-weight-bold">📅 Production Calendar</a>
+            <a href="{% url 'pk_production_attendance' %}" class="btn btn-outline-light btn-sm font-weight-bold">👥 Daily Attendance</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} py-2">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <!-- Teams -->
+        <div class="col-md-6 mb-3">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white font-weight-bold py-2">Production Teams</div>
+                <div class="card-body">
+                    <form method="post" class="row align-items-end mb-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_team">
+                        <div class="col-md-3 mb-2"><label class="small font-weight-bold">Team Name</label><input type="text" name="team_name" placeholder="Team A" class="form-control form-control-sm" required></div>
+                        <div class="col-md-2 mb-2"><label class="small font-weight-bold">Skilled</label><input type="number" name="skilled_count" value="0" min="0" class="form-control form-control-sm"></div>
+                        <div class="col-md-2 mb-2"><label class="small font-weight-bold">Unskilled</label><input type="number" name="unskilled_count" value="0" min="0" class="form-control form-control-sm"></div>
+                        <div class="col-md-2 mb-2"><label class="small font-weight-bold">Helper</label><input type="number" name="helper_count" value="0" min="0" class="form-control form-control-sm"></div>
+                        <div class="col-md-1 mb-2"><label class="small font-weight-bold">Shift</label><input type="number" step="0.5" name="shift_hours" value="8" class="form-control form-control-sm" required></div>
+                        <div class="col-md-2 mb-2"><button type="submit" class="btn btn-primary btn-sm btn-block font-weight-bold">Save Team</button></div>
+                    </form>
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="thead-light"><tr><th>Team</th><th>Skilled / Unskilled / Helper</th><th>Total</th><th>Shift</th><th>Daily Capacity</th></tr></thead>
+                        <tbody>
+                            {% for t in teams %}
+                            <tr><td><strong>{{ t.name }}</strong></td><td>{{ t.skilled_count }} / {{ t.unskilled_count }} / {{ t.helper_count }}</td><td>{{ t.headcount }}</td><td>{{ t.shift_hours }}h</td><td>{{ t.regular_capacity_hours }}h</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dimension Effort Norms -->
+        <div class="col-md-6 mb-3">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white font-weight-bold py-2">Dimension Effort Norms (Man-Hrs / Box)</div>
+                <div class="card-body">
+                    <form method="post" class="row align-items-end mb-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_norm">
+                        <div class="col-md-4 mb-2">
+                            <label class="small font-weight-bold">Requirement Type</label>
+                            <select name="requirement_type" class="form-control form-control-sm">
+                                <option value="">Any Type</option>
+                                {% for r in req_types %}<option value="{{ r.id }}">{{ r.pack_requirement }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2 mb-2"><label class="small font-weight-bold">Max L (m)</label><input type="number" step="0.01" name="max_length_m" value="2.0" class="form-control form-control-sm" required></div>
+                        <div class="col-md-2 mb-2"><label class="small font-weight-bold">Max W (m)</label><input type="number" step="0.01" name="max_width_m" value="2.0" class="form-control form-control-sm" required></div>
+                        <div class="col-md-2 mb-2"><label class="small font-weight-bold">Max H (m)</label><input type="number" step="0.01" name="max_height_m" value="2.0" class="form-control form-control-sm" required></div>
+                        <div class="col-md-2 mb-2"><label class="small font-weight-bold">Hrs/Box</label><input type="number" step="0.5" name="man_hours_per_unit" value="8" class="form-control form-control-sm" required></div>
+                        <div class="col-12"><button type="submit" class="btn btn-success btn-sm font-weight-bold">Add Norm</button></div>
+                    </form>
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="thead-light"><tr><th>Type</th><th>Max Dimensions (m)</th><th>Effort / Unit</th></tr></thead>
+                        <tbody>
+                            {% for n in norms %}
+                            <tr><td>{{ n.requirement_type|default:"Any" }}</td><td>{{ n.max_length_m }} × {{ n.max_width_m }} × {{ n.max_height_m }}</td><td><strong>{{ n.man_hours_per_unit }}h</strong></td></tr>
+                            {% empty %}<tr><td colspan="3" class="text-muted text-center">Default: 8.0h / unit</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

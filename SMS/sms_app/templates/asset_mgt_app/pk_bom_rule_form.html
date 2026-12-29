@@ -23,8 +23,47 @@
             <div class="form-section-title mb-3"><i class="fas fa-sliders-h mr-1"></i> Size (Meters) × Weight (KG) Bracket &amp; Consumables Norm</div>
             <div class="row">
                 <div class="col-md-4 mb-3">
-                    <label class="form-label-modern">Rule Name *</label>
-                    <input type="text" name="br_name" class="form-control form-control-modern" value="{{ rule.br_name|default:'' }}" placeholder="e.g. Up to 2x2x2m | 1001-3000 kg" required>
+                    <label class="form-label-modern">Unique BOM / Dim Code *</label>
+                    <input type="text" name="br_bom_code" id="br_bom_code" class="form-control form-control-modern font-weight-bold" value="{{ rule.br_bom_code|default:'' }}" placeholder="Auto-generated" readonly>
+                    <input type="hidden" name="br_name" id="br_name_hidden" value="{{ rule.br_name|default:'Box BOM' }}">
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label-modern">Customer *</label>
+                    <select name="br_customer" id="br_customer" class="form-control form-control-modern" required>
+                        <option value="">-- Select Customer --</option>
+                        {% for c in customers %}
+                            <option value="{{ c.id }}" {% if rule and rule.br_customer_id == c.id %}selected{% endif %}>{{ c.cu_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label-modern">Man-Hours / Box (Auto or Manual)</label>
+                    <input type="number" step="0.5" name="br_man_hours_per_box" id="br_man_hours_per_box" class="form-control form-control-modern" value="{{ rule.br_man_hours_per_box|default:8.0 }}" required>
+                </div>
+
+                <div class="col-md-2 mb-2">
+                    <label class="form-label-modern">Skilled Workers</label>
+                    <input type="number" min="0" name="br_skilled_workers" class="form-control form-control-modern mp-calc" value="{{ rule.br_skilled_workers|default:0 }}">
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label-modern">Skilled Hrs</label>
+                    <input type="number" step="0.5" min="0" name="br_skilled_hours" class="form-control form-control-modern mp-calc" value="{{ rule.br_skilled_hours|default:0 }}">
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label-modern">Unskilled Workers</label>
+                    <input type="number" min="0" name="br_unskilled_workers" class="form-control form-control-modern mp-calc" value="{{ rule.br_unskilled_workers|default:0 }}">
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label-modern">Unskilled Hrs</label>
+                    <input type="number" step="0.5" min="0" name="br_unskilled_hours" class="form-control form-control-modern mp-calc" value="{{ rule.br_unskilled_hours|default:0 }}">
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label-modern">Helper Workers</label>
+                    <input type="number" min="0" name="br_helper_workers" class="form-control form-control-modern mp-calc" value="{{ rule.br_helper_workers|default:0 }}">
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label-modern">Helper Hrs</label>
+                    <input type="number" step="0.5" min="0" name="br_helper_hours" class="form-control form-control-modern mp-calc" value="{{ rule.br_helper_hours|default:0 }}">
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label-modern">Template Type</label>
@@ -45,33 +84,30 @@
                     </select>
                 </div>
 
-                <div class="col-md-2 mb-3">
-                    <label class="form-label-modern">Max L (m)</label>
-                    <input type="number" step="0.1" name="br_max_length_m" class="form-control form-control-modern" value="{{ rule.br_max_length_m|default:2.0 }}" required>
-                </div>
-                <div class="col-md-2 mb-3">
-                    <label class="form-label-modern">Max W (m)</label>
-                    <input type="number" step="0.1" name="br_max_width_m" class="form-control form-control-modern" value="{{ rule.br_max_width_m|default:2.0 }}" required>
-                </div>
-                <div class="col-md-2 mb-3">
-                    <label class="form-label-modern">Max H (m)</label>
-                    <input type="number" step="0.1" name="br_max_height_m" class="form-control form-control-modern" value="{{ rule.br_max_height_m|default:2.0 }}" required>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label-modern">Length (m)</label>
+                    <input type="number" step="0.01" name="br_max_length_m" class="form-control form-control-modern" value="{{ rule.br_max_length_m|default:2.0 }}" required>
                 </div>
                 <div class="col-md-3 mb-3">
-                    <label class="form-label-modern">Min Weight (KG)</label>
-                    <input type="number" step="1" name="br_min_weight_kg" class="form-control form-control-modern" value="{{ rule.br_min_weight_kg|default:0 }}" required>
+                    <label class="form-label-modern">Width (m)</label>
+                    <input type="number" step="0.01" name="br_max_width_m" class="form-control form-control-modern" value="{{ rule.br_max_width_m|default:2.0 }}" required>
                 </div>
                 <div class="col-md-3 mb-3">
-                    <label class="form-label-modern">Max Weight (KG)</label>
+                    <label class="form-label-modern">Height (m)</label>
+                    <input type="number" step="0.01" name="br_max_height_m" class="form-control form-control-modern" value="{{ rule.br_max_height_m|default:2.0 }}" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label-modern">Actual Weight (KG)</label>
+                    <input type="hidden" name="br_min_weight_kg" value="0">
                     <input type="number" step="1" name="br_max_weight_kg" class="form-control form-control-modern" value="{{ rule.br_max_weight_kg|default:500 }}" required>
                 </div>
 
                 <div class="col-md-3 mb-2">
-                    <label class="form-label-modern">Nails (kg per CFT Wood)</label>
+                    <label class="form-label-modern">Nails (Coil per CFT Wood)</label>
                     <input type="number" step="0.05" name="br_nail_kg_per_cft" class="form-control form-control-modern" value="{{ rule.br_nail_kg_per_cft|default:0.45 }}">
                 </div>
                 <div class="col-md-3 mb-2">
-                    <label class="form-label-modern">Nails (kg per 100 SQFT Ply)</label>
+                    <label class="form-label-modern">Nails (Coil per 100 SQFT Ply)</label>
                     <input type="number" step="0.05" name="br_nail_kg_per_100sqft" class="form-control form-control-modern" value="{{ rule.br_nail_kg_per_100sqft|default:0.35 }}">
                 </div>
                 <div class="col-md-2 mb-2">
@@ -273,5 +309,41 @@ function addComponentRow() {
     `;
     $('#components_tbody').append(html);
 }
+    const updateBomCode = () => {
+        const custSel = document.getElementById('br_customer');
+        const codeEl = document.getElementById('br_bom_code');
+        const lEl = document.querySelector('input[name="br_max_length_m"]');
+        const wEl = document.querySelector('input[name="br_max_width_m"]');
+        const hEl = document.querySelector('input[name="br_max_height_m"]');
+        if (!custSel || !codeEl || !lEl || !wEl || !hEl) return;
+        const custText = custSel.value ? custSel.options[custSel.selectedIndex].text.trim().replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 12) : '';
+        if (custText) {
+            const genCode = `${custText}-${lEl.value || 0}x${wEl.value || 0}x${hEl.value || 0}`;
+            codeEl.value = genCode;
+            const hidName = document.getElementById('br_name_hidden');
+            if (hidName) hidName.value = genCode;
+        } else {
+            codeEl.value = '';
+        }
+    };
+    ['br_customer'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', updateBomCode);
+    });
+    ['br_max_length_m', 'br_max_width_m', 'br_max_height_m'].forEach(name => {
+        const el = document.querySelector(`input[name="${name}"]`);
+        if (el) el.addEventListener('input', updateBomCode);
+    });
+    document.querySelectorAll('.mp-calc').forEach(el => {
+        el.addEventListener('input', () => {
+            const g = n => parseFloat(document.querySelector(`input[name="${n}"]`)?.value) || 0;
+            const tot = (g('br_skilled_workers') * g('br_skilled_hours')) +
+                        (g('br_unskilled_workers') * g('br_unskilled_hours')) +
+                        (g('br_helper_workers') * g('br_helper_hours'));
+            const mhEl = document.getElementById('br_man_hours_per_box');
+            if (mhEl && tot > 0) mhEl.value = tot.toFixed(1);
+        });
+    });
+    updateBomCode();
 </script>
 {% endblock %}

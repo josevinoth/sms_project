@@ -58,6 +58,8 @@ def pk_retrival_add(request, retrival_id='0'):
         else:
             retrival = PkcostingInfo.objects.get(pk=primary_id)
             form = PkretrivalForm(instance=retrival)
+            if retrival.ct_part_code and retrival.ct_part_code.pc_stock_description_id:
+                form.initial['ct_stock_description'] = retrival.ct_part_code.pc_stock_description_id
             
             total_req_qty = 0.0
             for r_id in retrival_ids:
@@ -246,7 +248,13 @@ def pk_retrival_multi_update(request):
             if not retrival_id or not selections:
                 return JsonResponse({'success': False, 'message': 'Missing data'})
 
-            original_retrival = PkcostingInfo.objects.get(pk=retrival_id)
+            raw_ids = [int(x.strip()) for x in str(retrival_id).split(',') if x.strip().isdigit()]
+            if not raw_ids:
+                return JsonResponse({'success': False, 'message': 'Invalid retrival_id'})
+            original_retrival = PkcostingInfo.objects.get(pk=raw_ids[0])
+            extra_retrival_ids = raw_ids[1:]
+            if extra_retrival_ids:
+                PkcostingInfo.objects.filter(id__in=extra_retrival_ids).update(ct_stock_status_id=2)
             total_remaining_req = float(original_retrival.ct_quantity_req or 0) * float(original_retrival.ct_na_quantity or 1)
 
             # 1. STRICT BACKEND VALIDATION: Prevent negative stock

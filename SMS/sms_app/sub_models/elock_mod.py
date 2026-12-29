@@ -91,6 +91,7 @@ class ELockAlert(models.Model):
         blank=True,
         related_name='alerts',
     )
+    event_id = models.CharField(max_length=120, unique=True, null=True, blank=True)
     alert_type = models.CharField(max_length=100)
     message = models.TextField(blank=True, default='')
     latitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)

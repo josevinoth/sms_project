@@ -16,7 +16,7 @@ def _check_api_key(request) -> bool:
     expected = getattr(settings, 'ELOCK_API_KEY', '')
     if not expected:
         return True
-    provided = request.headers.get('X-ELOCK-API-KEY') or request.GET.get('api_key', '')
+    provided = request.headers.get('X-ELOCK-API-KEY', '')
     return provided == expected
 
 
@@ -367,8 +367,22 @@ def api_elock_alert_webhook(request):
     if not elock_code:
         return JsonResponse({'error': 'elock_id is required'}, status=400)
 
+    event_id = (payload.get('event_id') or '').strip() or None
+    if event_id:
+        existing = ELockAlert.objects.filter(event_id=event_id).first()
+        if existing:
+            return JsonResponse(
+                {'status': 'duplicate', 'alert_id': existing.id, 'event_id': event_id},
+                status=409,
+            )
+
     elock, _ = ELock.objects.get_or_create(elock_id=elock_code)
-    active_trip = elock.elock_trips.filter(status__in=['STARTED', 'RETURNING']).first()
+    trip_id = (payload.get('trip_id') or '').strip()
+    active_trip = None
+    if trip_id:
+        active_trip = elock.elock_trips.filter(trip_number=trip_id).first()
+    if not active_trip:
+        active_trip = elock.elock_trips.filter(status__in=['STARTED', 'RETURNING']).first()
 
     if payload.get('latitude') is not None:
         elock.last_latitude = payload.get('latitude')
@@ -392,6 +406,7 @@ def api_elock_alert_webhook(request):
     alert = ELockAlert.objects.create(
         elock=elock,
         elock_trip=active_trip,
+        event_id=event_id,
         alert_type=str(payload.get('alert_type') or 'INFO')[:100],
         message=str(payload.get('message') or ''),
         latitude=payload.get('latitude'),

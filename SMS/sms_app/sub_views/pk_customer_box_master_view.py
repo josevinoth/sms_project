@@ -72,6 +72,7 @@ def customer_box_master_list(request):
         'items': items,
         'customers': CustomerInfo.objects.all().order_by('cu_name'),
         'req_types': Natypeofreq.objects.all().order_by('id'),
+        'customers': CustomerInfo.objects.all().order_by('cu_name'),
         'dim_types': Nadimensiontype.objects.all().order_by('id'),
         'uoms': Unitofmeasure.objects.filter(id__in=[1, 2, 3, 4]).order_by('id'),
         'wood_types': Pkstocktype.objects.filter(id__in=[1, 4]).order_by('id'),
@@ -162,6 +163,7 @@ def customer_box_master_form_view(request, pk=0):
         'selected_wood_desc_ids': list(item.cbm_wood_description.values_list('id', flat=True)) if item else [],
         'customers': CustomerInfo.objects.all().order_by('cu_name'),
         'req_types': Natypeofreq.objects.all().order_by('id'),
+        'customers': CustomerInfo.objects.all().order_by('cu_name'),
         'dim_types': Nadimensiontype.objects.all().order_by('id'),
         'uoms': Unitofmeasure.objects.filter(id__in=[1, 2, 3, 4]).order_by('id'),
         'wood_types': Pkstocktype.objects.filter(id__in=[1, 4]).order_by('id'),
@@ -401,8 +403,7 @@ def bom_rule_master_list(request):
         messages.success(request, f"Reset {cnt} default Size x Weight (KG) BOM engineering rules.")
         return redirect('bom_rule_master_list')
 
-    if not PkBomRuleMaster.objects.exists():
-        seed_default_bom_rules(user=user_obj, force=False)
+    # Auto-seeding disabled: users manage their own Customer Box Dimension & BOM entries
 
     size_filter = request.GET.get('size_m', '').strip()
     rules = PkBomRuleMaster.objects.select_related('br_req_type').all()
@@ -415,6 +416,7 @@ def bom_rule_master_list(request):
     context = {
         'rules': rules,
         'req_types': Natypeofreq.objects.all().order_by('id'),
+        'customers': CustomerInfo.objects.all().order_by('cu_name'),
         'size_filter': size_filter,
         'first_name': first_name,
         'role': role,
@@ -431,11 +433,27 @@ def bom_rule_master_save(request, pk=0):
     rule = get_object_or_404(PkBomRuleMaster, pk=pk) if pk else PkBomRuleMaster()
 
     rule.br_name = (request.POST.get('br_name') or 'Custom Rule').strip()
-    rule.br_req_type_id = request.POST.get('br_req_type') or None
-    rule.br_template_type = request.POST.get('br_template_type') or 'all'
+    rule.br_customer_id = request.POST.get('br_customer') or None
     rule.br_max_length_m = float(request.POST.get('br_max_length_m') or 4.0)
     rule.br_max_width_m = float(request.POST.get('br_max_width_m') or 4.0)
     rule.br_max_height_m = float(request.POST.get('br_max_height_m') or 4.0)
+    cust_prefix = ''
+    if rule.br_customer_id:
+        c_obj = CustomerInfo.objects.filter(id=rule.br_customer_id).first()
+        if c_obj and c_obj.cu_name:
+            import re
+            cust_prefix = re.sub(r'[^A-Za-z0-9]+', '', c_obj.cu_name).upper()[:12]
+    rule.br_bom_code = (request.POST.get('br_bom_code') or '').strip() or (f"{cust_prefix}-{rule.br_max_length_m}x{rule.br_max_width_m}x{rule.br_max_height_m}" if cust_prefix else '')
+    rule.br_skilled_workers = int(request.POST.get('br_skilled_workers') or 0)
+    rule.br_skilled_hours = float(request.POST.get('br_skilled_hours') or 0.0)
+    rule.br_unskilled_workers = int(request.POST.get('br_unskilled_workers') or 0)
+    rule.br_unskilled_hours = float(request.POST.get('br_unskilled_hours') or 0.0)
+    rule.br_helper_workers = int(request.POST.get('br_helper_workers') or 0)
+    rule.br_helper_hours = float(request.POST.get('br_helper_hours') or 0.0)
+    calc_hrs = (rule.br_skilled_workers * rule.br_skilled_hours) + (rule.br_unskilled_workers * rule.br_unskilled_hours) + (rule.br_helper_workers * rule.br_helper_hours)
+    rule.br_man_hours_per_box = round(calc_hrs, 2) if calc_hrs > 0 else float(request.POST.get('br_man_hours_per_box') or 8.0)
+    rule.br_req_type_id = request.POST.get('br_req_type') or None
+    rule.br_template_type = request.POST.get('br_template_type') or 'all'
     rule.br_min_weight_kg = float(request.POST.get('br_min_weight_kg') or 0.0)
     rule.br_max_weight_kg = float(request.POST.get('br_max_weight_kg') or 500.0)
 
@@ -534,11 +552,27 @@ def bom_rule_form_view(request, pk=0):
         if not rule:
             rule = PkBomRuleMaster()
         rule.br_name = (request.POST.get('br_name') or 'Custom Rule').strip()
-        rule.br_req_type_id = request.POST.get('br_req_type') or None
-        rule.br_template_type = request.POST.get('br_template_type') or 'all'
+        rule.br_customer_id = request.POST.get('br_customer') or None
         rule.br_max_length_m = float(request.POST.get('br_max_length_m') or 4.0)
         rule.br_max_width_m = float(request.POST.get('br_max_width_m') or 4.0)
         rule.br_max_height_m = float(request.POST.get('br_max_height_m') or 4.0)
+        cust_prefix = ''
+        if rule.br_customer_id:
+            c_obj = CustomerInfo.objects.filter(id=rule.br_customer_id).first()
+            if c_obj and c_obj.cu_name:
+                import re
+                cust_prefix = re.sub(r'[^A-Za-z0-9]+', '', c_obj.cu_name).upper()[:12]
+        rule.br_bom_code = (request.POST.get('br_bom_code') or '').strip() or (f"{cust_prefix}-{rule.br_max_length_m}x{rule.br_max_width_m}x{rule.br_max_height_m}" if cust_prefix else '')
+        rule.br_skilled_workers = int(request.POST.get('br_skilled_workers') or 0)
+        rule.br_skilled_hours = float(request.POST.get('br_skilled_hours') or 0.0)
+        rule.br_unskilled_workers = int(request.POST.get('br_unskilled_workers') or 0)
+        rule.br_unskilled_hours = float(request.POST.get('br_unskilled_hours') or 0.0)
+        rule.br_helper_workers = int(request.POST.get('br_helper_workers') or 0)
+        rule.br_helper_hours = float(request.POST.get('br_helper_hours') or 0.0)
+        calc_hrs = (rule.br_skilled_workers * rule.br_skilled_hours) + (rule.br_unskilled_workers * rule.br_unskilled_hours) + (rule.br_helper_workers * rule.br_helper_hours)
+        rule.br_man_hours_per_box = round(calc_hrs, 2) if calc_hrs > 0 else float(request.POST.get('br_man_hours_per_box') or 8.0)
+        rule.br_req_type_id = request.POST.get('br_req_type') or None
+        rule.br_template_type = request.POST.get('br_template_type') or 'all'
         rule.br_min_weight_kg = float(request.POST.get('br_min_weight_kg') or 0.0)
         rule.br_max_weight_kg = float(request.POST.get('br_max_weight_kg') or 500.0)
         rule.br_nail_kg_per_cft = float(request.POST.get('br_nail_kg_per_cft') or 0.45)
@@ -612,6 +646,7 @@ def bom_rule_form_view(request, pk=0):
         'rule': rule,
         'components': components,
         'req_types': Natypeofreq.objects.all().order_by('id'),
+        'customers': CustomerInfo.objects.all().order_by('cu_name'),
         'section_choices': PkBomRuleComponent.SECTION_CHOICES,
         'len_choices': PkBomRuleComponent.LEN_MODE_CHOICES,
         'width_choices': PkBomRuleComponent.WIDTH_MODE_CHOICES,
@@ -730,8 +765,7 @@ def _lookup_part_rate(part_code, fallback_rate=0.0):
 
 
 def _match_bom_rule(l_m, w_m, h_m, weight_kg, template_type='plywood_box', req_type_id=None):
-    if not PkBomRuleMaster.objects.exists():
-        seed_default_bom_rules()
+    # Auto-seeding disabled
 
     base_qs = PkBomRuleMaster.objects.filter(br_is_active=True)
     if template_type and template_type != 'all':
