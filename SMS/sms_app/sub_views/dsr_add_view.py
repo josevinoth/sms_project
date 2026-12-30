@@ -430,6 +430,8 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                 if "DHL" in customer_name_str:
                     is_first_job_row = stock_value.wh_job_no not in seen_jobs
                     seen_jobs.add(stock_value.wh_job_no)
+                    eipl_total_pcs = getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0
+                    eipl_inv_wt = getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0
                     damage_report = DamagereportInfo.objects.filter(dam_wh_job_num=stock_value.wh_job_no).first()
 
                     remarks = damage_report.dam_comments if damage_report else ""
@@ -838,6 +840,10 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                     ]
 
                 else:
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
+                    eipl_total_pcs = getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0
+                    eipl_inv_wt = getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0
                     damage_report = DamagereportInfo.objects.filter(dam_wh_job_num=stock_value.wh_job_no).first()
                     damage_names = ", ".join(
                         damage_report.dam_damages1.values_list('damage_name', flat=True)) if damage_report else ""

@@ -4,7 +4,7 @@
 
 <div class="container-fluid py-4">
     <!-- Dashboard Stats -->
-    {% with t_count=totals.current_count|default:0 t_cft=totals.current_cft|default:0|floatformat:2 t_cost=totals.current_cost|default:0|floatformat:2 %}
+    {% with t_count=totals.current_count|default:0|floatformat:2 t_cft=totals.current_cft|default:0|floatformat:2 t_cost=totals.current_cost|default:0|floatformat:2 %}
     <div class="row mb-4">
         <div class="col-md-4">
             <div class="modern-card p-3 border-left-emerald text-center">
@@ -98,10 +98,19 @@
                             <label class="form-label-modern">Description</label>
                             {% render_field form.sm_description id="id_sm_description" class="form-control form-control-modern disable_a_href" readonly="readonly" %}
                         </div>
-                        <div class="form-group-modern">
-                            <label class="form-label-modern">UOM</label>
-                            <input type="text" id="sm_uom_display" class="form-control form-control-modern disable_a_href" readonly>
-                            <div style="display:none;">{{ form.sm_uom }}</div>
+                        <div class="row no-gutters">
+                            <div class="col-6 pr-1">
+                                <div class="form-group-modern">
+                                    <label class="form-label-modern">Purchase UOM</label>
+                                    {% render_field form.sm_purchase_uom id="id_sm_purchase_uom" class="form-control form-control-modern" %}
+                                </div>
+                            </div>
+                            <div class="col-6 pl-1">
+                                <div class="form-group-modern">
+                                    <label class="form-label-modern">Consumption UOM</label>
+                                    {% render_field form.sm_uom id="id_sm_uom" class="form-control form-control-modern" %}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -132,9 +141,24 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="form-group-modern mt-2">
-                            <label class="form-label-modern" id="label_sm_count">Count / Quantity</label>
-                            {% render_field form.sm_count id="id_sm_count" class="form-control form-control-modern" style="font-size: 1.1rem; font-weight: 700; border-color: var(--secondary-cyan);" %}
+                        <div class="row no-gutters mt-2">
+                            <div class="col-6 pr-1">
+                                <div class="form-group-modern">
+                                    <label class="form-label-modern" id="label_sm_purchase_qty">Purchase Qty</label>
+                                    {% render_field form.sm_purchase_qty id="id_sm_purchase_qty" class="form-control form-control-modern" step="any" min="0" style="font-weight: 700;" %}
+                                </div>
+                            </div>
+                            <div class="col-6 pl-1">
+                                <div class="form-group-modern">
+                                    <label class="form-label-modern" id="label_sm_conversion_factor">Conv. Factor</label>
+                                    {% render_field form.sm_conversion_factor id="id_sm_conversion_factor" class="form-control form-control-modern" step="any" min="0.0001" %}
+                                </div>
+                            </div>
+                        </div>
+                        <small id="conversion_factor_hint" class="text-muted d-block mb-1" style="font-size: 0.75rem;"></small>
+                        <div class="form-group-modern mt-1">
+                            <label class="form-label-modern" id="label_sm_count">Consumption Qty</label>
+                            {% render_field form.sm_count id="id_sm_count" class="form-control form-control-modern" step="any" style="font-size: 1.1rem; font-weight: 700; border-color: var(--secondary-cyan);" %}
                         </div>
                     </div>
                 </div>
@@ -160,13 +184,14 @@
                             </div>
                         </div>
                         <div class="form-group-modern">
-                            <label class="form-label-modern" id="label_sm_per_unit_cost">Per Unit Cost</label>
-                            {% render_field form.sm_per_unit_cost id="id_sm_per_unit_cost" class="form-control form-control-modern" %}
+                            <label class="form-label-modern" id="label_sm_per_unit_cost">Rate / Consumption UOM</label>
+                            {% render_field form.sm_per_unit_cost id="id_sm_per_unit_cost" class="form-control form-control-modern" step="any" %}
                         </div>
                         <div class="form-group-modern">
-                            <label class="form-label-modern" id="label_sm_total_price">Total Price (INR)</label>
-                            {% render_field form.sm_total_price id="id_sm_total_price" class="form-control form-control-modern disable_a_href font-weight-bold" readonly="readonly" style="font-size: 1.2rem !important; color: var(--accent-orange) !important; font-weight: 800;" %}
+                            <label class="form-label-modern" id="label_sm_total_price">Purchase Value (INR)</label>
+                            {% render_field form.sm_total_price id="id_sm_total_price" class="form-control form-control-modern font-weight-bold" step="any" style="font-size: 1.2rem !important; color: var(--accent-orange) !important; font-weight: 800;" %}
                         </div>
+                        <div id="uom_conversion_summary" class="mt-1 p-2 rounded" style="display:none; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.35); font-size: 0.78rem; font-weight: 600;"></div>
                     </div>
                 </div>
             </div>
@@ -242,7 +267,7 @@
                 // Initial load logic
                 var initialPartId = $partCodeSelect.val();
                 if (initialPartId && initialPartId !== "" && initialPartId !== "None") {
-                    fetchPartDetails(initialPartId);
+                    fetchPartDetails(initialPartId, true);
                 }
             } else {
                 setTimeout(initSelect2, 500);
@@ -259,19 +284,60 @@
 
         // --- 2. EVENT BINDINGS ---
 
+        var lastPriceSource = 'rate'; // 'rate' or 'total'
+        if ((parseFloat($('#id_sm_total_price').val()) || 0) > 0 && ($('#id_sm_purchase_uom').val() !== $('#id_sm_uom').val() || (parseFloat($('#id_sm_conversion_factor').val()) || 1) !== 1)) {
+            lastPriceSource = 'total';
+        }
+
         $(document).on('change select2:select', '#id_sm_partcode', function () {
-            fetchPartDetails($(this).val());
+            fetchPartDetails($(this).val(), false);
         });
 
-        $('#id_sm_count, #id_sm_length, #id_sm_width, #id_sm_thickness, #id_sm_stock_type, #id_sm_per_unit_cost')
-            .on('input change', calculate);
+        $('#id_sm_purchase_qty, #id_sm_conversion_factor, #id_sm_purchase_uom, #id_sm_uom').on('input change', function () {
+            syncPurchaseToConsumption();
+            calculate();
+        });
+
+        $('#id_sm_count').on('input change', function () {
+            var purUom = $('#id_sm_purchase_uom').val();
+            var consUom = $('#id_sm_uom').val();
+            var factor = parseFloat($('#id_sm_conversion_factor').val()) || 1;
+            if (purUom === consUom && Math.abs(factor - 1) < 1e-9) {
+                $('#id_sm_purchase_qty').val($(this).val());
+            }
+            calculate();
+        });
+
+        $('#id_sm_per_unit_cost').on('input change', function () {
+            lastPriceSource = 'rate';
+            calculate();
+        });
+
+        $('#id_sm_total_price').on('input change', function () {
+            lastPriceSource = 'total';
+            calculate();
+        });
+
+        $('#id_sm_length, #id_sm_width, #id_sm_thickness, #id_sm_stock_type').on('input change', calculate);
 
         // --- 3. LOGIC FUNCTIONS ---
 
-        function fetchPartDetails(partId) {
+        function syncPurchaseToConsumption() {
+            var purQty = parseFloat($('#id_sm_purchase_qty').val());
+            var factor = parseFloat($('#id_sm_conversion_factor').val());
+            if (isNaN(factor) || factor <= 0) factor = 1;
+
+            if (!isNaN(purQty)) {
+                var consQty = purQty * factor;
+                $('#id_sm_count').val(Number(consQty.toFixed(4)));
+            }
+        }
+
+        function fetchPartDetails(partId, isInitialLoad) {
             if (!partId || partId === "" || partId === "None") {
-                $('#id_sm_description, #id_sm_uom, #sm_uom_display').val('');
+                $('#id_sm_description, #id_sm_uom, #id_sm_purchase_uom').val('');
                 $('#id_sm_thickness, #id_sm_width, #id_sm_length').val('0');
+                $('#id_sm_conversion_factor').val('1');
                 calculate();
                 return;
             }
@@ -285,8 +351,16 @@
                         $('#id_sm_thickness').val(data.thickness);
                         $('#id_sm_width').val(data.width);
                         $('#id_sm_length').val(data.length);
-                        $('#id_sm_uom').val(data.uom_id);
-                        $('#sm_uom_display').val(data.uom_name);
+
+                        if (!isInitialLoad || !$('#id_sm_uom').val()) {
+                            $('#id_sm_uom').val(data.consumption_uom_id || data.uom_id);
+                        }
+                        if (!isInitialLoad || !$('#id_sm_purchase_uom').val()) {
+                            $('#id_sm_purchase_uom').val(data.purchase_uom_id || data.uom_id);
+                        }
+                        if (!isInitialLoad || !$('#id_sm_conversion_factor').val()) {
+                            $('#id_sm_conversion_factor').val(data.conversion_factor || 1);
+                        }
 
                         // Update dashboard totals if present
                         if (data.part_totals) {
@@ -296,6 +370,9 @@
                             $('#dash_current_count').text(totals.current_count);
                         }
 
+                        if (!isInitialLoad) {
+                            syncPurchaseToConsumption();
+                        }
                         calculate();
                     }
                 }
@@ -306,8 +383,20 @@
             var len = parseFloat($('#id_sm_length').val()) || 0;
             var wid = parseFloat($('#id_sm_width').val()) || 0;
             var thk = parseFloat($('#id_sm_thickness').val()) || 0;
+            var purQty = parseFloat($('#id_sm_purchase_qty').val()) || 0;
+            var factor = parseFloat($('#id_sm_conversion_factor').val()) || 1;
+            if (factor <= 0) factor = 1;
             var count = parseFloat($('#id_sm_count').val()) || 0;
             var rate = parseFloat($('#id_sm_per_unit_cost').val()) || 0;
+            var totalVal = parseFloat($('#id_sm_total_price').val()) || 0;
+
+            var purUomText = $('#id_sm_purchase_uom option:selected').text() || 'Unit';
+            var consUomText = $('#id_sm_uom option:selected').text() || 'Unit';
+            var purUomId = $('#id_sm_purchase_uom').val();
+            var consUomId = $('#id_sm_uom').val();
+            var isConverted = (purUomId && consUomId && purUomId !== consUomId) || Math.abs(factor - 1) > 1e-9;
+
+            $('#conversion_factor_hint').text('1 ' + purUomText + ' = ' + factor + ' ' + consUomText);
 
             var stockTypeText = ($('#id_sm_stock_type option:selected').text() || "").toLowerCase();
             var descriptionText = ($('#id_sm_description').val() || "").toLowerCase();
@@ -323,19 +412,43 @@
             if (isPlywood || isWood) {
                 $('#dimensions_group, #cft_sqft_group').show();
                 $('#id_sm_total_price').attr('readonly', true).addClass('disable_a_href');
+                $('#id_sm_count').removeAttr('readonly').removeClass('disable_a_href');
             } else {
                 $('#dimensions_group, #cft_sqft_group').hide();
                 $('#id_sm_total_price').removeAttr('readonly').removeClass('disable_a_href');
+                if (isConverted) {
+                    $('#id_sm_count').attr('readonly', true).addClass('disable_a_href');
+                } else {
+                    $('#id_sm_count').removeAttr('readonly').removeClass('disable_a_href');
+                }
             }
 
             if (isRE) $('#id_sm_length, #id_sm_width, #id_sm_thickness, #id_sm_cft, #id_sm_total_cft').val('');
 
             var result_val = 0;
             if (isOther) {
-                $('#id_sm_total_price').val((count * rate).toFixed(2));
+                if (lastPriceSource === 'total' || (isConverted && totalVal > 0 && rate === 0)) {
+                    if (count > 0) {
+                        var calcRate = totalVal / count;
+                        $('#id_sm_per_unit_cost').val(calcRate.toFixed(4));
+                        rate = calcRate;
+                    }
+                } else {
+                    totalVal = count * rate;
+                    $('#id_sm_total_price').val(totalVal.toFixed(2));
+                }
+
+                if (isConverted && purQty > 0 && count > 0) {
+                    $('#uom_conversion_summary')
+                        .text(purQty + ' ' + purUomText + ' × ' + factor + ' = ' + count + ' ' + consUomText + ' @ ₹' + (rate || 0).toFixed(2) + ' / ' + consUomText)
+                        .show();
+                } else {
+                    $('#uom_conversion_summary').hide();
+                }
                 return;
             }
 
+            $('#uom_conversion_summary').hide();
             if (useSqft) {
                 var sqftPerUnit = len * wid;
                 result_val = sqftPerUnit * count;

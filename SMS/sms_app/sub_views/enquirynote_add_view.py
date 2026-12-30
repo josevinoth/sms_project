@@ -776,11 +776,17 @@ def enquirynote_list(request):
     for cat in ['Own', 'Attached']:
         vehicle_summary[cat]['branches'] = dict(sorted(vehicle_summary[cat]['branches'].items()))
 
+    is_admin_or_superuser = (
+        role_name in ["admin", "super user", "superuser"]
+        or getattr(request.user, 'is_superuser', False)
+    )
+
     context = {
         'page_obj': page_obj,
         'query_params': query_params,
         'first_name': first_name,
         'role': user_role,
+        'is_admin_or_superuser': is_admin_or_superuser,
         'enquiry_data': enquiry_data,
         'enquiry_number': enquiry_number,
         'consignment_number': consignment_number,

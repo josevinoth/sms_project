@@ -117,14 +117,44 @@ def get_plywood_sheets_catalog():
 
 
 @transaction.atomic
+def _resolve_summary_for_assessment(assess_obj, summary_id_param, request):
+    """Resolve a PkquotationsummaryInfo strictly belonging to assess_obj and sync session."""
+    summary = None
+    if summary_id_param and str(summary_id_param).strip().isdigit() and int(summary_id_param) > 0:
+        summary = PkquotationsummaryInfo.objects.filter(
+            id=int(summary_id_param), qs_assessment_num=assess_obj
+        ).first()
+    if not summary:
+        summary = PkquotationsummaryInfo.objects.filter(
+            qs_assessment_num=assess_obj, qs_is_latest=True
+        ).first()
+    if not summary:
+        summary = PkquotationsummaryInfo.objects.filter(
+            qs_assessment_num=assess_obj
+        ).order_by('-id').first()
+    if summary:
+        request.session['quotationsummary_id'] = summary.id
+    elif 'quotationsummary_id' in request.session:
+        del request.session['quotationsummary_id']
+    return summary
+
+
 @login_required(login_url='login_page')
 def pk_quotation_add(request, quotation_id=0):
     first_name = request.session.get('first_name')
     user_id = request.session.get('ses_userID') or (request.user.id if request.user.is_authenticated else None)
-    na_assessment_num_id = request.session.get('na_assessment_id') or request.session.get('na_assessment_num_id') or request.GET.get('assessment_id')
+    req_assess_id = request.GET.get('assessment_id')
+    if req_assess_id and str(req_assess_id).strip().isdigit():
+        na_assessment_num_id = int(req_assess_id)
+    else:
+        na_assessment_num_id = request.session.get('na_assessment_id') or request.session.get('na_assessment_num_id')
     if na_assessment_num_id:
         request.session['na_assessment_id'] = na_assessment_num_id
         request.session['na_assessment_num_id'] = na_assessment_num_id
+        assess_sync = PkneedassessmentInfo.objects.filter(pk=na_assessment_num_id).first()
+        if assess_sync:
+            request.session['na_customer_name_id'] = assess_sync.na_customer_name_id
+            request.session['na_customer_new_name'] = assess_sync.na_customer_new_name or ''
     na_customer_name_id = request.session.get('na_customer_name_id')
     na_customer_new_name_id = request.session.get('na_customer_new_name')
 
@@ -568,10 +598,10 @@ def pk_store_na_dimension_id(request):
     )
     data = {
         'na_dimension_box_val': na_dimension_box_val,
-        'na_dimension_type': str(a.nad_dimension_type),
-        'na_dimension_type_id': str(a.nad_dimension_type.id),
-        'na_uom': str(a.nad_uom),
-        'na_uom_id': str(a.nad_uom.id),
+        'na_dimension_type': str(a.nad_dimension_type) if a.nad_dimension_type else '',
+        'na_dimension_type_id': str(a.nad_dimension_type.id) if a.nad_dimension_type else '',
+        'na_uom': str(a.nad_uom) if a.nad_uom else '',
+        'na_uom_id': str(a.nad_uom.id) if a.nad_uom else '',
         'na_length': str(a.nad_length),
         'na_width': str(a.nad_width),
         'na_height': str(a.nad_height),
@@ -704,15 +734,7 @@ def load_quotation_matrix(request):
         active_req = first_quoted_req if first_quoted_req else req_list[0]
 
     summary_id_param = request.GET.get('summary_id') or request.session.get('quotationsummary_id')
-    summary = None
-    if summary_id_param and str(summary_id_param).strip().isdigit():
-        summary = PkquotationsummaryInfo.objects.filter(id=int(summary_id_param)).first()
-    if not summary:
-        summary = PkquotationsummaryInfo.objects.filter(qs_assessment_num=assess_obj, qs_is_latest=True).first()
-    if not summary:
-        summary = PkquotationsummaryInfo.objects.filter(qs_assessment_num=assess_obj).order_by('-id').first()
-    if summary:
-        request.session['quotationsummary_id'] = summary.id
+    summary = _resolve_summary_for_assessment(assess_obj, summary_id_param, request)
     margin_pct = float(summary.qs_margin) if (summary and summary.qs_margin is not None) else 0.0
     wood_rate = float(summary.qs_rate_per_cft) if (summary and summary.qs_rate_per_cft) else 0.0
     ply_rate = float(getattr(summary, "qs_rate_per_sqft", 0.0) or 0.0)
@@ -960,13 +982,7 @@ def save_quotation_matrix(request):
 
     # Clean existing rows for this specific requirement to prevent duplication
     summary_id = data.get('summary_id') or request.session.get('quotationsummary_id')
-    summary_record = None
-    if summary_id and str(summary_id).isdigit() and int(summary_id) > 0:
-        summary_record = PkquotationsummaryInfo.objects.filter(id=int(summary_id)).first()
-    if not summary_record:
-        summary_record = PkquotationsummaryInfo.objects.filter(qs_assessment_num=assess_obj, qs_is_latest=True).first()
-    if not summary_record:
-        summary_record = PkquotationsummaryInfo.objects.filter(qs_assessment_num=assess_obj).order_by('-id').first()
+    summary_record = _resolve_summary_for_assessment(assess_obj, summary_id, request)
     if not summary_record:
         summary_record = PkquotationsummaryInfo.objects.create(
             qs_assessment_num=assess_obj,
@@ -975,7 +991,6 @@ def save_quotation_matrix(request):
             qs_is_latest=True,
             qs_margin=15.0
         )
-    if summary_record:
         request.session['quotationsummary_id'] = summary_record.id
 
     del_qs = PkquotationInfo.objects.filter(
@@ -1524,15 +1539,7 @@ def box_costing_matrix_view(request, na_assessment_num_id=0, requirement_id=0):
         })
 
     summary_id_param = request.GET.get('summary_id') or request.session.get('quotationsummary_id')
-    summary = None
-    if summary_id_param and str(summary_id_param).strip().isdigit():
-        summary = PkquotationsummaryInfo.objects.filter(id=int(summary_id_param)).first()
-    if not summary:
-        summary = PkquotationsummaryInfo.objects.filter(qs_assessment_num=assess_obj, qs_is_latest=True).first()
-    if not summary:
-        summary = PkquotationsummaryInfo.objects.filter(qs_assessment_num=assess_obj).order_by('-id').first()
-    if summary:
-        request.session['quotationsummary_id'] = summary.id
+    summary = _resolve_summary_for_assessment(assess_obj, summary_id_param, request)
 
     # Auto-select the unquoted/pending requirement for creating a new quote.
     # If the user wants to view/edit a previously saved quote, they click the Edit icon on that row.

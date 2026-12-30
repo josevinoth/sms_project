@@ -1225,6 +1225,12 @@ def vehicle_allotment_list(request):
             'is_cancelled': is_cancelled,
         })
 
+    role_name = str(user_role).lower()
+    is_admin_or_superuser = (
+        role_name in ["admin", "super user", "superuser"]
+        or getattr(request.user, 'is_superuser', False)
+    )
+
     return render(
         request,
         "asset_mgt_app/vehicle_allotment_list.html",
@@ -1232,6 +1238,7 @@ def vehicle_allotment_list(request):
             'page_obj': page_obj,
             'first_name': first_name,
             'role': user_role,
+            'is_admin_or_superuser': is_admin_or_superuser,
             'enquiry_data': enquiry_data,
             'enquiry_number': enquiry_number,
             'vehicle_number': vehicle_number,

@@ -420,7 +420,7 @@
                         {% endif %}
                     </td>
                     <td class="text-center">
-                        {% if data.is_cancelled or "Cancel" in data.enquiry.en_status.status_name or "Cancel" in data.enquiry.en_status|stringformat:"s" %}
+                        {% if not is_admin_or_superuser and data.is_cancelled %}
                         <button class="btn-modern btn-submit py-1 px-3" disabled style="font-size: 0.8rem; border-radius: 8px; opacity: 0.5; cursor: not-allowed;" title="Editing disabled for cancelled status">
                             <i class="far fa-edit"></i>
                         </button>
