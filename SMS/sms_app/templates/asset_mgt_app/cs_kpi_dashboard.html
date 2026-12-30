@@ -1610,6 +1610,11 @@
             <button type="button" class="btn-preset-filter" data-preset="month">MTD</button>
             <button type="button" class="btn-preset-filter" data-preset="week">This Week</button>
             <button type="button" class="btn-preset-filter active" data-preset="today">Today</button>
+
+            <!-- Subtle Live Loading Indicator -->
+            <span id="cs-loading-spinner" style="display:none; color:#38bdf8; font-size:0.75rem; margin-left:4px;" title="Fetching live data...">
+                <i class="fas fa-spinner fa-spin"></i>
+            </span>
         </div>
 
         <!-- KPI Scale Legend -->
@@ -1960,6 +1965,7 @@ $(document).ready(function() {
     let selectedDate = new Date();
     let monthlyCalendarMap = {};
     let currentRevenueMetrics = null;
+    let csActiveRequests = 0;
 
     const initialDateStr = "{{ today_date }}";
     if (initialDateStr) {
@@ -2727,6 +2733,9 @@ $(document).ready(function() {
         const calYear = currentDate.getFullYear();
         const calMonth = currentDate.getMonth() + 1;
 
+        csActiveRequests++;
+        $('#cs-loading-spinner').show();
+
         $.ajax({
             url: "{% url 'get_cs_kpi_dashboard_data' %}",
             type: "GET",
@@ -2793,6 +2802,12 @@ $(document).ready(function() {
             },
             error: function(err) {
                 console.error("Failed to load CS KPI dashboard data", err);
+            },
+            complete: function() {
+                csActiveRequests = Math.max(0, csActiveRequests - 1);
+                if (csActiveRequests === 0) {
+                    $('#cs-loading-spinner').hide();
+                }
             }
         });
     }

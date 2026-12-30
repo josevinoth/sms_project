@@ -45,95 +45,145 @@ def get_color_code(percentage):
         return 'blue', '#8b5cf6', 'Purple'
 
 
+def _get_short_company_name(org_name):
+    """
+    Maps a company/organisation name string to a short code.
+    """
+    name = str(org_name).upper()
+    if 'PACK' in name:
+        return 'PACK'
+    if 'TRANS' in name:
+        return 'TRANS'
+    if 'STORAGE' in name:
+        return 'STORAGE'
+    if 'EXPRESS' in name:
+        return 'EXPRESS'
+    if 'TOURS' in name:
+        return 'TOURS'
+    return name[:12]
+
+
 def _get_short_company(user, target=None, company_obj=None):
     """
     Returns clean short company code: PACK, TRANS, STORAGE, EXPRESS, TOURS, etc.
     """
     if company_obj:
-        name = str(company_obj.bvm_business).upper()
-        if 'PACK' in name:
-            return 'PACK'
-        if 'TRANS' in name:
-            return 'TRANS'
-        if 'STORAGE' in name:
-            return 'STORAGE'
-        if 'EXPRESS' in name:
-            return 'EXPRESS'
-        if 'TOURS' in name:
-            return 'TOURS'
-        return name[:12]
+        return _get_short_company_name(company_obj.bvm_business)
 
     if target and target.st_company:
-        name = str(target.st_company.bvm_business).upper()
-        if 'PACK' in name:
-            return 'PACK'
-        if 'TRANS' in name:
-            return 'TRANS'
-        if 'STORAGE' in name:
-            return 'STORAGE'
-        if 'EXPRESS' in name:
-            return 'EXPRESS'
-        if 'TOURS' in name:
-            return 'TOURS'
-        return name[:12]
+        return _get_short_company_name(target.st_company.bvm_business)
 
     if hasattr(user, 'user_extinfo') and user.user_extinfo and user.user_extinfo.emp_organisation:
-        name = str(user.user_extinfo.emp_organisation).upper()
-        if 'PACK' in name:
-            return 'PACK'
-        if 'TRANS' in name:
-            return 'TRANS'
-        if 'STORAGE' in name:
-            return 'STORAGE'
-        if 'EXPRESS' in name:
-            return 'EXPRESS'
-        if 'TOURS' in name:
-            return 'TOURS'
-        return name[:12]
+        return _get_short_company_name(user.user_extinfo.emp_organisation)
 
     return 'PACK'
 
 
-def _get_active_sales_rep_ids():
+def _get_active_sales_rep_ids(candidate_ids=None):
     """
     Returns the set of user IDs that have recorded sales activities
     (calls, targets, sales records, or revenue entries).
+    If candidate_ids is provided, restricts the lookups to those users.
     """
-    return set(Sales_Comments_Info.objects.values_list('sc_updated_by_id', flat=True)) | \
-           set(Sales_target_info.objects.values_list('st_sales_person_id', flat=True)) | \
-           set(SalesInfo.objects.values_list('s_updated_by_id', flat=True)) | \
-           set(BusinessrevenueInfo.objects.values_list('br_sale_person_id', flat=True))
+    if candidate_ids is not None:
+        if not candidate_ids:
+            return set()
+        ids = (
+            set(Sales_Comments_Info.objects.filter(sc_updated_by_id__in=candidate_ids).order_by().values_list('sc_updated_by_id', flat=True).distinct()) |
+            set(Sales_target_info.objects.filter(st_sales_person_id__in=candidate_ids).order_by().values_list('st_sales_person_id', flat=True).distinct()) |
+            set(SalesInfo.objects.filter(s_updated_by_id__in=candidate_ids).order_by().values_list('s_updated_by_id', flat=True).distinct()) |
+            set(BusinessrevenueInfo.objects.filter(br_sale_person_id__in=candidate_ids).order_by().values_list('br_sale_person_id', flat=True).distinct())
+        )
+    else:
+        ids = (
+            set(Sales_Comments_Info.objects.order_by().values_list('sc_updated_by_id', flat=True).distinct()) |
+            set(Sales_target_info.objects.order_by().values_list('st_sales_person_id', flat=True).distinct()) |
+            set(SalesInfo.objects.order_by().values_list('s_updated_by_id', flat=True).distinct()) |
+            set(BusinessrevenueInfo.objects.order_by().values_list('br_sale_person_id', flat=True).distinct())
+        )
+    ids.discard(None)
+    return ids
 
 
-def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_date=None, to_date=None):
+def _classify_inperson_sale(c_exist_id, cu_raw, c_new_name, s_id, exist_set, new_set, total_set):
+    new_upper = (c_new_name or '').strip().upper()
+    if c_exist_id and c_exist_id != 210:
+        c_name = (cu_raw or '').strip().upper()
+        if c_name and c_name != 'NEW CUSTOMER':
+            exist_set.add(c_name)
+            total_set.add(c_name)
+            return
+
+    if new_upper and new_upper != 'NEW CUSTOMER':
+        new_set.add(new_upper)
+        total_set.add(new_upper)
+    else:
+        key = f'DEAL_{s_id}'
+        total_set.add(key)
+        new_set.add(key)
+
+
+def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_date=None, to_date=None, return_extras=False):
     """
-    Computes all 26 metrics + performance indicators across active sales executives.
+    Computes all 26 metrics + performance indicators across active sales executives
+    using batched queries (eliminating per-rep N+1 queries and model over-fetching).
     Uses branch_id (Location_info), company_id (Business_Sol_info), and employee_id (User_extInfo / MyUser) identical to CS Dashboard.
     """
-    active_ids = _get_active_sales_rep_ids()
-
     users_query = MyUser.objects.filter(
         user_extinfo__department_id=SALES_DEPARTMENT_ID,
         is_active=True,
-        id__in=active_ids
-    ).distinct().select_related('user_extinfo', 'user_extinfo__emp_branch', 'user_extinfo__emp_organisation')
-
-    company_obj = None
-    if company_id and company_id != 'all':
-        company_obj = Business_Sol_info.objects.filter(id=company_id).first()
-        comp_user_ids = set(SalesInfo.objects.filter(s_company_id=company_id).values_list('s_updated_by_id', flat=True)) | \
-                        set(Sales_Comments_Info.objects.filter(sc_sales_number__s_company_id=company_id).values_list('sc_updated_by_id', flat=True)) | \
-                        set(Sales_target_info.objects.filter(st_company_id=company_id).values_list('st_sales_person_id', flat=True)) | \
-                        set(BusinessrevenueInfo.objects.filter(br_business_id=company_id).values_list('br_sale_person_id', flat=True)) | \
-                        set(MyUser.objects.filter(user_extinfo__emp_organisation_id=company_id).values_list('id', flat=True))
-        comp_user_ids.discard(None)
-        users_query = users_query.filter(id__in=comp_user_ids)
+    ).select_related('user_extinfo', 'user_extinfo__emp_branch', 'user_extinfo__emp_organisation')
 
     if branch_id and branch_id != 'all':
         users_query = users_query.filter(user_extinfo__emp_branch_id=branch_id)
 
     if employee_id and employee_id != 'all':
         users_query = users_query.filter(id=employee_id)
+
+    candidate_users = list(users_query.distinct())
+    if not candidate_users:
+        if return_extras:
+            return [], {
+                'total_actual_cust_ex': 0,
+                'total_actual_cust_new': 0,
+                'total_actual_cust': 0,
+                'won_customers_list': [],
+                'pipeline_calls': [],
+            }
+        return []
+
+    candidate_ids = [u.id for u in candidate_users]
+    active_ids = _get_active_sales_rep_ids(candidate_ids)
+    users_list = [u for u in candidate_users if u.id in active_ids]
+
+    company_obj = None
+    company_filtered = bool(company_id and company_id != 'all')
+    if company_filtered and users_list:
+        uid_pool = [u.id for u in users_list]
+        company_obj = Business_Sol_info.objects.filter(id=company_id).first()
+        comp_user_ids = (
+            set(SalesInfo.objects.filter(s_updated_by_id__in=uid_pool, s_company_id=company_id).order_by().values_list('s_updated_by_id', flat=True).distinct()) |
+            set(Sales_Comments_Info.objects.filter(sc_updated_by_id__in=uid_pool, sc_sales_number__s_company_id=company_id).order_by().values_list('sc_updated_by_id', flat=True).distinct()) |
+            set(Sales_target_info.objects.filter(st_sales_person_id__in=uid_pool, st_company_id=company_id).order_by().values_list('st_sales_person_id', flat=True).distinct()) |
+            set(BusinessrevenueInfo.objects.filter(br_sale_person_id__in=uid_pool, br_business_id=company_id).order_by().values_list('br_sale_person_id', flat=True).distinct()) |
+            {u.id for u in users_list if getattr(u, 'user_extinfo', None) and str(u.user_extinfo.emp_organisation_id) == str(company_id)}
+        )
+        comp_user_ids.discard(None)
+        users_list = [u for u in users_list if u.id in comp_user_ids]
+
+    if not users_list:
+        if return_extras:
+            return [], {
+                'total_actual_cust_ex': 0,
+                'total_actual_cust_new': 0,
+                'total_actual_cust': 0,
+                'won_customers_list': [],
+                'pipeline_calls': [],
+            }
+        return []
+
+    user_ids = [u.id for u in users_list]
+    users_by_id = {u.id: u for u in users_list}
 
     # Standardize all metric filtering on Date of Call (sc_date_of_call)
     call_filter = Q()
@@ -149,69 +199,205 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
         revenue_filter &= Q(br_from_date__lte=to_date)
         target_filter &= Q(st_start_date__lte=to_date)
 
-    if company_id and company_id != 'all':
+    if company_filtered:
         call_filter &= Q(sc_sales_number__s_company_id=company_id)
         revenue_filter &= Q(br_business_id=company_id)
         target_filter &= (Q(st_company_id=company_id) | Q(st_company__isnull=True, st_sales_person__user_extinfo__emp_organisation_id=company_id))
 
-    rows = []
+    # 1. Batch-fetch targets for all candidate users
+    targets_by_user = defaultdict(list)
+    if from_date or to_date:
+        t_qs = Sales_target_info.objects.filter(st_sales_person_id__in=user_ids).filter(target_filter).select_related('st_company').order_by('-id')
+        seen_periods_by_user = defaultdict(set)
+        for t in t_qs:
+            uid = t.st_sales_person_id
+            period_key = (t.st_start_date, t.st_end_date, t.st_company_id)
+            if period_key not in seen_periods_by_user[uid]:
+                seen_periods_by_user[uid].add(period_key)
+                targets_by_user[uid].append(t)
+    else:
+        today = timezone.now().date()
+        t_qs = Sales_target_info.objects.filter(st_sales_person_id__in=user_ids, st_start_date__lte=today, st_end_date__gte=today)
+        if company_filtered:
+            t_qs = t_qs.filter(Q(st_company_id=company_id) | Q(st_company__isnull=True, st_sales_person__user_extinfo__emp_organisation_id=company_id))
+        for t in t_qs.select_related('st_company').order_by('-id'):
+            uid = t.st_sales_person_id
+            if uid not in targets_by_user:
+                targets_by_user[uid].append(t)
 
-    for u in users_query:
-        # Targets: If a period is filtered, match all targets overlapping that period (deduped by period+company).
-        # If no date filter is selected (default view), strictly match the target active for the current date (no fallbacks).
-        if from_date or to_date:
-            t_qs = Sales_target_info.objects.filter(st_sales_person=u).filter(target_filter).order_by('-id')
-            seen_periods = set()
-            targets_list = []
-            for t in t_qs:
-                period_key = (t.st_start_date, t.st_end_date, t.st_company_id)
-                if period_key not in seen_periods:
-                    seen_periods.add(period_key)
-                    targets_list.append(t)
-            target = targets_list[0] if targets_list else None
-        else:
-            today = timezone.now().date()
-            t_qs = Sales_target_info.objects.filter(st_sales_person=u)
-            if company_id and company_id != 'all':
-                t_qs = t_qs.filter(Q(st_company_id=company_id) | Q(st_company__isnull=True, st_sales_person__user_extinfo__emp_organisation_id=company_id))
-            target = t_qs.filter(st_start_date__lte=today, st_end_date__gte=today).order_by('-id').first()
-            targets_list = [target] if target else []
+    # 2. Batch-fetch revenue breakdown per user (1 query)
+    new_rev_q = Q(br_customer_type='New') | (
+        (Q(br_customer_type__isnull=True) | Q(br_customer_type='')) & Q(br_customer_name_id=210)
+    )
+    rev_by_user = {}
+    for item in (
+        BusinessrevenueInfo.objects
+        .filter(br_sale_person_id__in=user_ids)
+        .filter(revenue_filter)
+        .order_by()
+        .values('br_sale_person_id')
+        .annotate(
+            total_rev=Sum('br_revenue_1'),
+            new_rev=Sum('br_revenue_1', filter=new_rev_q),
+            exist_rev=Sum('br_revenue_1', filter=~new_rev_q),
+        )
+    ):
+        rev_by_user[item['br_sale_person_id']] = (
+            item['total_rev'] or 0,
+            item['new_rev'] or 0,
+            item['exist_rev'] or 0,
+        )
+
+    # 3. Batch-fetch calls once using lightweight .values() (no full SalesInfo model hydration)
+    calls_base = Sales_Comments_Info.objects.filter(sc_updated_by_id__in=user_ids).filter(call_filter)
+    call_fields = [
+        'sc_updated_by_id',
+        'sc_sales_number_id',
+        'sc_call_type__call_type',
+        'sc_call_nature__call_nature',
+        'sc_sales_number__s_customer_name_id',
+        'sc_sales_number__s_customer_name__cu_name',
+        'sc_sales_number__s_customer_new_name',
+    ]
+    if return_extras:
+        call_fields.extend([
+            'id',
+            'sc_date_of_call',
+            'sc_comments',
+            'sc_sales_number__s_company_id',
+            'sc_sales_number__s_company__bvm_business',
+            'sc_sales_number__s_sale_number',
+            'sc_sales_number__s_expected_revenue',
+        ])
+        call_rows = list(calls_base.order_by('-sc_date_of_call', '-id').values(*call_fields))
+    else:
+        call_rows = list(calls_base.order_by().values(*call_fields))
+
+    # Per-user call aggregation in a single pass
+    call_stats = {}
+    def _empty_stats():
+        return {
+            'total_calls': 0,
+            'c_email': 0, 'c_inperson': 0, 'c_teams': 0, 'c_tele': 0,
+            'n_suspect': 0, 'n_prospect': 0, 'n_rfq': 0, 'n_negotiation': 0,
+            'n_contract': 0, 'n_implementation': 0, 'n_transaction': 0,
+            'seen_inperson_sids': set(),
+            'exist_set': set(), 'new_set': set(), 'total_set': set(),
+            'all_sids': set(),
+        }
+
+    for cr in call_rows:
+        uid = cr['sc_updated_by_id']
+        st = call_stats.get(uid)
+        if st is None:
+            st = _empty_stats()
+            call_stats[uid] = st
+
+        st['total_calls'] += 1
+        s_id = cr['sc_sales_number_id']
+        st['all_sids'].add(s_id)
+
+        ct_lower = (cr['sc_call_type__call_type'] or '').lower()
+        if 'mail' in ct_lower:
+            st['c_email'] += 1
+        if 'person' in ct_lower:
+            st['c_inperson'] += 1
+            if s_id is not None and s_id not in st['seen_inperson_sids']:
+                st['seen_inperson_sids'].add(s_id)
+                _classify_inperson_sale(
+                    cr['sc_sales_number__s_customer_name_id'],
+                    cr['sc_sales_number__s_customer_name__cu_name'],
+                    cr['sc_sales_number__s_customer_new_name'],
+                    s_id,
+                    st['exist_set'],
+                    st['new_set'],
+                    st['total_set'],
+                )
+        if 'team' in ct_lower:
+            st['c_teams'] += 1
+        if 'tele' in ct_lower:
+            st['c_tele'] += 1
+
+        nat_lower = (cr['sc_call_nature__call_nature'] or '').lower()
+        if 'suspect' in nat_lower:
+            st['n_suspect'] += 1
+        if 'prospect' in nat_lower:
+            st['n_prospect'] += 1
+        if 'rfq' in nat_lower or 'rfp' in nat_lower or 'rfi' in nat_lower:
+            st['n_rfq'] += 1
+        if 'negotiat' in nat_lower:
+            st['n_negotiation'] += 1
+        if 'signed' in nat_lower or 'contract' in nat_lower:
+            st['n_contract'] += 1
+        if 'implement' in nat_lower:
+            st['n_implementation'] += 1
+        if 'transaction' in nat_lower:
+            st['n_transaction'] += 1
+
+    # 4. Batch-fetch newly onboarded / Business Won: Yes records (1 query)
+    won_base = SalesInfo.objects.filter(
+        s_updated_by_id__in=user_ids,
+        s_bus_won_not__yesno_name='Yes',
+    ).exclude(s_status__status='Customer Response Pending')
+
+    if company_filtered:
+        won_base = won_base.filter(s_company_id=company_id)
+
+    if from_date or to_date:
+        date_q = Q()
+        if from_date:
+            date_q &= Q(s_yesdate_business__gte=from_date)
+        if to_date:
+            date_q &= Q(s_yesdate_business__lte=to_date)
+        won_base = won_base.filter(date_q)
+
+    won_counts = {}
+    won_raw_rows = []
+    if return_extras:
+        won_raw_rows = list(won_base.order_by('-s_yesdate_business', '-id').values(
+            'id',
+            's_updated_by_id',
+            's_customer_new_name',
+            's_customer_name__cu_name',
+            's_status__status',
+            's_yesdate_business',
+            's_expected_revenue',
+        ))
+        for w in won_raw_rows:
+            uid = w['s_updated_by_id']
+            won_counts[uid] = won_counts.get(uid, 0) + 1
+    else:
+        for item in won_base.order_by().values('s_updated_by_id').annotate(cnt=Count('id')):
+            won_counts[item['s_updated_by_id']] = item['cnt']
+
+    rows = []
+    has_single_emp = bool(employee_id and employee_id != 'all')
+    for u in users_list:
+        uid = u.id
+        targets_list = targets_by_user.get(uid, [])
+        target = targets_list[0] if targets_list else None
+        st = call_stats.get(uid)
+        total_calls = st['total_calls'] if st else 0
+        total_rev_inr, rev_new_inr, rev_exist_inr = rev_by_user.get(uid, (0, 0, 0))
+
+        # If user has zero calls, zero targets, and zero revenue (and no single employee filter), skip
+        if not has_single_emp and total_calls == 0 and not target and total_rev_inr == 0:
+            continue
 
         company = _get_short_company(u, target, company_obj)
 
-        # Calls
-        calls = Sales_Comments_Info.objects.filter(sc_updated_by=u).filter(call_filter)
-        total_calls = calls.count()
+        c_email = st['c_email'] if st else 0
+        c_inperson = st['c_inperson'] if st else 0
+        c_teams = st['c_teams'] if st else 0
+        c_tele = st['c_tele'] if st else 0
 
-        # Revenue (split by Customer Type: New vs Existing, with legacy fallback for id=210)
-        rev_qs = BusinessrevenueInfo.objects.filter(br_sale_person=u).filter(revenue_filter)
-        total_rev_inr = rev_qs.aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
-
-        # If user has zero calls, zero targets, and zero revenue (and no single employee filter), skip
-        if (not employee_id or employee_id == 'all') and total_calls == 0 and not target and total_rev_inr == 0:
-            continue
-
-        # CALL TYPE counts (4 columns)
-        c_email = calls.filter(sc_call_type__call_type__icontains='mail').count()
-        c_inperson = calls.filter(sc_call_type__call_type__icontains='person').count()
-        c_teams = calls.filter(sc_call_type__call_type__icontains='team').count()
-        c_tele = calls.filter(sc_call_type__call_type__icontains='tele').count()
-
-        # CALL NATURE counts (Pipeline Stages - 7 columns)
-        n_suspect = calls.filter(sc_call_nature__call_nature__icontains='suspect').count()
-        n_prospect = calls.filter(sc_call_nature__call_nature__icontains='prospect').count()
-        n_rfq = calls.filter(
-            Q(sc_call_nature__call_nature__icontains='rfq') |
-            Q(sc_call_nature__call_nature__icontains='rfp') |
-            Q(sc_call_nature__call_nature__icontains='rfi')
-        ).count()
-        n_negotiation = calls.filter(sc_call_nature__call_nature__icontains='negotiat').count()
-        n_contract = calls.filter(
-            Q(sc_call_nature__call_nature__icontains='signed') |
-            Q(sc_call_nature__call_nature__icontains='contract')
-        ).count()
-        n_implementation = calls.filter(sc_call_nature__call_nature__icontains='implement').count()
-        n_transaction = calls.filter(sc_call_nature__call_nature__icontains='transaction').count()
+        n_suspect = st['n_suspect'] if st else 0
+        n_prospect = st['n_prospect'] if st else 0
+        n_rfq = st['n_rfq'] if st else 0
+        n_negotiation = st['n_negotiation'] if st else 0
+        n_contract = st['n_contract'] if st else 0
+        n_implementation = st['n_implementation'] if st else 0
+        n_transaction = st['n_transaction'] if st else 0
 
         # TARGET (In-Person / Period - 6 columns, summed across all matching period targets)
         tgt_rev_exist = 0.0
@@ -262,64 +448,13 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
         tgt_rev_total = round(tgt_rev_exist + tgt_rev_new, 2)
 
         # ACTUALS (In-Person / Period - 6 columns)
-        # All customer metrics are unified with calls on the filtered Date of Call
-        inperson_calls = calls.filter(sc_call_type__call_type__icontains='person')
-        inperson_sales_ids = inperson_calls.values_list('sc_sales_number_id', flat=True).distinct()
-        inperson_sales = SalesInfo.objects.filter(id__in=inperson_sales_ids).select_related('s_customer_name')
-
-        unique_exist_set = set()
-        unique_new_set = set()
-        unique_total_set = set()
-
-        for s in inperson_sales:
-            c_exist_id = s.s_customer_name_id
-            c_new_name = (s.s_customer_new_name or '').strip().upper()
-
-            if c_exist_id and c_exist_id != 210:
-                c_name = (s.s_customer_name.cu_name or '').strip().upper() if s.s_customer_name else str(c_exist_id)
-                if c_name and c_name != 'NEW CUSTOMER':
-                    unique_exist_set.add(c_name)
-                    unique_total_set.add(c_name)
-                    continue
-
-            if c_new_name and c_new_name != 'NEW CUSTOMER':
-                unique_new_set.add(c_new_name)
-                unique_total_set.add(c_new_name)
-            else:
-                unique_total_set.add(f'DEAL_{s.id}')
-                unique_new_set.add(f'DEAL_{s.id}')
-
-        act_cust_exist = len(unique_exist_set)
-        act_cust_new = len(unique_new_set)
-        act_cust_total = len(unique_total_set)
+        act_cust_exist = len(st['exist_set']) if st else 0
+        act_cust_new = len(st['new_set']) if st else 0
+        act_cust_total = len(st['total_set']) if st else 0
         if act_cust_total == 0 and total_calls > 0:
-            act_cust_total = calls.values('sc_sales_number').distinct().count()
+            act_cust_total = len(st['all_sids'])
 
-        # Newly onboarded clients with Business Won: Yes (excluding Customer Response Pending)
-        won_base = SalesInfo.objects.filter(
-            s_updated_by=u,
-            s_bus_won_not__yesno_name='Yes'
-        ).exclude(s_status__status='Customer Response Pending')
-
-        if company_id and company_id != 'all':
-            won_base = won_base.filter(s_company_id=company_id)
-
-        if from_date or to_date:
-            date_q = Q()
-            if from_date:
-                date_q &= Q(s_yesdate_business__gte=from_date)
-            if to_date:
-                date_q &= Q(s_yesdate_business__lte=to_date)
-            act_cust_onboard = won_base.filter(date_q).count()
-        else:
-            act_cust_onboard = won_base.count()
-
-        # Revenue breakdown (reusing rev_qs & total_rev_inr fetched above)
-        new_rev_q = Q(br_customer_type='New') | (
-            (Q(br_customer_type__isnull=True) | Q(br_customer_type='')) & Q(br_customer_name_id=210)
-        )
-        rev_new_inr = rev_qs.filter(new_rev_q).aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
-        rev_exist_inr = rev_qs.exclude(new_rev_q).aggregate(tot=Sum('br_revenue_1'))['tot'] or 0
+        act_cust_onboard = won_counts.get(uid, 0)
 
         act_rev_exist = round(rev_exist_inr / 100000.0, 2)
         act_rev_new = round(rev_new_inr / 100000.0, 2)
@@ -333,7 +468,7 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
         calls_achieve_pct = round((c_inperson / tgt_calls * 100), 1) if tgt_calls > 0 else 0
 
         rows.append({
-            'salesperson_id': u.id,
+            'salesperson_id': uid,
             'salesperson': u.first_name,
             'salesperson_full': f"{u.first_name} {u.last_name or ''}".strip(),
             'company': company,
@@ -377,7 +512,73 @@ def _build_metrics_rows(branch_id=None, company_id=None, employee_id=None, from_
         })
 
     rows.sort(key=lambda x: (x['no_of_calls'], x['actual_rev_total']), reverse=True)
-    return rows
+
+    if not return_extras:
+        return rows
+
+    rep_id_set = {r['salesperson_id'] for r in rows}
+
+    # Global deduplicated in-person customers across kept reps (computed from already-fetched call_rows)
+    scope_seen_sids = set()
+    scope_exist_set = set()
+    scope_new_set = set()
+    scope_total_set = set()
+    pipeline_calls = []
+    for cr in call_rows:
+        uid = cr['sc_updated_by_id']
+        if uid not in rep_id_set:
+            continue
+        pipeline_calls.append(cr)
+        ct_lower = (cr['sc_call_type__call_type'] or '').lower()
+        s_id = cr['sc_sales_number_id']
+        if 'person' in ct_lower and s_id is not None and s_id not in scope_seen_sids:
+            scope_seen_sids.add(s_id)
+            _classify_inperson_sale(
+                cr['sc_sales_number__s_customer_name_id'],
+                cr['sc_sales_number__s_customer_name__cu_name'],
+                cr['sc_sales_number__s_customer_new_name'],
+                s_id,
+                scope_exist_set,
+                scope_new_set,
+                scope_total_set,
+            )
+
+    won_customers_list = []
+    for w in won_raw_rows:
+        uid = w['s_updated_by_id']
+        if uid not in rep_id_set:
+            continue
+        cname = (w['s_customer_new_name'] or '').strip()
+        if not cname or cname.lower() == 'new customer':
+            cu_name = w['s_customer_name__cu_name']
+            if cu_name and cu_name.lower() != 'new customer':
+                cname = cu_name.strip()
+            else:
+                cname = f"Client #{w['id']}"
+        u_obj = users_by_id.get(uid)
+        last = (u_obj.last_name or '') if u_obj else ''
+        first = u_obj.first_name if u_obj else 'Unknown'
+        rep = (first + ' ' + last).strip()
+        st_label = w['s_status__status'] if w['s_status__status'] else 'Won'
+        won_d = w['s_yesdate_business'].strftime('%d-%b-%Y') if w['s_yesdate_business'] else 'N/A'
+        won_customers_list.append({
+            'id': w['id'],
+            'customer_name': cname,
+            'bus_won_status': 'Yes',
+            'sales_rep': rep,
+            'status': st_label,
+            'won_date': won_d,
+            'revenue': float(w['s_expected_revenue'] or 0)
+        })
+
+    return rows, {
+        'total_actual_cust_ex': len(scope_exist_set),
+        'total_actual_cust_new': len(scope_new_set),
+        'total_actual_cust': len(scope_total_set),
+        'won_customers_list': won_customers_list,
+        'pipeline_calls': pipeline_calls,
+        'users_by_id': users_by_id,
+    }
 
 
 @login_required(login_url='login_page')
@@ -389,51 +590,58 @@ def sales_metrics_dashboard(request):
     first_name = request.session.get('first_name', 'Admin')
     user_id = request.session.get('ses_userID')
 
+    # Companies & Branches (fetch once and reuse for BVM MAA default)
+    companies = list(Business_Sol_info.objects.all().order_by('bvm_business'))
+    branches = list(Location_info.objects.all().order_by('loc_name'))
+
     current_user_ext = None
     default_branch_id = 'all'
     default_employee_id = 'all'
 
-    try:
-        bvm_maa_loc = Location_info.objects.filter(loc_name='BVM MAA').first()
-        if bvm_maa_loc:
-            default_branch_id = str(bvm_maa_loc.id)
-    except Exception:
-        pass
+    for b in branches:
+        if b.loc_name == 'BVM MAA':
+            default_branch_id = str(b.id)
+            break
 
     if user_id:
         try:
-            current_user_ext = User_extInfo.objects.get(user_id=user_id)
-            if current_user_ext.emp_branch_id:
-                default_branch_id = str(current_user_ext.emp_branch_id)
+            emp_branch_id = User_extInfo.objects.filter(user_id=user_id).values_list('emp_branch_id', flat=True).first()
+            if emp_branch_id:
+                default_branch_id = str(emp_branch_id)
         except Exception:
             pass
 
     # Active Sales representatives with company and branch mapping (strictly active reps with recorded activity)
     sales_employees_data = []
     try:
-        active_ids = _get_active_sales_rep_ids()
-        sales_qs = User_extInfo.objects.filter(
-            department_id=SALES_DEPARTMENT_ID,
-            user__is_active=True,
-            user_id__in=active_ids
-        ).select_related('user', 'emp_branch', 'emp_organisation').order_by('user__first_name')
+        dept_reps = list(
+            User_extInfo.objects.filter(
+                department_id=SALES_DEPARTMENT_ID,
+                user__is_active=True,
+            ).select_related('user', 'emp_branch', 'emp_organisation').order_by('user__first_name')
+        )
+        dept_rep_ids = [emp.user_id for emp in dept_reps if emp.user_id]
+        active_ids = _get_active_sales_rep_ids(dept_rep_ids)
+        sales_qs = [emp for emp in dept_reps if emp.user_id in active_ids]
+        active_dept_ids = [emp.user_id for emp in sales_qs]
 
         user_companies_map = defaultdict(set)
-        for uext in User_extInfo.objects.filter(user_id__in=active_ids).values_list('user_id', 'emp_organisation_id'):
-            if uext[0] and uext[1]:
-                user_companies_map[uext[0]].add(str(uext[1]))
-        for s_uid, s_cid in SalesInfo.objects.filter(s_updated_by_id__in=active_ids, s_company_id__isnull=False).values_list('s_updated_by_id', 's_company_id').distinct():
-            if s_uid and s_cid:
-                user_companies_map[s_uid].add(str(s_cid))
-        for c_uid, c_cid in Sales_Comments_Info.objects.filter(sc_updated_by_id__in=active_ids, sc_sales_number__s_company_id__isnull=False).values_list('sc_updated_by_id', 'sc_sales_number__s_company_id').distinct():
-            if c_uid and c_cid:
-                user_companies_map[c_uid].add(str(c_cid))
-        for t_uid, t_cid in Sales_target_info.objects.filter(st_sales_person_id__in=active_ids, st_company_id__isnull=False).values_list('st_sales_person_id', 'st_company_id').distinct():
-            if t_uid and t_cid:
-                user_companies_map[t_uid].add(str(t_cid))
-        for r_uid, r_cid in BusinessrevenueInfo.objects.filter(br_sale_person_id__in=active_ids, br_business_id__isnull=False).values_list('br_sale_person_id', 'br_business_id').distinct():
-            if r_uid and r_cid:
-                user_companies_map[r_uid].add(str(r_cid))
+        for emp in sales_qs:
+            if emp.user_id and emp.emp_organisation_id:
+                user_companies_map[emp.user_id].add(str(emp.emp_organisation_id))
+        if active_dept_ids:
+            for s_uid, s_cid in SalesInfo.objects.filter(s_updated_by_id__in=active_dept_ids, s_company_id__isnull=False).order_by().values_list('s_updated_by_id', 's_company_id').distinct():
+                if s_uid and s_cid:
+                    user_companies_map[s_uid].add(str(s_cid))
+            for c_uid, c_cid in Sales_Comments_Info.objects.filter(sc_updated_by_id__in=active_dept_ids, sc_sales_number__s_company_id__isnull=False).order_by().values_list('sc_updated_by_id', 'sc_sales_number__s_company_id').distinct():
+                if c_uid and c_cid:
+                    user_companies_map[c_uid].add(str(c_cid))
+            for t_uid, t_cid in Sales_target_info.objects.filter(st_sales_person_id__in=active_dept_ids, st_company_id__isnull=False).order_by().values_list('st_sales_person_id', 'st_company_id').distinct():
+                if t_uid and t_cid:
+                    user_companies_map[t_uid].add(str(t_cid))
+            for r_uid, r_cid in BusinessrevenueInfo.objects.filter(br_sale_person_id__in=active_dept_ids, br_business_id__isnull=False).order_by().values_list('br_sale_person_id', 'br_business_id').distinct():
+                if r_uid and r_cid:
+                    user_companies_map[r_uid].add(str(r_cid))
 
         for emp in sales_qs:
             full_name = f"{emp.user.first_name or ''} {emp.user.last_name or ''}".strip() or emp.user.username
@@ -451,10 +659,6 @@ def sales_metrics_dashboard(request):
             })
     except Exception:
         pass
-
-    # Companies & Branches
-    companies = Business_Sol_info.objects.all().order_by('bvm_business')
-    branches = Location_info.objects.all().order_by('loc_name')
 
     today_dt = timezone.localtime(timezone.now()).date()
     month_start_str = today_dt.replace(day=1).strftime('%Y-%m-%d')
@@ -504,7 +708,7 @@ def get_sales_metrics_dashboard_data(request):
     else:
         to_date = to_date.strip()
 
-    rows = _build_metrics_rows(branch_id, company_id, employee_id, from_date, to_date)
+    rows, extras = _build_metrics_rows(branch_id, company_id, employee_id, from_date, to_date, return_extras=True)
 
     total_calls = sum(r['no_of_calls'] for r in rows)
     total_in_person = sum(r['in_person'] for r in rows)
@@ -534,87 +738,13 @@ def get_sales_metrics_dashboard_data(request):
     total_target_cust_ex = sum(r['target_cust_exist'] for r in rows)
     total_target_onboard = sum(r['target_cust_onboard'] for r in rows)
 
-    # 1. Existing Customers Visited In-Person (Scoped to selected branch/rep/date/company)
-    rep_ids = [r['salesperson_id'] for r in rows]
-    inperson_calls_scope = Sales_Comments_Info.objects.filter(sc_updated_by_id__in=rep_ids, sc_call_type__call_type__icontains='person')
+    # 1. Existing Customers Visited In-Person (reused from batched call fetch)
+    total_actual_cust_ex = extras['total_actual_cust_ex']
+    total_actual_cust_new = extras['total_actual_cust_new']
+    total_actual_cust = extras['total_actual_cust']
 
-    if company_id and company_id != 'all':
-        inperson_calls_scope = inperson_calls_scope.filter(sc_sales_number__s_company_id=company_id)
-    if from_date:
-        inperson_calls_scope = inperson_calls_scope.filter(sc_date_of_call__gte=from_date)
-    if to_date:
-        inperson_calls_scope = inperson_calls_scope.filter(sc_date_of_call__lte=to_date)
-
-    inperson_sales_ids = inperson_calls_scope.values_list('sc_sales_number_id', flat=True).distinct()
-    inperson_scope_sales = SalesInfo.objects.filter(id__in=inperson_sales_ids).select_related('s_customer_name')
-
-    scope_exist_set = set()
-    scope_new_set = set()
-    scope_total_set = set()
-
-    for s in inperson_scope_sales:
-        c_exist_id = s.s_customer_name_id
-        c_new_name = (s.s_customer_new_name or '').strip().upper()
-
-        if c_exist_id and c_exist_id != 210:
-            c_name = (s.s_customer_name.cu_name or '').strip().upper() if s.s_customer_name else str(c_exist_id)
-            if c_name and c_name != 'NEW CUSTOMER':
-                scope_exist_set.add(c_name)
-                scope_total_set.add(c_name)
-                continue
-
-        if c_new_name and c_new_name != 'NEW CUSTOMER':
-            scope_new_set.add(c_new_name)
-            scope_total_set.add(c_new_name)
-        else:
-            scope_total_set.add(f'DEAL_{s.id}')
-            scope_new_set.add(f'DEAL_{s.id}')
-
-    total_actual_cust_ex = len(scope_exist_set)
-    total_actual_cust_new = len(scope_new_set)
-    total_actual_cust = len(scope_total_set)
-
-    # 2. Newly Onboarded / Won Customers (Business Won Status = Yes, excluding Customer Response Pending)
-    won_qs = SalesInfo.objects.filter(
-        s_bus_won_not__yesno_name='Yes',
-        s_updated_by_id__in=rep_ids
-    ).exclude(s_status__status='Customer Response Pending')
-
-    if company_id and company_id != 'all':
-        won_qs = won_qs.filter(s_company_id=company_id)
-
-    if from_date or to_date:
-        date_q = Q()
-        if from_date:
-            date_q &= Q(s_yesdate_business__gte=from_date)
-        if to_date:
-            date_q &= Q(s_yesdate_business__lte=to_date)
-        won_qs = won_qs.filter(date_q)
-
-    won_qs = won_qs.select_related('s_updated_by', 's_status', 's_customer_name')
-    won_customers_list = []
-    for s in won_qs.order_by('-s_yesdate_business', '-id'):
-        cname = (s.s_customer_new_name or '').strip()
-        if not cname or cname.lower() == 'new customer':
-            if s.s_customer_name and s.s_customer_name.cu_name and s.s_customer_name.cu_name.lower() != 'new customer':
-                cname = s.s_customer_name.cu_name.strip()
-            else:
-                cname = f"Client #{s.id}"
-        last = s.s_updated_by.last_name or '' if s.s_updated_by else ''
-        first = s.s_updated_by.first_name if s.s_updated_by else 'Unknown'
-        rep = (first + ' ' + last).strip()
-        st = s.s_status.status if s.s_status else 'Won'
-        won_d = s.s_yesdate_business.strftime('%d-%b-%Y') if s.s_yesdate_business else 'N/A'
-        won_customers_list.append({
-            'id': s.id,
-            'customer_name': cname,
-            'bus_won_status': 'Yes',
-            'sales_rep': rep,
-            'status': st,
-            'won_date': won_d,
-            'revenue': float(s.s_expected_revenue or 0)
-        })
-
+    # 2. Newly Onboarded / Won Customers (reused from batched won fetch)
+    won_customers_list = extras['won_customers_list']
     total_actual_onboard = len(won_customers_list)
 
     overall_rev_pct = round((total_actual_rev / total_target_rev * 100), 1) if total_target_rev > 0 else 0
@@ -715,28 +845,13 @@ def get_sales_metrics_dashboard_data(request):
         ('Transaction', 'transaction', '#c084fc', 'fa-exchange-alt'),
     ]
 
-    calls_pipeline_qs = Sales_Comments_Info.objects.filter(sc_updated_by_id__in=rep_ids)
-    if company_id and company_id != 'all':
-        calls_pipeline_qs = calls_pipeline_qs.filter(sc_sales_number__s_company_id=company_id)
-    if from_date:
-        calls_pipeline_qs = calls_pipeline_qs.filter(sc_date_of_call__gte=from_date)
-    if to_date:
-        calls_pipeline_qs = calls_pipeline_qs.filter(sc_date_of_call__lte=to_date)
-
-    calls_pipeline_qs = calls_pipeline_qs.select_related(
-        'sc_sales_number',
-        'sc_sales_number__s_customer_name',
-        'sc_sales_number__s_company',
-        'sc_updated_by',
-        'sc_call_nature',
-        'sc_call_type'
-    ).order_by('-sc_date_of_call', '-id')
-
     pipeline_stage_data = {name: {'customers': [], 'company_counts': {}} for name, _, _, _ in stage_definitions}
     all_pipeline_companies = set()
+    users_by_id = extras.get('users_by_id', {})
+    company_code_cache = {}
 
-    for c in calls_pipeline_qs:
-        nature_str = (c.sc_call_nature.call_nature or '').lower() if c.sc_call_nature else ''
+    for c in extras['pipeline_calls']:
+        nature_str = (c['sc_call_nature__call_nature'] or '').lower()
         matched_stage = None
         for name, keywords, _, _ in stage_definitions:
             if isinstance(keywords, list):
@@ -750,23 +865,41 @@ def get_sales_metrics_dashboard_data(request):
         if not matched_stage:
             continue
 
-        s = c.sc_sales_number
-        cname = (s.s_customer_new_name or '').strip() if s else ''
+        s_id = c['sc_sales_number_id']
+        cname = (c['sc_sales_number__s_customer_new_name'] or '').strip() if s_id else ''
         if not cname or cname.lower() == 'new customer':
-            if s and s.s_customer_name and s.s_customer_name.cu_name and s.s_customer_name.cu_name.lower() != 'new customer':
-                cname = s.s_customer_name.cu_name.strip()
+            cu_name = c['sc_sales_number__s_customer_name__cu_name'] if s_id else None
+            if cu_name and cu_name.lower() != 'new customer':
+                cname = cu_name.strip()
             else:
-                cname = f"Client #{s.id}" if s else "Client"
+                cname = f"Client #{s_id}" if s_id else "Client"
 
-        company_code = _get_short_company(c.sc_updated_by, None, s.s_company if s else None)
+        u_obj = users_by_id.get(c['sc_updated_by_id'])
+        if s_id and c['sc_sales_number__s_company_id']:
+            raw_org = c['sc_sales_number__s_company__bvm_business']
+            if raw_org in company_code_cache:
+                company_code = company_code_cache[raw_org]
+            else:
+                company_code = _get_short_company_name(raw_org)
+                company_code_cache[raw_org] = company_code
+        elif u_obj and hasattr(u_obj, 'user_extinfo') and u_obj.user_extinfo and u_obj.user_extinfo.emp_organisation:
+            raw_org = u_obj.user_extinfo.emp_organisation.bvm_business
+            if raw_org in company_code_cache:
+                company_code = company_code_cache[raw_org]
+            else:
+                company_code = _get_short_company_name(raw_org)
+                company_code_cache[raw_org] = company_code
+        else:
+            company_code = 'PACK'
         all_pipeline_companies.add(company_code)
 
-        sales_rep = (c.sc_updated_by.first_name + ' ' + (c.sc_updated_by.last_name or '')).strip() if c.sc_updated_by else 'Unknown'
-        call_date = c.sc_date_of_call.strftime('%d-%b-%Y') if c.sc_date_of_call else 'N/A'
-        call_type = c.sc_call_type.call_type if c.sc_call_type else 'N/A'
-        deal_num = s.s_sale_number if (s and s.s_sale_number) else (f"DEAL_{s.id}" if s else '-')
-        rev = float(s.s_expected_revenue or 0) if s else 0.0
-        comments = (c.sc_comments or '').strip()
+        sales_rep = (u_obj.first_name + ' ' + (u_obj.last_name or '')).strip() if u_obj else 'Unknown'
+        call_date = c['sc_date_of_call'].strftime('%d-%b-%Y') if c['sc_date_of_call'] else 'N/A'
+        call_type = c['sc_call_type__call_type'] if c['sc_call_type__call_type'] else 'N/A'
+        s_sale_num = c['sc_sales_number__s_sale_number']
+        deal_num = s_sale_num if (s_id and s_sale_num) else (f"DEAL_{s_id}" if s_id else '-')
+        rev = float(c['sc_sales_number__s_expected_revenue'] or 0) if s_id else 0.0
+        comments = (c['sc_comments'] or '').strip()
 
         st_obj = pipeline_stage_data[matched_stage]
         st_obj['company_counts'][company_code] = st_obj['company_counts'].get(company_code, 0) + 1

@@ -23,7 +23,7 @@ class SaleEnquiryForm(forms.ModelForm):
             'wh_tonnage', 'wh_no_of_months_req', 'wh_rfq_closed_date', 'wh_remarks',
             'tr_customer_type', 'tr_no_of_vehicles_req', 'tr_veh_type_req', 'tr_veh_category',
             'tr_from', 'tr_to', 'tr_rfq_closed_date', 'tr_remarks', 'tr_no_of_avg_trips_per_month', 'tr_tonnage',
-            'pa_customer_type', 'pa_inhouse_onsite', 'pa_lul_scope', 'pa_transport_scope', 'pa_no_of_boxes_per_month', 'pa_rfq_closed_date', 'pa_remarks',
+            'pa_customer_type', 'pa_inhouse_onsite', 'pa_lul_scope', 'pa_transport_scope', 'pa_no_of_boxes_per_month', 'pa_survey', 'pa_rfq_closed_date', 'pa_remarks',
             'ex_customer_type', 'ex_veh_type', 'ex_no_of_vehicles', 'ex_pickup', 'ex_delivery', 'ex_shipment_type', 'ex_no_of_shipments', 'ex_avg_weight_per_shipment', 'ex_delivery_type', 'ex_rfq_closed_date', 'ex_remarks',
             'su_customer_type', 'su_no_of_manpowers', 'su_shift_type', 'su_working_days', 'su_supervisors', 'su_loaders', 'su_rfq_closed_date', 'su_remarks',
             'mc_customer_type', 'mc_tour_type', 'mc_travel_type', 'mc_mode_of_transport', 'mc_from', 'mc_to', 'mc_no_of_passengers', 'mc_travel_date', 'mc_return_date', 'mc_vehicle_source', 'mc_vehicle_type', 'mc_package_req', 'mc_hotel_req', 'mc_rfq_closed_date', 'mc_remarks',
@@ -66,6 +66,7 @@ class SaleEnquiryForm(forms.ModelForm):
             'pa_lul_scope': forms.TextInput(attrs={'class': 'form-control'}),
             'pa_transport_scope': forms.TextInput(attrs={'class': 'form-control'}),
             'pa_no_of_boxes_per_month': forms.NumberInput(attrs={'class': 'form-control'}),
+            'pa_survey': forms.Select(attrs={'class': 'form-control', 'id': 'pa_survey_select'}),
             'pa_rfq_closed_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'pa_remarks': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
             'ex_veh_type': forms.TextInput(attrs={'class': 'form-control'}),
@@ -142,5 +143,6 @@ class SaleEnquiryForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             self.fields['assigned_to'].initial = self.instance.assigned_to
             
+        self.fields['pa_survey'].choices = [('', '- Select an option -')] + list(SaleEnquiry.SURVEY_CHOICES)
         self.fields['mc_vehicle_source'].empty_label = "--Select--"
         self.fields['mc_hotel_req'].empty_label = "--Select--"

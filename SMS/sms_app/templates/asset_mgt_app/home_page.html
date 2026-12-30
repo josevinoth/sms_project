@@ -443,9 +443,11 @@
                         <a href="{% url 'trip_finance_approval_view' %}"><i class="fa fa-money-check-alt" aria-hidden="true"></i> Finance Approval (Trip) </a>
                         <a href="{% url 'finance_approval_list' %}"><i class="fa fa-wallet" aria-hidden="true"></i> Finance Approval (Admin) <span class="badge bg-danger p-2 blink">{{finance_listcount }}</span></a>
                         <a id="checklistapproval" href="{% url 'trip_highvalue_list' %}"><i class="fa fa-clipboard-check" aria-hidden="true"></i> Check List Approval <span class="badge bg-danger p-2 blink">{{ checklist_count }}</span></a>
+                        <a href="{% url 'vehicle_maintenance_approval_list' %}"><i class="fa fa-wrench" aria-hidden="true"></i> Vehicle Maintenance Approval {% if vm_approval_count %}<span class="badge bg-danger p-2 blink">{{ vm_approval_count }}</span>{% endif %}</a>
 
                         <!-- Fleet & Maintenance -->
                         <div class="nav-category-header">Fleet & Maintenance</div>
+                        <a href="{% url 'vehicle_maintenance_list' %}"><i class="fa fa-wrench" aria-hidden="true"></i> Vehicle Maintenance </a>
                         <a href="{% url 'maintenance_list' %}"><i class="fa fa-tools" aria-hidden="true"></i> PO </a>
                         <a href="{% url 'maintenance_bill_list' %}"><i class="fa fa-file-invoice-dollar" aria-hidden="true"></i> Maintenance Bill </a>
                         <a href="{% url 'fuelfilling_list' %}"><i class="fa fa-gas-pump" aria-hidden="true"></i> Fuel Filling </a>
@@ -519,6 +521,8 @@
                             <a href="{% url 'exclusive_open_invoice' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Exclusive <span class="badge badge-light">{{exclusive_list}}</span></a>
                             <a href="{% url 'invoice_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Invoice List</a>
                         </div>
+                        <a href="{% url 'warehouse_inbound_dashboard' %}"><i class="fa fa-arrow-down" aria-hidden="true"></i> Inbound Dashboard</a>
+                        <a href="{% url 'warehouse_outbound_dashboard' %}"><i class="fa fa-arrow-up" aria-hidden="true"></i> Outbound Dashboard</a>
                         <a href="{% url 'warehouse_reports' %}"><i class="fa fa-book" aria-hidden="true"></i> Reports</a>
                         <a href="{% url 'gate_meeting_list' %}"><i class="fas fa-torii-gate" aria-hidden="true"></i> Gate meeting report (Daily)</a>
                         <a href="{% url 'ops_audit_score_list' %}"><i class="fas fa-vr-cardboard" aria-hidden="true"></i> Ops Audit Score Card</a>

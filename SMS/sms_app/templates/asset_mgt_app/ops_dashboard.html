@@ -2141,8 +2141,8 @@ $(document).ready(function() {
     let opsFetchSeq = 0;
     let currentMeterTripType = 'all';
 
-    $(document).on('click', '.ops-tt-btn', function() {
-        $('.ops-tt-btn').removeClass('active');
+    $(document).on('click', '.ops-tt-btn[data-tt]', function() {
+        $('.ops-tt-btn[data-tt]').removeClass('active');
         $(this).addClass('active');
         currentMeterTripType = $(this).data('tt') || 'all';
         fetchOpsDashboardData();

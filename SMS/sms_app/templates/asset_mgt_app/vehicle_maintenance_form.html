@@ -1,0 +1,354 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% load widget_tweaks %}
+{% block content %}
+
+<style>
+  /* ── Select2 inside Modern Form Controls ── */
+  .select2-wrapper {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+  .select2-wrapper .select2-container {
+    display: block !important;
+    width: 100% !important;
+  }
+  .select2-wrapper .select2-selection--single {
+    height: 42px !important;
+    border-radius: var(--btn-radius, 10px) !important;
+    border: 1px solid var(--input-border, #cbd5e1) !important;
+    background-color: var(--input-bg, #ffffff) !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+  .select2-wrapper .select2-selection--single .select2-selection__rendered {
+    line-height: 40px !important;
+    color: var(--text-main, #0f172a) !important;
+    font-size: 0.92rem !important;
+    padding-left: 12px !important;
+  }
+  .select2-wrapper .select2-selection--single .select2-selection__arrow {
+    height: 40px !important;
+    right: 8px !important;
+  }
+  .select2-dropdown {
+    font-size: 0.92rem !important;
+    z-index: 9999 !important;
+    background-color: var(--bg-card, #ffffff) !important;
+    border-color: var(--border-light, #e2e8f0) !important;
+  }
+  [data-theme="dark"] .select2-dropdown {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+  }
+  [data-theme="dark"] .select2-results__option {
+    color: #ffffff !important;
+  }
+  [data-theme="dark"] .select2-results__option--highlighted[aria-selected] {
+    background-color: #3b82f6 !important;
+  }
+  .photo-preview-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .photo-thumb-card {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+  }
+  .photo-thumb-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .photo-thumb-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: rgba(220, 38, 38, 0.9);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+
+<div class="container-fluid py-4">
+  <!-- ══ Centralized Modern Header ══ -->
+  <div class="modern-header d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0 text-white">
+      <i class="fas fa-wrench mr-2"></i> {{ page_title }}
+    </h2>
+    <div class="d-flex" style="gap: 12px;">
+      <a href="{% url 'vehicle_maintenance_list' %}" class="btn-modern btn-cancel py-2 px-4" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+        <i class="fas fa-arrow-left"></i> BACK
+      </a>
+    </div>
+  </div>
+
+  <!-- ══ Sequential Stepper ══ -->
+  {% include "asset_mgt_app/_vm_stepper.html" %}
+
+  <!-- ══ Form Container ══ -->
+  <form id="vehicleMaintenanceForm" method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="modern-card p-4">
+      <div class="row g-4">
+
+        <!-- ══ COLUMN 1 : COMPLAINT & VEHICLE INFO ══ -->
+        <div class="col-12 col-lg-6 mb-4 mb-lg-0">
+          <div class="form-section h-100 p-3" style="border-radius:12px; background:var(--bg-section, rgba(0,0,0,0.02)); border:1px solid var(--border-light, #e2e8f0);">
+            <div class="form-section-title mb-3">
+              <i class="fas fa-truck text-primary mr-2"></i> Vehicle & Complaint Info
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Date <span class="text-danger">*</span></label>
+              {% render_field form.vmr_date class="form-control form-control-modern" id="id_vmr_date" %}
+              {% if form.vmr_date.errors %}
+                <small class="text-danger">{{ form.vmr_date.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Complaint ID</label>
+              <input type="text" class="form-control form-control-modern"
+                     value="{% if record and record.vmr_complaint_id %}{{ record.vmr_complaint_id }}{% else %}Auto-generated on save{% endif %}"
+                     readonly style="background-color: var(--input-disabled-bg, #f1f5f9);">
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Veh No <span class="text-danger">*</span></label>
+              <div class="select2-wrapper">
+                {% render_field form.vmr_vehicle class="form-control form-control-modern" id="id_vmr_vehicle" %}
+              </div>
+              {% if form.vmr_vehicle.errors %}
+                <small class="text-danger">{{ form.vmr_vehicle.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Veh Type</label>
+              {% render_field form.vmr_vehicle_type class="form-control form-control-modern" id="id_vmr_vehicle_type" %}
+              <small class="text-muted">Auto-filled when Veh No is selected.</small>
+              {% if form.vmr_vehicle_type.errors %}
+                <small class="text-danger d-block">{{ form.vmr_vehicle_type.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Complaint Classification <span class="text-danger">*</span></label>
+              {% render_field form.vmr_complaint_classification class="form-control form-control-modern" id="id_vmr_complaint_classification" %}
+              {% if form.vmr_complaint_classification.errors %}
+                <small class="text-danger">{{ form.vmr_complaint_classification.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Driver Name</label>
+              <div class="select2-wrapper">
+                {% render_field form.vmr_driver class="form-control form-control-modern" id="id_vmr_driver" %}
+              </div>
+              {% if form.vmr_driver.errors %}
+                <small class="text-danger">{{ form.vmr_driver.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+            <div class="form-group-modern mb-0">
+              <label class="form-label-modern font-weight-bold">Driver ID</label>
+              {% render_field form.vmr_driver_code class="form-control form-control-modern" id="id_vmr_driver_code" %}
+              <small class="text-muted">Auto-filled when Driver Name is selected.</small>
+              {% if form.vmr_driver_code.errors %}
+                <small class="text-danger d-block">{{ form.vmr_driver_code.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ══ COLUMN 2 : CATEGORY, DESCRIPTION & PHOTOGRAPHS ══ -->
+        <div class="col-12 col-lg-6">
+          <div class="form-section h-100 p-3" style="border-radius:12px; background:var(--bg-section, rgba(0,0,0,0.02)); border:1px solid var(--border-light, #e2e8f0);">
+            <div class="form-section-title mb-3">
+              <i class="fas fa-clipboard-list text-primary mr-2"></i> Complaint Details & Photographs
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Complaint Category <span class="text-danger">*</span></label>
+              {% render_field form.vmr_complaint_category class="form-control form-control-modern" id="id_vmr_complaint_category" %}
+              {% if form.vmr_complaint_category.errors %}
+                <small class="text-danger">{{ form.vmr_complaint_category.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Complaint Category Description <span class="text-danger">*</span></label>
+              {% render_field form.vmr_complaint_description class="form-control form-control-modern" id="id_vmr_complaint_description" %}
+              <small class="text-muted" id="categoryHint">Select a category to pre-fill its standard description, or enter free text for Others.</small>
+              {% if form.vmr_complaint_description.errors %}
+                <small class="text-danger d-block">{{ form.vmr_complaint_description.errors|join:", " }}</small>
+              {% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Photographs if any</label>
+              <input type="file" name="photographs" id="id_photographs" class="form-control form-control-modern" accept="image/*" multiple>
+              <small class="text-muted">You can upload one or multiple photographs (JPG, PNG, etc.).</small>
+              <div id="newPhotoPreview" class="photo-preview-grid"></div>
+            </div>
+
+            {% if existing_photos %}
+            <div class="form-group-modern mb-0">
+              <label class="form-label-modern font-weight-bold">Uploaded Photographs</label>
+              <div class="photo-preview-grid">
+                {% for p in existing_photos %}
+                <div class="photo-thumb-card">
+                  <a href="{{ p.photo.url }}" target="_blank" title="Open full size">
+                    <img src="{{ p.photo.url }}" alt="Uploaded Photo">
+                  </a>
+                  <button type="button" class="photo-thumb-remove" title="Remove photo"
+                          onclick="deletePhoto('{% url 'vehicle_maintenance_photo_delete' p.id %}')">&times;</button>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ══ ACTION BUTTONS ══ -->
+      <div class="d-flex justify-content-end mt-4 flex-wrap" style="gap: 12px;">
+        <a href="{% url 'vehicle_maintenance_list' %}" class="btn-modern btn-cancel py-2 px-4" style="text-decoration: none;">
+          <i class="fas fa-times mr-1"></i> CANCEL
+        </a>
+        <button type="submit" name="save_action" value="save" class="btn-modern btn-submit py-2 px-4">
+          <i class="fas fa-save mr-1"></i> {% if record %}UPDATE{% else %}SAVE{% endif %}
+        </button>
+        <button type="submit" name="save_action" value="save_and_next" class="btn-modern btn-submit py-2 px-4" style="background: #2563eb;">
+          SAVE &amp; NEXT: RECEIVING <i class="fas fa-arrow-right ml-1"></i>
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Hidden form for deleting individual existing photos -->
+  <form id="deletePhotoForm" method="POST" style="display:none;">
+    {% csrf_token %}
+  </form>
+
+  <!-- ══ Status Transition Timeline ══ -->
+  {% include "asset_mgt_app/_vm_status_timeline.html" %}
+</div>
+
+<script>
+  const CATEGORY_DESCRIPTIONS = {{ category_descriptions_json|safe }};
+
+  function deletePhoto(actionUrl) {
+    if (!confirm('Remove this photograph?')) return;
+    const f = document.getElementById('deletePhotoForm');
+    f.action = actionUrl;
+    f.submit();
+  }
+
+  $(document).ready(function () {
+    // Initialize Select2 on Veh No and Driver Name
+    if ($.fn.select2) {
+      $('#id_vmr_vehicle').select2({
+        width: '100%',
+        placeholder: '-- Select Vehicle No --',
+        allowClear: true
+      });
+      $('#id_vmr_driver').select2({
+        width: '100%',
+        placeholder: '-- Select Driver --',
+        allowClear: true
+      });
+    }
+
+    // Auto-fill Veh Type from Veh No
+    $('#id_vmr_vehicle').on('change', function () {
+      const vehicleId = $(this).val();
+      if (!vehicleId) return;
+      $.ajax({
+        url: "{% url 'fetch_vm_vehicle_info' %}",
+        data: { vehicle_id: vehicleId },
+        success: function (data) {
+          if (data.vehicle_type_id) {
+            $('#id_vmr_vehicle_type').val(data.vehicle_type_id);
+          }
+        }
+      });
+    });
+
+    // Auto-fill Driver ID from Driver Name
+    $('#id_vmr_driver').on('change', function () {
+      const driverId = $(this).val();
+      if (!driverId) {
+        $('#id_vmr_driver_code').val('');
+        return;
+      }
+      $.ajax({
+        url: "{% url 'fetch_vm_driver_info' %}",
+        data: { driver_id: driverId },
+        success: function (data) {
+          $('#id_vmr_driver_code').val(data.driver_id || '');
+        }
+      });
+    });
+
+    // Auto-fill Complaint Category Description when Category changes
+    $('#id_vmr_complaint_category').on('change', function () {
+      const category = $(this).val();
+      const descField = $('#id_vmr_complaint_description');
+      const hintField = $('#categoryHint');
+      if (category === 'Others') {
+        descField.val('');
+        descField.attr('placeholder', 'Enter free-text complaint description...');
+        hintField.text('Enter free-text complaint description for Others.');
+      } else if (CATEGORY_DESCRIPTIONS[category]) {
+        descField.val(CATEGORY_DESCRIPTIONS[category]);
+        hintField.text('Standard description filled. You may edit or add extra details.');
+      } else {
+        hintField.text('Select a category to pre-fill its standard description, or enter free text for Others.');
+      }
+    });
+
+    // Live thumbnail preview for newly selected photographs
+    $('#id_photographs').on('change', function () {
+      const preview = $('#newPhotoPreview');
+      preview.empty();
+      const files = this.files;
+      if (!files || !files.length) return;
+      Array.from(files).forEach(function (file) {
+        if (!file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const card = $('<div class="photo-thumb-card"></div>');
+          const img = $('<img>').attr('src', e.target.result).attr('alt', file.name);
+          card.append(img);
+          preview.append(card);
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+  });
+</script>
+
+{% endblock content %}
