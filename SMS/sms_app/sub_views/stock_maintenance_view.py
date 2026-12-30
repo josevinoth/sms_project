@@ -104,6 +104,72 @@ def stock_maintenance_list(request):
     return render(request, 'asset_mgt_app/stock_maintenance_list.html', context)
 
 
+def _resolve_myuser(user):
+    if isinstance(user, MyUser):
+        return user
+    return MyUser.objects.get(pk=user.pk)
+
+
+def _save_stock_maintenance_obj(form, request, vendor_info=None, is_create=True, orig_grn_no=None):
+    """Save StockMaintenance with server-side Purchase-to-Consumption UOM conversion."""
+    obj = form.save(commit=False)
+    if not is_create and orig_grn_no and not obj.sm_stock_purchase_number:
+        obj.sm_stock_purchase_number = orig_grn_no
+
+    uom_id = request.POST.get("sm_uom")
+    if uom_id:
+        obj.sm_uom_id = uom_id
+
+    pur_uom_id = request.POST.get("sm_purchase_uom")
+    if pur_uom_id:
+        obj.sm_purchase_uom_id = pur_uom_id
+    elif not obj.sm_purchase_uom_id and obj.sm_uom_id:
+        obj.sm_purchase_uom_id = obj.sm_uom_id
+
+    factor = float(obj.sm_conversion_factor or 1.0)
+    if factor <= 0:
+        factor = 1.0
+    obj.sm_conversion_factor = factor
+
+    pur_qty = float(obj.sm_purchase_qty or 0.0)
+    if pur_qty > 0 and (obj.sm_purchase_uom_id != obj.sm_uom_id or abs(factor - 1.0) > 1e-9):
+        obj.sm_count = round(pur_qty * factor, 4)
+        if obj.sm_total_price and float(obj.sm_total_price) > 0 and obj.sm_count > 0:
+            obj.sm_per_unit_cost = round(float(obj.sm_total_price) / float(obj.sm_count), 4)
+    elif obj.sm_count and pur_qty <= 0:
+        obj.sm_purchase_qty = obj.sm_count
+
+    obj.sm_updated_by = _resolve_myuser(request.user)
+    if vendor_info is not None:
+        obj.sm_vendor = vendor_info
+
+    obj.save()
+
+    if is_create:
+        fy = get_financial_year()
+        prefix = f"{fy}_GRN_PK_"
+        obj.sm_stock_purchase_number = generate_next_number(StockMaintenance, 'sm_stock_purchase_number', prefix, 6)
+        obj.save(update_fields=['sm_stock_purchase_number'])
+
+    return obj
+
+
+def _build_sticky_stock_data(obj):
+    return {
+        'sm_stock_type': str(obj.sm_stock_type.id) if obj.sm_stock_type else '',
+        'sm_invoice_date': str(obj.sm_invoice_date) if obj.sm_invoice_date else '',
+        'sm_invoice_no': obj.sm_invoice_no,
+        'sm_partcode': str(obj.sm_partcode.id) if obj.sm_partcode else '',
+        'sm_purchase_uom': str(obj.sm_purchase_uom_id or ''),
+        'sm_uom': str(obj.sm_uom_id or ''),
+        'sm_purchase_qty': obj.sm_purchase_qty,
+        'sm_conversion_factor': obj.sm_conversion_factor,
+        'sm_per_unit_cost': str(obj.sm_per_unit_cost),
+        'sm_total_price': str(obj.sm_total_price),
+        'sm_count': obj.sm_count,
+    }
+
+
 @login_required
 def stock_maintenance_add(request):
     # Clear sticky data if explicitly requested (e.g., from List page)
@@ -120,27 +186,7 @@ def stock_maintenance_add(request):
     if request.method == 'POST':
         form = StockMaintenanceForm(request.POST)
         if form.is_valid():
-            obj = form.save(commit=False)
-
-            #  FORCE UOM FROM POST
-            uom_id = request.POST.get("sm_uom")
-            if uom_id:
-                obj.sm_uom_id = uom_id
-
-            if hasattr(request.user, 'myuser'):
-                obj.sm_updated_by = MyUser.objects.get(pk=request.user.pk)
-            elif isinstance(request.user, MyUser):
-                obj.sm_updated_by = request.user
-            else:
-                obj.sm_updated_by = MyUser.objects.get(pk=request.user.pk)
-
-            obj.save()
-
-            # Generate and update sm_stock_purchase_number based on financial year
-            fy = get_financial_year()
-            prefix = f"{fy}_GRN_PK_"
-            obj.sm_stock_purchase_number = generate_next_number(StockMaintenance, 'sm_stock_purchase_number', prefix, 6)
-            obj.save(update_fields=['sm_stock_purchase_number'])
+            obj = _save_stock_maintenance_obj(form, request, is_create=True)
 
             if obj.sm_invoice_no:
                 vendor_matches = PkstockvebdorInfo.objects.filter(spv_vendor_bill=obj.sm_invoice_no)
@@ -148,15 +194,7 @@ def stock_maintenance_add(request):
                     obj.sm_vendor = vendor_matches.first()
                     obj.save(update_fields=['sm_vendor'])
 
-            # Store sticky data for next entry
-            request.session['sticky_stock_data'] = {
-                'sm_stock_type': str(obj.sm_stock_type.id) if obj.sm_stock_type else '',
-                'sm_invoice_date': str(obj.sm_invoice_date) if obj.sm_invoice_date else '',
-                'sm_invoice_no': obj.sm_invoice_no,
-                'sm_partcode': str(obj.sm_partcode.id) if obj.sm_partcode else '',
-                'sm_per_unit_cost': str(obj.sm_per_unit_cost),
-                'sm_count': obj.sm_count,
-            }
+            request.session['sticky_stock_data'] = _build_sticky_stock_data(obj)
             messages.success(request, f"Stock item '{obj.sm_stock_purchase_number}' saved successfully!")
             return redirect('stock_maintenance_list')
     else:
@@ -196,40 +234,8 @@ def stock_maintenance_add_for_vendor(request):
     if request.method == 'POST':
         form = StockMaintenanceForm(request.POST)
         if form.is_valid():
-            obj = form.save(commit=False)
-
-            # FORCE UOM FROM POST
-            uom_id = request.POST.get("sm_uom")
-            if uom_id:
-                obj.sm_uom_id = uom_id
-
-            if hasattr(request.user, 'myuser'):
-                obj.sm_updated_by = MyUser.objects.get(pk=request.user.pk)
-            elif isinstance(request.user, MyUser):
-                obj.sm_updated_by = request.user
-            else:
-                obj.sm_updated_by = MyUser.objects.get(pk=request.user.pk)
-                
-            # Set Vendor relation
-            obj.sm_vendor = vendor_info
-
-            obj.save()
-
-            # Generate and update sm_stock_purchase_number based on financial year
-            fy = get_financial_year()
-            prefix = f"{fy}_GRN_PK_"
-            obj.sm_stock_purchase_number = generate_next_number(StockMaintenance, 'sm_stock_purchase_number', prefix, 6)
-            obj.save(update_fields=['sm_stock_purchase_number'])
-
-            # Store sticky data for next entry
-            request.session['sticky_stock_data'] = {
-                'sm_stock_type': str(obj.sm_stock_type.id) if obj.sm_stock_type else '',
-                'sm_invoice_date': str(obj.sm_invoice_date) if obj.sm_invoice_date else '',
-                'sm_invoice_no': obj.sm_invoice_no,
-                'sm_partcode': str(obj.sm_partcode.id) if obj.sm_partcode else '',
-                'sm_per_unit_cost': str(obj.sm_per_unit_cost),
-                'sm_count': obj.sm_count,
-            }
+            obj = _save_stock_maintenance_obj(form, request, vendor_info=vendor_info, is_create=True)
+            request.session['sticky_stock_data'] = _build_sticky_stock_data(obj)
             messages.success(request, f"Stock item '{obj.sm_stock_purchase_number}' saved successfully under Vendor Bill {vendor_info.spv_vendor_bill}!")
             return redirect('/SMS/pk_stock_vendor_update/' + str(vendor_id))
     else:
@@ -271,23 +277,10 @@ def stock_maintenance_edit(request, pk):
     item = get_object_or_404(StockMaintenance, pk=pk)
 
     if request.method == 'POST':
+        orig_grn_no = item.sm_stock_purchase_number
         form = StockMaintenanceForm(request.POST, instance=item)
         if form.is_valid():
-            obj = form.save(commit=False)
-
-            #  FORCE UOM AGAIN
-            uom_id = request.POST.get("sm_uom")
-            if uom_id:
-                obj.sm_uom_id = uom_id
-
-            if hasattr(request.user, 'myuser'):
-                obj.sm_updated_by = MyUser.objects.get(pk=request.user.pk)
-            elif isinstance(request.user, MyUser):
-                obj.sm_updated_by = request.user
-            else:
-                obj.sm_updated_by = MyUser.objects.get(pk=request.user.pk)
-
-            obj.save()
+            obj = _save_stock_maintenance_obj(form, request, is_create=False, orig_grn_no=orig_grn_no)
             if obj.sm_vendor:
                 return redirect('/SMS/pk_stock_vendor_update/' + str(obj.sm_vendor.id))
             return redirect('stock_maintenance_list')
@@ -330,6 +323,9 @@ def get_part_details(request):
 
             part_totals = get_part_totals(part.id)
 
+            pur_uom = part.pc_purchase_uom or part.pc_uom
+            cons_uom = part.pc_consumption_uom or part.pc_uom
+
             data = {
                 'part_id': part.id,
                 'partCodeText': part.pc_code,
@@ -338,8 +334,13 @@ def get_part_details(request):
                 'thickness': part.pc_height or 0,
                 'width': part.pc_width or 0,
                 'length': part.pc_length or 0,
-                'uom_id': part.pc_uom.id if part.pc_uom else "",
-                'uom_name': part.pc_uom.unit_of_measure if part.pc_uom else "",
+                'uom_id': cons_uom.id if cons_uom else "",
+                'uom_name': cons_uom.unit_of_measure if cons_uom else "",
+                'purchase_uom_id': pur_uom.id if pur_uom else "",
+                'purchase_uom_name': pur_uom.unit_of_measure if pur_uom else "",
+                'consumption_uom_id': cons_uom.id if cons_uom else "",
+                'consumption_uom_name': cons_uom.unit_of_measure if cons_uom else "",
+                'conversion_factor': part.pc_conversion_factor if part.pc_conversion_factor is not None else 1.0,
                 'dia_width': part.pc_diameter_width or 0,
                 'part_totals': part_totals
             }

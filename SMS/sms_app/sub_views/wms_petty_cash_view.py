@@ -97,10 +97,9 @@ def get_user_branch_code(request):
     return ''
 
 
-def generate_wms_petty_cash_number(model_class, field_name, branch_obj=None, voucher_date=None):
+def generate_wms_petty_cash_number(model_class, field_name, branch_obj=None, voucher_date=None, credit_ledger=None):
     """
-    Generates Voucher Number format in UPPERCASE: [BranchCode]-WH-[MM]-[FY]-[Seq]
-    strictly based on voucher_date. No fallback date is permitted.
+    Generates WMS voucher number based on branch, credit ledger, and voucher_date.
     """
     if not voucher_date:
         raise ValueError("Voucher Date is strictly required to generate WMS voucher number. No fallback date is permitted.")
@@ -137,7 +136,13 @@ def generate_wms_petty_cash_number(model_class, field_name, branch_obj=None, vou
         else:
             branch_code = branch_obj.loc_name.split()[-1].upper()
 
-    prefix = f"{branch_code}-WH-{month_str}-{fy_slash}-"
+    ledger_lower = (credit_ledger.ledger_name or "").lower() if credit_ledger else ""
+    if "admin" in ledger_lower:
+        prefix = f"{branch_code.title()}-Adm-{month_str}-{fy_slash}-"
+    elif "bank" in ledger_lower:
+        prefix = f"{branch_code}-WH-B-{month_str}-{fy_slash}-"
+    else:
+        prefix = f"{branch_code}-WH-{month_str}-{fy_slash}-"
 
     # fetch all existing numbers for this prefix to get the maximum sequence
     existing_nums = model_class.objects.filter(
@@ -263,7 +268,13 @@ def wms_petty_cash_add(request, wpc_id=0):
 
             v_fy = get_financial_year(voucher_date).replace('-', '/')
             v_month = f"{voucher_date.month:02d}"
-            expected_prefix = f"{expected_branch_code}-WH-{v_month}-{v_fy}-"
+            ledger_lower = (saved_wpc.wpc_credit_ledger.ledger_name or "").lower() if saved_wpc.wpc_credit_ledger else ""
+            if "admin" in ledger_lower:
+                expected_prefix = f"{expected_branch_code.upper()}-ADM-{v_month}-{v_fy}-"
+            elif "bank" in ledger_lower:
+                expected_prefix = f"{expected_branch_code.upper()}-WH-B-{v_month}-{v_fy}-"
+            else:
+                expected_prefix = f"{expected_branch_code.upper()}-WH-{v_month}-{v_fy}-"
 
             created_user = request.user if (request.user and request.user.is_authenticated) else None
             if not created_user and request.session.get('ses_userID'):
@@ -274,11 +285,11 @@ def wms_petty_cash_add(request, wpc_id=0):
                     pass
 
             if wpc_id == 0:
-                saved_wpc.wpc_number = generate_wms_petty_cash_number(WMSPettyCashInfo, 'wpc_number', saved_wpc.wpc_branch, voucher_date=voucher_date)
+                saved_wpc.wpc_number = generate_wms_petty_cash_number(WMSPettyCashInfo, 'wpc_number', saved_wpc.wpc_branch, voucher_date=voucher_date, credit_ledger=saved_wpc.wpc_credit_ledger)
                 saved_wpc.wpc_created_by = created_user
             else:
                 if not saved_wpc.wpc_number or not saved_wpc.wpc_number.upper().startswith(expected_prefix):
-                    saved_wpc.wpc_number = generate_wms_petty_cash_number(WMSPettyCashInfo, 'wpc_number', saved_wpc.wpc_branch, voucher_date=voucher_date)
+                    saved_wpc.wpc_number = generate_wms_petty_cash_number(WMSPettyCashInfo, 'wpc_number', saved_wpc.wpc_branch, voucher_date=voucher_date, credit_ledger=saved_wpc.wpc_credit_ledger)
                 if not saved_wpc.wpc_created_by and created_user:
                     saved_wpc.wpc_created_by = created_user
             saved_wpc.wpc_updated_by = created_user

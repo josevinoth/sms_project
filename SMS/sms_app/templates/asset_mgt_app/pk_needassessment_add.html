@@ -659,8 +659,12 @@
 				type: "GET",
 				data: { customer_id: customerId },
 				success: function (response) {
-					$("#na_contactno").val(response.customer_contact);
-					$("#na_email").val(response.customer_email);
+					if (response.customer_contact && String(response.customer_contact).trim()) {
+						$("#na_contactno").val(String(response.customer_contact).trim());
+					}
+					if (response.customer_email && String(response.customer_email).includes('@')) {
+						$("#na_email").val(String(response.customer_email).trim());
+					}
 				},
 				error: function (xhr, status, error) {
 					console.log("Error fetching customer details:", error);

@@ -678,6 +678,12 @@ function fetchManpowerLogs(jobNo, isReadOnly) {
                 var html = '';
                 if (res.logs.length === 0) {
                     html = '<tr><td colspan="' + colSpan + '" class="text-muted italic py-3">No manpower logged for this job.</td></tr>';
+                    if (!isReadOnly && res.prefill) {
+                        $('#mp_worker_type').val(res.prefill.worker_type);
+                        $('#mp_no_of_workers').val(res.prefill.no_of_workers);
+                        $('#mp_hours_worked').val(res.prefill.hours_worked);
+                        calcMpAmount();
+                    }
                 } else {
                     res.logs.forEach(function(item) {
                         html += '<tr>' +

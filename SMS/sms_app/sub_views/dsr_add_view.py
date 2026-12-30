@@ -6,7 +6,7 @@ from django.utils import timezone
 from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
 from .send_department_email import send_department_email
 from ..forms import DsrForm
-from ..models import CustomerInfo,Warehouse_goods_info
+from ..models import CustomerInfo, Warehouse_goods_info
 from ..sub_models.emailmaster_mod import Emailmaster
 from django.shortcuts import redirect
 import openpyxl
@@ -17,9 +17,9 @@ from ..sub_models.gatein_mod import Gatein_info
 from ..sub_models.na_dimension_mod import Nadimension
 from django.core.exceptions import ObjectDoesNotExist
 
-
 from django.http import JsonResponse
 from django.db.models import Q
+
 
 @login_required(login_url='login_page')
 def get_dsr_email_details(request):
@@ -87,14 +87,18 @@ def dsr_reports(request):
                 format_dt_str(gatein.gatein_arrival_date) if gatein else 'None',
                 format_dt_str(gatein.gatein_unloading_start_time) if gatein else 'None',
                 format_dt_str(gatein.gatein_unloading_end_time) if gatein else 'None',
-                str((gatein.gatein_transporter or (gatein.gatein_truck_number_n.pregatein_transporter_name if gatein.gatein_truck_number_n else '')) if gatein else 'None'),
-                str((gatein.gatein_truck_number or (gatein.gatein_truck_number_n.pregatein_truck_number if gatein.gatein_truck_number_n else '')) if gatein else 'None'),
+                str((gatein.gatein_transporter or (
+                    gatein.gatein_truck_number_n.pregatein_transporter_name if gatein.gatein_truck_number_n else '')) if gatein else 'None'),
+                str((gatein.gatein_truck_number or (
+                    gatein.gatein_truck_number_n.pregatein_truck_number if gatein.gatein_truck_number_n else '')) if gatein else 'None'),
                 str(stock_value.wh_consigner or (lb.lb_shipper if lb else '') or 'None'),
                 str(stock_value.wh_consignee or (lb.lb_consignee if lb else '') or 'None'),
                 str(lb.lb_packing_list if lb else 'None'),
                 str((gatein.gatein_hawb if gatein and gatein.gatein_hawb else (lb.lb_hawb if lb else '')) or 'None'),
-                str((gatein.gatein_destination if gatein and gatein.gatein_destination else (lb.lb_destination if lb else '')) or 'None'),
-                str((gatein.gatein_invoice if gatein and gatein.gatein_invoice else (lb.lb_invoice if lb else '')) or 'None'),
+                str((gatein.gatein_destination if gatein and gatein.gatein_destination else (
+                    lb.lb_destination if lb else '')) or 'None'),
+                str((gatein.gatein_invoice if gatein and gatein.gatein_invoice else (
+                    lb.lb_invoice if lb else '')) or 'None'),
                 str(stock_value.wh_po_num or 'None'),
                 str(stock_value.wh_total_qty or 'None'),
                 str(stock_value.wh_gross_weight or 'None'),
@@ -110,8 +114,10 @@ def dsr_reports(request):
                 str(stock_value.wh_invoice_value or 'None'),
                 str(lb.lb_stock_invoice_currency if lb else 'None'),
                 str(stock_value.wh_invoice_amount_inr or 'None'),
-                str((lb.lb_eway_bill if lb and lb.lb_eway_bill else (gatein.gatein_eway_bill if gatein else '')) or 'None'),
-                format_dt_str(lb.lb_validity_date if lb and lb.lb_validity_date else (gatein.gatein_eway_validity if gatein else None)),
+                str((lb.lb_eway_bill if lb and lb.lb_eway_bill else (
+                    gatein.gatein_eway_bill if gatein else '')) or 'None'),
+                format_dt_str(lb.lb_validity_date if lb and lb.lb_validity_date else (
+                    gatein.gatein_eway_validity if gatein else None)),
                 str(stock_value.wh_fumigation_process or 'None'),
                 str(stock_value.wh_check_in_out or 'None'),
                 str(stock_value.wh_branch or 'None'),
@@ -256,7 +262,8 @@ def compute_cargo_condition_for_job(job_no):
 
 
 @login_required(login_url='login_page')
-def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject=None, recipient_list=None, message=None, cc_list=None):
+def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject=None, recipient_list=None,
+                        message=None, cc_list=None):
     print('Entering dsr_send_email_view')
     header_font = Font(name="Arial", bold=True, size=11)  # Make the header row bold
     cell_font = Font(name="Arial", bold=False, size=10)  # settings fro cells
@@ -280,10 +287,10 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                 cc_list = [email.strip() for email in cc.split(',') if email.strip()]
             else:
                 cc_list = []
-        
+
         if message is None:
             message = request.POST.get('message', '')
-            
+
         customer_name_1 = customer_name
         if customer_name_1 is None:
             customer_name = request.POST.get('ds_customer')
@@ -297,51 +304,58 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
         customer_obj = CustomerInfo.objects.get(id=customer_name)
         customer_name_str = customer_obj.cu_name.upper()
 
-
-
         # Step 1: Choose headers based on customer
         if "DHL" in customer_name_str:
-            headers = ["S.No", "Date & Time Of Arrival", "Un-Loading Start Date & Time", "Un-Loading End Date & Time", "Transporter", "Truck Number","Consigner","Consignee",
-                "Docs Received", "HAWB", "Destination", "Invoice Number", "PO Number",
-                "Invoice Qty", "Invoice Weight (kg)", "Checkin Weight (kg)", "UOM", "Length",
-                "Width", "Height", "Dims Qty",
-                "Invoice Value", "Invoice Currency", "Invoice (INR)", "E-Way Bill#", "E-Way Bill Validity",
-                "Fumigation Status", "Branch", "Storage Days","Job Number", "Stock Number", "Remarks","Fumigation"
-                ]
+            headers = ["S.No", "Date & Time Of Arrival", "Un-Loading Start Date & Time", "Un-Loading End Date & Time",
+                       "Transporter", "Truck Number", "Consigner", "Consignee",
+                       "Docs Received", "HAWB", "Destination", "Invoice Number", "PO Number",
+                       "Invoice Qty", "Invoice Weight (kg)", "Checkin Weight (kg)", "UOM", "Length",
+                       "Width", "Height", "Dims Qty",
+                       "Invoice Value", "Invoice Currency", "Invoice (INR)", "E-Way Bill#", "E-Way Bill Validity",
+                       "Fumigation Status", "Branch", "Storage Days", "Job Number", "Stock Number", "Remarks",
+                       "Fumigation"
+                       ]
         elif "EIPL" in customer_name_str:
-            headers = ["S:NO", "DATE & TIME OF ARRIVAL","DATE & MAIL RECEIVED","UNLODING START DATE & TIME", "UNLODING END DATE & TIME","TRANSPORTERS", "TRUCK NUM","SHIPPER NAME","CONSIGNEE",
-                "DOCS RECEIVED","CUSTOMER SERVICE NAME","CHA","HAWB", "DESTINATION", "INVOICE NUM", "CASE NO",
-                "TOTAL NO OF PCS", "INVOICE WEIGHT(kg)", "ACTUAL WEIGHT(kg)","L CMS",
-                "B CMS", "H CMS", "Carton in DIM","VOLUME WEIGHT","CBM",
-                "INVOICE VALUE", "CURRENCY TYPE", "VALUE IN INR", "E-WAY BILL NO", "VALID TILL",
-                "FUMIGATION STATUS", "LOCATION", "DAYS IN WAREHOUSE","Job Number", "Stock Number", "REMARKS"]
+            headers = ["S:NO", "DATE & TIME OF ARRIVAL", "DATE & MAIL RECEIVED", "UNLODING START DATE & TIME",
+                       "UNLODING END DATE & TIME", "TRANSPORTERS", "TRUCK NUM", "SHIPPER NAME", "CONSIGNEE",
+                       "DOCS RECEIVED", "CUSTOMER SERVICE NAME", "CHA", "HAWB", "DESTINATION", "INVOICE NUM", "CASE NO",
+                       "TOTAL NO OF PCS", "INVOICE WEIGHT(kg)", "ACTUAL WEIGHT(kg)", "L CMS",
+                       "B CMS", "H CMS", "Carton in DIM", "VOLUME WEIGHT", "CBM",
+                       "INVOICE VALUE", "CURRENCY TYPE", "VALUE IN INR", "E-WAY BILL NO", "VALID TILL",
+                       "FUMIGATION STATUS", "LOCATION", "DAYS IN WAREHOUSE", "Job Number", "Stock Number", "REMARKS"]
         elif "DBS" in customer_name_str:
-            headers = ["S:NO", "DATE OF ARRIVAL", "UNLODING START DATE & TIME", "UNLODING END DATE & TIME","TRUCK NUM","SHIPPER NAME",
-                "DESTINATION","VALUE IN","INVOICE VALUE","ORDER NO", "INVOICE NUM","INVOICE WEIGHT",
-                "TOTAL NO OF PCS", "TOTAL WEIGHT", "L CMS",
-                "B CMS", "H CMS", "Carton in DIM","VOLUME WEIGHT","DOCS RECD","LOCATION","DAYS IN WAREHOUSE",
-                "E-WAY BILL NO", "E-WAY BILL VALID DATE","Job Number", "Stock Number", "REMARKS"]
+            headers = ["S:NO", "DATE OF ARRIVAL", "UNLODING START DATE & TIME", "UNLODING END DATE & TIME", "TRUCK NUM",
+                       "SHIPPER NAME",
+                       "DESTINATION", "VALUE IN", "INVOICE VALUE", "ORDER NO", "INVOICE NUM", "INVOICE WEIGHT",
+                       "TOTAL NO OF PCS", "TOTAL WEIGHT", "L CMS",
+                       "B CMS", "H CMS", "Carton in DIM", "VOLUME WEIGHT", "DOCS RECD", "LOCATION", "DAYS IN WAREHOUSE",
+                       "E-WAY BILL NO", "E-WAY BILL VALID DATE", "Job Number", "Stock Number", "REMARKS"]
 
-        elif  "JEENA" in customer_name_str:
-            headers = ["S:NO", "DATE", "Dock Intime at unloading bay", "Dock Outime from unloading bay", "TRUCK NUM", "SHIPPER NAME", "CONSIGNEE", "DESTINATION",
-                "VALUE IN","Invoice Value", "Invoice Number", "INVOICE WEIGHT", "Total No of Cartons",
-                "Gross Weight","L CMS",
-                "B CMS", "H CMS", "Carton in DIM", "Volume weight", "LOCATION", "Documents received with goods",
-                "Job Number", "Stock Number", "REMARKS"]
+        elif "JEENA" in customer_name_str:
+            headers = ["S:NO", "DATE", "Dock Intime at unloading bay", "Dock Outime from unloading bay", "TRUCK NUM",
+                       "SHIPPER NAME", "CONSIGNEE", "DESTINATION",
+                       "VALUE IN", "Invoice Value", "Invoice Number", "INVOICE WEIGHT", "Total No of Cartons",
+                       "Gross Weight", "L CMS",
+                       "B CMS", "H CMS", "Carton in DIM", "Volume weight", "LOCATION", "Documents received with goods",
+                       "Job Number", "Stock Number", "REMARKS"]
         elif "MAERSK" in customer_name_str:
-            headers = ["S:NO","IN DATE", "Dock Intime at unloading bay",
-                       "Dock Outime from unloading bay", "TRUCK NUM", "SHIPPER NAME", "Invoice Number", "PO NO","DESTINATION","Total No of Cartons",
-                       "QTY AS PER INV","CBM",
+            headers = ["S:NO", "IN DATE", "Dock Intime at unloading bay",
+                       "Dock Outime from unloading bay", "TRUCK NUM", "SHIPPER NAME", "Invoice Number", "PO NO",
+                       "DESTINATION", "Total No of Cartons",
+                       "QTY AS PER INV", "CBM",
                        "INVOICE WEIGHT", "GROSS WEIGHT", "L CMS",
-                       "B CMS", "H CMS", "Cartons", "Volume weight", "LOCATION","DOCS RECEIVED WITH GOODS",
+                       "B CMS", "H CMS", "Cartons", "Volume weight", "LOCATION", "DOCS RECEIVED WITH GOODS",
                        "OTL NO",
                        "Job Number", "Stock Number", "REMARKS"]
         elif "DSV" in customer_name_str:
-            headers = ["S:NO","DATE","Dock Intime at unloading bay","Dock Outime from unloading bay","TRUCK NUM","SHIPPER NAME","CONSIGNEE","DESTINATION",
-                "VALUE IN","VALUE","Invoice Number","PO NUMBER/BATCH NO","INVOICE WEIGHT","Total No of Cartons",
-                "WH WEIGHT","L CMS",
-                "B CMS", "H CMS", "Cartons","Volume weight","LOCATION","Documents received with goods","E-Way Bill", "E-Way Bill Validity",
-                "Job Number", "Stock Number", "REMARKS"]
+            headers = ["S:NO", "DATE", "Dock Intime at unloading bay", "Dock Outime from unloading bay", "TRUCK NUM",
+                       "SHIPPER NAME", "CONSIGNEE", "DESTINATION",
+                       "VALUE IN", "VALUE", "Invoice Number", "PO NUMBER/BATCH NO", "INVOICE WEIGHT",
+                       "Total No of Cartons",
+                       "WH WEIGHT", "L CMS",
+                       "B CMS", "H CMS", "Cartons", "Volume weight", "LOCATION", "Documents received with goods",
+                       "E-Way Bill", "E-Way Bill Validity",
+                       "Job Number", "Stock Number", "REMARKS"]
         elif "GEODIS(H&M)" in customer_name_str:
             headers = [
                 "Ageing", "SL NO", "Origin", "No of ctns", "No of Pcs", "Supplier",
@@ -354,8 +368,11 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
             ]
         elif "DAMCO" in customer_name_str:
             headers = [
-                "S.No","STORAGE > 7 Days in BVM","DATE","Truck reporting at Warehouse (Time)","Truck into unloading bay","Dock outtime from unloading bay","TRUCK NO","Shipper","Invoice Number",
-                "PO NO","SO NUMBER","DESTINATION","Total No of Cartons","QTY AS PER INV","CBM","INVOICE WEIGHT","WH WEIGHT","L cms","W cms","H cms","Cartons","Volume weight","Location","Carton No.","DOCS RECEIVED WITH GOODS","Cargo Condition","OTL NO","REMARKS","Warehouse Job Number",
+                "S.No", "STORAGE > 7 Days in BVM", "DATE", "Truck reporting at Warehouse (Time)",
+                "Truck into unloading bay", "Dock outtime from unloading bay", "TRUCK NO", "Shipper", "Invoice Number",
+                "PO NO", "SO NUMBER", "DESTINATION", "Total No of Cartons", "QTY AS PER INV", "CBM", "INVOICE WEIGHT",
+                "WH WEIGHT", "L cms", "W cms", "H cms", "Cartons", "Volume weight", "Location", "Carton No.",
+                "DOCS RECEIVED WITH GOODS", "Cargo Condition", "OTL NO", "REMARKS", "Warehouse Job Number",
             ]
 
         else:
@@ -386,7 +403,8 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
         if stock_values is not None:
             stock_values = stock_values.filter(
                 wh_check_in_out="1"
-            ).order_by('-wh_gate_injob_no_id__gatein_arrival_date', 'wh_gate_injob_no_id__gatein_invoice', 'wh_job_no', 'id')
+            ).order_by('-wh_gate_injob_no_id__gatein_arrival_date', 'wh_gate_injob_no_id__gatein_invoice', 'wh_job_no',
+                       'id')
 
             # 👇 ADD HERE
             print("Total stock rows:", stock_values.count())
@@ -395,6 +413,12 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
             seen_jobs = set()
             row_index = 0
 
+            job_chk_qty = {}
+            job_last_id = {}
+            for _sv in stock_values:
+                _jn = _sv.wh_job_no
+                job_chk_qty[_jn] = job_chk_qty.get(_jn, 0.0) + float(_sv.wh_goods_pieces or 0)
+                job_last_id[_jn] = _sv.id
             for stock_value in stock_values:
 
                 # Determine if this customer requires job-level grouping
@@ -408,7 +432,25 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                 i = row_index
                 row_index += 1
 
+                _inv_q = float(getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', 0) or 0)
+                _chk_q = job_chk_qty.get(stock_value.wh_job_no, 0.0)
+                _is_last_job_row = (stock_value.id == job_last_id.get(stock_value.wh_job_no))
+                if _is_last_job_row and _inv_q > 0 and _chk_q < _inv_q:
+                    qty_remark = f"{int(_inv_q - _chk_q)} BOX RECEIVED SHORTAGE"
+                elif _is_last_job_row and _inv_q > 0 and _chk_q > _inv_q:
+                    qty_remark = f"{int(_chk_q - _inv_q)} BOX RECEIVED EXCESS"
+                else:
+                    _c = str(stock_value.wh_comments or '')
+                    if _inv_q > 0 and _chk_q == _inv_q and (
+                            'BOX RECEIVED SHORTAGE' in _c.upper() or 'BOX RECEIVED EXCESS' in _c.upper()):
+                        qty_remark = ''
+                    else:
+                        qty_remark = stock_value.wh_comments
                 if "DHL" in customer_name_str:
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
+                    eipl_total_pcs = getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0
+                    eipl_inv_wt = getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0
                     damage_report = DamagereportInfo.objects.filter(dam_wh_job_num=stock_value.wh_job_no).first()
 
                     remarks = damage_report.dam_comments if damage_report else ""
@@ -418,17 +460,22 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_arrival_date),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_start_time),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_end_time),
-                        (getattr(stock_value.wh_gate_injob_no_id, "gatein_transporter", "") if getattr(stock_value.wh_gate_injob_no_id, "gatein_transporter", "") not in (None, '', 'None') else (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_transporter_name if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else "")),
-                        (getattr(stock_value.wh_gate_injob_no_id, "gatein_truck_number", "") if getattr(stock_value.wh_gate_injob_no_id, "gatein_truck_number", "") not in (None, '', 'None') else (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_truck_number if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else "")),
-                        (stock_value.wh_consigner if stock_value.wh_consigner not in (None, '', 'None') else getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', '')),
-                        (stock_value.wh_consignee if stock_value.wh_consignee not in (None, '', 'None') else getattr(stock_value.wh_lb_job_no_id, 'lb_consignee', '')),
+                        (getattr(stock_value.wh_gate_injob_no_id, "gatein_transporter", "") if getattr(
+                            stock_value.wh_gate_injob_no_id, "gatein_transporter", "") not in (None, '', 'None') else (
+                            stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_transporter_name if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else "")),
+                        (getattr(stock_value.wh_gate_injob_no_id, "gatein_truck_number", "") if getattr(
+                            stock_value.wh_gate_injob_no_id, "gatein_truck_number", "") not in (None, '', 'None') else (
+                            stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_truck_number if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else "")),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_consignee', ''),
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_packing_list', '')),
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_hawb', '') or getattr(stock_value.wh_lb_job_no_id, 'lb_hawb', ''),
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_destination', '') or getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_invoice', '') or getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
-                        stock_value.wh_po_num,
-                        stock_value.wh_total_qty,
-                        stock_value.wh_invoice_weight_unit,
+                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_hawb', '') or getattr(
+                            stock_value.wh_lb_job_no_id, 'lb_hawb', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
+                        eipl_total_pcs,
+                        eipl_inv_wt,
                         stock_value.wh_gross_weight,
                         str(stock_value.wh_uom),
                         stock_value.wh_goods_length,
@@ -438,26 +485,35 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         stock_value.wh_invoice_value,
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_stock_invoice_currency', '')),
                         stock_value.wh_invoice_amount_inr,
-                        getattr(stock_value.wh_lb_job_no_id, 'lb_eway_bill', '') or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
-                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
+                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
+                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(
+                            stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
                         str(stock_value.wh_fumigation_process or 'None'),
                         str(stock_value.wh_branch),
                         stock_value.wh_storage_time,
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                         str(getattr(stock_value.wh_fumigation_action, 'action_taken_by', '') or 'None')
 
                     ]
                 elif "EIPL" in customer_name_str:
+                    is_first_eipl_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
+                    eipl_total_pcs = getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg',
+                                             '') if is_first_eipl_row else 0
+                    eipl_inv_wt = getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_eipl_row else 0
                     row = [
                         i + 1,
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_arrival_date),
-                        (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_mail_recd_date.strftime('%Y-%m-%d') if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n and stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_mail_recd_date else ''),
+                        (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_mail_recd_date.strftime(
+                            '%Y-%m-%d') if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n and stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_mail_recd_date else ''),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_start_time),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_end_time),
-                        (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_transporter_name if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ""),
-                        (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_truck_number if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ""),
+                        (
+                            stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_transporter_name if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ""),
+                        (
+                            stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_truck_number if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ""),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_consignee', ''),
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_packing_list', '')),
@@ -466,9 +522,9 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         getattr(stock_value.wh_lb_job_no_id, 'lb_hawb', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
-                        stock_value.wh_po_num,
-                        stock_value.wh_total_qty,
-                        stock_value.wh_invoice_weight_unit,
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
+                        eipl_total_pcs,
+                        eipl_inv_wt,
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -479,31 +535,34 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         stock_value.wh_invoice_value,
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_stock_invoice_currency', '')),
                         stock_value.wh_invoice_amount_inr,
-                        getattr(stock_value.wh_lb_job_no_id, 'lb_eway_bill', '') or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
-                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
+                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
+                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(
+                            stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
                         str(stock_value.wh_fumigation_process or 'None'),
                         str(stock_value.wh_branch),
                         stock_value.wh_storage_time,
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
 
                 elif "DBS" in customer_name_str:
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
                     row = [
                         i + 1,
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_arrival_date),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_start_time),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_end_time),
                         getattr(stock_value.wh_gate_injob_no_id, "gatein_truck_number", ""),
-                        stock_value.wh_consigner,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_destination', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
                         stock_value.wh_invoice_amount_inr,
                         stock_value.wh_invoice_value,
-                        stock_value.wh_po_num,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_invoice', ''),
-                        stock_value.wh_invoice_weight_unit,
-                        stock_value.wh_total_qty,
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -513,11 +572,12 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_packing_list', '')),
                         str(stock_value.wh_branch),
                         stock_value.wh_storage_time,
-                        getattr(stock_value.wh_lb_job_no_id, 'lb_eway_bill', '') or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
-                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
+                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
+                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(
+                            stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
 
                     ]
                 elif "JEENA" in customer_name_str:
@@ -527,14 +587,14 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_start_time),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_end_time),
                         getattr(stock_value.wh_gate_injob_no_id, "gatein_truck_number", ""),
-                        stock_value.wh_consigner,
-                        stock_value.wh_consignee,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_destination', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_consignee', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
                         stock_value.wh_invoice_amount_inr,
                         stock_value.wh_invoice_value,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_invoice', ''),
-                        stock_value.wh_invoice_weight_unit,
-                        stock_value.wh_total_qty,
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -545,24 +605,26 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_packing_list', '')),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
 
                 elif "MAERSK" in customer_name_str:
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
                     row = [
                         i + 1,
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_arrival_date),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_start_time),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_end_time),
                         getattr(stock_value.wh_gate_injob_no_id, "gatein_truck_number", ""),
-                        stock_value.wh_consigner,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_invoice', ''),
-                        stock_value.wh_po_num,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_destination', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
                         stock_value.wh_goods_pieces,
-                        stock_value.wh_total_qty,
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_cbm,
-                        stock_value.wh_invoice_weight_unit,
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -574,25 +636,27 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         getattr(stock_value.wh_gate_injob_no_id, 'gatein_otl', ''),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
 
                 elif "DSV" in customer_name_str:
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
                     row = [
                         i + 1,
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_arrival_date),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_start_time),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_end_time),
                         getattr(stock_value.wh_gate_injob_no_id, "gatein_truck_number", ""),
-                        stock_value.wh_consigner,
-                        stock_value.wh_consignee,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_destination', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_consignee', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
                         stock_value.wh_invoice_value,
                         stock_value.wh_invoice_amount_inr,
-                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_invoice', ''),
-                        stock_value.wh_po_num,
-                        stock_value.wh_invoice_weight_unit,
-                        stock_value.wh_total_qty,
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -601,11 +665,12 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         stock_value.wh_chargeable_weight,
                         str(stock_value.wh_branch),
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_packing_list', '')),
-                        getattr(stock_value.wh_lb_job_no_id, 'lb_eway_bill', '') or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
-                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
+                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
+                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(
+                            stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
                         stock_value.wh_job_no,
                         stock_value.wh_qr_rand_num,
-                        stock_value.wh_comments,
+                        qty_remark,
                     ]
                 elif "GEODIS(H&M)" in customer_name_str:
 
@@ -618,13 +683,13 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                     )
 
                     dimensions = []
-                    
+
                     # Aggregation variables
                     total_ctns = 0
                     total_invoice_wt = 0
                     total_wh_wt = 0
                     total_inv_value_inr = 0
-                    
+
                     highest_vol = -1
                     best_pkg = stock_value
 
@@ -640,13 +705,13 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                             dim_string = f"({l}*{w}*{h})={int(pcs)}"
                             if dim_string not in dimensions:
                                 dimensions.append(dim_string)
-                                
+
                         # Aggregate sums
                         total_ctns += pcs
                         total_invoice_wt += (pkg.wh_invoice_weight_unit or 0.0)
                         total_wh_wt += (pkg.wh_gross_weight or 0.0)
                         total_inv_value_inr += (pkg.wh_invoice_amount_inr or 0.0)
-                        
+
                         # Find highest dimension set
                         current_vol = l * w * h
                         if current_vol > highest_vol:
@@ -688,22 +753,22 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                     row = [
                         stock_value.wh_storage_time,
                         i + 1,
-                        getattr(gate, "gatein_destination", ""),
+                        getattr(lb, "lb_destination", ""),
                         total_ctns,  # Aggregated
                         getattr(gate, "gatein_no_of_pcs", ""),
-                        stock_value.wh_consigner,
+                        getattr(lb, "lb_shipper", ""),
                         format_dt_excel(gate.gatein_arrival_date),
                         stock_value.wh_job_no,
-                        getattr(gate, "gatein_invoice", ""),
+                        getattr(lb, "lb_invoice", ""),
                         format_dt_excel(getattr(lb, "lb_invoice_date", None)),
-                        stock_value.wh_po_num,
+                        getattr(lb, "lb_po_num", ""),
                         getattr(gate, "gatein_HSC", ""),
                         getattr(gate, "gatein_GST", ""),
                         getattr(gate, "gatein_GST_percent", ""),
 
                         total_inv_value_inr,  # Aggregated
-                        total_invoice_wt,     # Aggregated
-                        total_wh_wt,          # Aggregated
+                        getattr(lb, "lb_weight", ""),
+                        total_wh_wt,  # Aggregated
 
                         vol_cell,
                         char_cell,
@@ -716,8 +781,8 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         dim5,
 
                         stock_value.wh_comments,
-                        getattr(lb, "lb_eway_bill", ""),
-                        format_dt_excel(getattr(lb, "lb_validity_date", None)),
+                        getattr(gate, "gatein_eway_bill", ""),
+                        format_dt_excel(getattr(gate, "gatein_eway_validity", None)),
                         getattr(gate, "gatein_truck_number", ""),
                         commodity_str,  # Fixed: commodity name
                         getattr(lb, "lb_packing_list", ""),
@@ -782,15 +847,15 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         format_dt_no_seconds(getattr(gate, 'gatein_unloading_start_time', None)),
                         format_dt_no_seconds(getattr(gate, 'gatein_unloading_end_time', None)),
                         getattr(gate, "gatein_truck_number", ""),
-                        stock_value.wh_consigner,
-                        getattr(gate, "gatein_invoice", ""),
-                        stock_value.wh_po_num,
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
+                        getattr(lb, "lb_invoice", ""),
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
                         getattr(gate, "gatein_so_number", ""),
-                        getattr(gate, "gatein_destination", ""),
+                        getattr(lb, "lb_destination", ""),
                         per_dimension_cartons,  # <-- FIXED: show per-dimension value
                         qty_as_per_inv,
                         cbm_calc,
-                        stock_value.wh_invoice_weight_unit,
+                        (getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0),
                         stock_value.wh_gross_weight,
                         stock_value.wh_goods_length,
                         stock_value.wh_goods_width,
@@ -807,6 +872,10 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                     ]
 
                 else:
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
+                    eipl_total_pcs = getattr(stock_value.wh_lb_job_no_id, 'lb_no_of_pkg', '') if is_first_job_row else 0
+                    eipl_inv_wt = getattr(stock_value.wh_lb_job_no_id, 'lb_weight', '') if is_first_job_row else 0
                     damage_report = DamagereportInfo.objects.filter(dam_wh_job_num=stock_value.wh_job_no).first()
                     damage_names = ", ".join(
                         damage_report.dam_damages1.values_list('damage_name', flat=True)) if damage_report else ""
@@ -823,17 +892,19 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_arrival_date),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_start_time),
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_unloading_end_time),
-                        (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_transporter_name if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ''),
-                        (stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_truck_number if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ''),
+                        (
+                            stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_transporter_name if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ''),
+                        (
+                            stock_value.wh_gate_injob_no_id.gatein_truck_number_n.pregatein_truck_number if stock_value.wh_gate_injob_no_id and stock_value.wh_gate_injob_no_id.gatein_truck_number_n else ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_shipper', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_consignee', ''),
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_packing_list', '')),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_hawb', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_destination', ''),
                         getattr(stock_value.wh_lb_job_no_id, 'lb_invoice', ''),
-                        stock_value.wh_po_num,
-                        stock_value.wh_total_qty,
-                        stock_value.wh_invoice_weight_unit,
+                        getattr(stock_value.wh_lb_job_no_id, 'lb_po_num', ''),
+                        eipl_total_pcs,
+                        eipl_inv_wt,
                         stock_value.wh_gross_weight,
                         str(stock_value.wh_uom),
                         stock_value.wh_goods_length,
@@ -846,8 +917,9 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         stock_value.wh_invoice_value,
                         str(getattr(stock_value.wh_lb_job_no_id, 'lb_stock_invoice_currency', '')),
                         stock_value.wh_invoice_amount_inr,
-                        getattr(stock_value.wh_lb_job_no_id, 'lb_eway_bill', '') or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
-                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
+                        getattr(stock_value.wh_gate_injob_no_id, 'gatein_eway_bill', ''),
+                        str(getattr(stock_value.wh_lb_job_no_id, 'lb_validity_date', "") or getattr(
+                            stock_value.wh_gate_injob_no_id, 'gatein_eway_validity', "") or ""),
                         str(stock_value.wh_fumigation_process or 'None'),
                         "Stock on Hand" if str(stock_value.wh_check_in_out) == "Checked-In" else "Checked-In",
                         str(stock_value.wh_branch),
@@ -889,8 +961,6 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                     pass
             ws.column_dimensions[column].width = max(max_length + 4, 20)
 
-
-
         excel_file = BytesIO()
         wb.save(excel_file)
         excel_file.seek(0)
@@ -905,7 +975,8 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
         message = message.replace('\n', '<br>')
         if pre_gatein_id is None:
             pre_gatein_id = request.session.get('ses_pre_gatein_id')
-        send_department_email('warehouse', subject, message, recipient_list, attachment, attachment_type, file_name, cc_list=cc_list)
+        send_department_email('warehouse', subject, message, recipient_list, attachment, attachment_type, file_name,
+                              cc_list=cc_list)
         messages.success(request, "E-mail sent successfully")
         return redirect(request.META['HTTP_REFERER'])
 

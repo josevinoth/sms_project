@@ -41,6 +41,24 @@ def _available_qty_for_stock_entry(stock_entry):
 
 
 
+def _create_retrieval_stock_entry(stock_purchase_obj, ref_no, description, qty, user_id):
+    conv_factor = float(stock_purchase_obj.sm_conversion_factor or 1.0) or 1.0
+    StockMaintenance.objects.create(
+        sm_stock_type_id=2,  # Retrieval
+        sm_invoice_date=datetime.now().date(),
+        sm_invoice_no=ref_no,
+        sm_description=description,
+        sm_partcode=stock_purchase_obj.sm_partcode,
+        sm_count=float(qty),
+        sm_uom=stock_purchase_obj.sm_uom,
+        sm_purchase_uom=stock_purchase_obj.sm_purchase_uom or stock_purchase_obj.sm_uom,
+        sm_conversion_factor=conv_factor,
+        sm_purchase_qty=round(float(qty) / conv_factor, 4),
+        sm_per_unit_cost=stock_purchase_obj.sm_per_unit_cost,
+        sm_updated_by_id=user_id,
+    )
+
+
 @login_required(login_url='login_page')
 def pk_retrival_add(request, retrival_id='0'):
     first_name = request.session.get('first_name')
@@ -58,6 +76,8 @@ def pk_retrival_add(request, retrival_id='0'):
         else:
             retrival = PkcostingInfo.objects.get(pk=primary_id)
             form = PkretrivalForm(instance=retrival)
+            if retrival.ct_part_code and retrival.ct_part_code.pc_stock_description_id:
+                form.initial['ct_stock_description'] = retrival.ct_part_code.pc_stock_description_id
             
             total_req_qty = 0.0
             for r_id in retrival_ids:
@@ -132,16 +152,12 @@ def pk_retrival_add(request, retrival_id='0'):
                                 
                                 if not StockMaintenance.objects.filter(sm_stock_type_id=2, sm_invoice_no=ref_no, sm_description__endswith=desc_suffix).exists():
                                     try:
-                                        actual_qty = float(requested_qty)
-                                        StockMaintenance.objects.create(
-                                            sm_stock_type_id=2, # Retrieval
-                                            sm_invoice_date=datetime.now().date(),
-                                            sm_invoice_no=ref_no,
-                                            sm_description=f"Retrieved for Assessment {updated_primary.ct_assessment_num.na_assessment_num if updated_primary.ct_assessment_num else 'N/A'} {desc_suffix}",
-                                            sm_partcode=stock_purchase_obj.sm_partcode,
-                                            sm_count=actual_qty,
-                                            sm_uom=stock_purchase_obj.sm_uom,
-                                            sm_updated_by_id=user_id
+                                        _create_retrieval_stock_entry(
+                                            stock_purchase_obj,
+                                            ref_no,
+                                            f"Retrieved for Assessment {updated_primary.ct_assessment_num.na_assessment_num if updated_primary.ct_assessment_num else 'N/A'} {desc_suffix}",
+                                            requested_qty,
+                                            user_id,
                                         )
                                         messages.success(request, 'Stock Successfully Retrieved & Supplied for all grouped items.')
                                     except Exception as e:
@@ -246,7 +262,13 @@ def pk_retrival_multi_update(request):
             if not retrival_id or not selections:
                 return JsonResponse({'success': False, 'message': 'Missing data'})
 
-            original_retrival = PkcostingInfo.objects.get(pk=retrival_id)
+            raw_ids = [int(x.strip()) for x in str(retrival_id).split(',') if x.strip().isdigit()]
+            if not raw_ids:
+                return JsonResponse({'success': False, 'message': 'Invalid retrival_id'})
+            original_retrival = PkcostingInfo.objects.get(pk=raw_ids[0])
+            extra_retrival_ids = raw_ids[1:]
+            if extra_retrival_ids:
+                PkcostingInfo.objects.filter(id__in=extra_retrival_ids).update(ct_stock_status_id=2)
             total_remaining_req = float(original_retrival.ct_quantity_req or 0) * float(original_retrival.ct_na_quantity or 1)
 
             # 1. STRICT BACKEND VALIDATION: Prevent negative stock
@@ -302,15 +324,12 @@ def pk_retrival_multi_update(request):
 
                 # Deduct stock (create Type 2)
                 if not StockMaintenance.objects.filter(sm_stock_type_id=2, sm_invoice_no=ref_no, sm_description__endswith=f"(Costing ID: {ret_obj.id})").exists():
-                    StockMaintenance.objects.create(
-                        sm_stock_type_id=2, # Retrieval
-                        sm_invoice_date=datetime.now().date(),
-                        sm_invoice_no=ref_no, 
-                        sm_description=f"Retrieved for Assessment {ret_obj.ct_assessment_num.na_assessment_num if ret_obj.ct_assessment_num else 'N/A'} (Costing ID: {ret_obj.id})",
-                        sm_partcode=stock_purchase_obj.sm_partcode,
-                        sm_count=qty,
-                        sm_uom=stock_purchase_obj.sm_uom,
-                        sm_updated_by_id=user_id
+                    _create_retrieval_stock_entry(
+                        stock_purchase_obj,
+                        ref_no,
+                        f"Retrieved for Assessment {ret_obj.ct_assessment_num.na_assessment_num if ret_obj.ct_assessment_num else 'N/A'} (Costing ID: {ret_obj.id})",
+                        qty,
+                        user_id,
                     )
 
             return JsonResponse({'success': True, 'message': 'Successfully processed multiple retrievals.'})

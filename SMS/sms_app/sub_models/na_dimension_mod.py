@@ -41,6 +41,7 @@ class Nadimension(models.Model):
     nad_vechicle_type = models.ForeignKey(VehicletypeInfo, on_delete=models.CASCADE, blank=True, null=True,default=None)
     nad_master_item = models.ForeignKey(CustomerBoxItemMaster, on_delete=models.SET_NULL, blank=True, null=True, default=None)
     nad_customer_part_code = models.CharField(max_length=120, blank=True, null=True, default='')
+    nad_bom_rule = models.ForeignKey('sms_app.PkBomRuleMaster', on_delete=models.SET_NULL, blank=True, null=True, default=None)
 
     class Meta:
         ordering = ["nad_assess_num"]

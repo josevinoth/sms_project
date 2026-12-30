@@ -77,7 +77,7 @@
     <div class="table-responsive">
         <table id="enquirynote_list" class="table modern-table text-center" style="width: 100%;">
             <thead>
-            <tr>
+            <tr {% if data.is_cancelled %}class="cancelled-row" style="opacity: 0.65; background-color: rgba(239, 68, 68, 0.04);"{% endif %}>
                 <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="ID"></th>
                 <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="Created On"></th>
                 <th></th>
@@ -93,7 +93,7 @@
                 <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="Updated By"></th>
                 <th><input type="text" class="form-control filter-input-modern filter-input" placeholder="Status"></th>
             </tr>
-            <tr>
+            <tr {% if data.is_cancelled %}class="cancelled-row" style="opacity: 0.65; background-color: rgba(239, 68, 68, 0.04);"{% endif %}>
                 <th>ID</th>
                 <th>Created On</th>
                 <th class="text-center">Edit</th>
@@ -112,14 +112,14 @@
             </thead>
         <tbody>
         {% for data in enquiry_data %}
-        <tr>
+        <tr {% if data.is_cancelled %}class="cancelled-row" style="opacity: 0.65; background-color: rgba(239, 68, 68, 0.04);"{% endif %}>
             <td class="font-weight-bold">{{ data.enquiry.id }}</td>
             <td>
                 {{ data.enquiry.en_created_at|date:"d-m-Y"|default:data.enquiry.en_created_at }}<br>
                 <span class="small text-muted font-weight-bold">{{ data.enquiry.en_created_at|date:"h:i A" }}</span>
             </td>
             <td class="text-center">
-                {% if "Cancel" in data.enquiry.en_status.status_name or "Cancel" in data.enquiry.en_status|stringformat:"s" %}
+                {% if not is_admin_or_superuser and data.is_cancelled %}
                 <button class="btn-modern btn-submit py-1 px-3" disabled style="font-size: 0.8rem; border-radius: 8px; opacity: 0.5; cursor: not-allowed;" title="Editing disabled for cancelled status">
                     <i class="far fa-edit"></i>
                 </button>
@@ -138,7 +138,9 @@
             <!-- Vehicle Number -->
             <td>
                 {% if data.enquiry.id %}
-                {% if not data.limit_reached %}
+                {% if data.is_cancelled %}
+                <span class="badge badge-danger p-2 mb-1 d-inline-block" style="font-size: 0.78rem;"><i class="fas fa-ban"></i> Cancelled</span><br>
+                {% elif not data.limit_reached %}
                 <a class="badge p-2 mb-1 d-inline-block" href="{% url 'vehicle_allotment_update_enquiry' data.enquiry.id 'none' %}" style="border: 1px dashed #64748b; background: transparent; color: #475569; font-weight: 600; text-decoration: none; font-size: 0.8rem; transition: all 0.2s;" onmouseover="this.style.borderColor='#2563eb'; this.style.color='#2563eb';" onmouseout="this.style.borderColor='#64748b'; this.style.color='#475569';">
                     <i class="fas fa-plus-circle"></i> Add New
                 </a><br>
@@ -149,10 +151,16 @@
                 {% if data.vehicles %}
                 {% for vehicle in data.vehicles %}
                 <div class="d-inline-flex align-items-center mb-1">
-                    <a class="badge p-2 d-inline-block" href="{% url 'vehicle_allotment_update' vehicle.id %}" style="text-decoration: none; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; font-size: 0.8rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                        <i class="fas fa-truck text-info"></i> {{ vehicle.number }}
+                    {% if data.is_cancelled %}
+                    <span class="badge p-2 d-inline-block" style="opacity: 0.6; cursor: not-allowed; {% if vehicle.status_id == 4 %}background: rgba(239, 68, 68, 0.12); border: 1px solid #ef4444; color: #dc2626;{% else %}background: #1e293b; border: 1px solid #334155; color: #e2e8f0;{% endif %} font-size: 0.8rem;" title="Disabled for cancelled indent">
+                        <i class="fas fa-truck {% if vehicle.status_id == 4 %}text-danger{% else %}text-info{% endif %}"></i> {{ vehicle.number }}
+                    </span>
+                    {% else %}
+                    <a class="badge p-2 d-inline-block" href="{% url 'vehicle_allotment_update' vehicle.id %}" style="text-decoration: none; {% if vehicle.status_id == 4 %}background: rgba(239, 68, 68, 0.12); border: 1px solid #ef4444; color: #dc2626;{% else %}background: #1e293b; border: 1px solid #334155; color: #e2e8f0;{% endif %} font-size: 0.8rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                        <i class="fas fa-truck {% if vehicle.status_id == 4 %}text-danger{% else %}text-info{% endif %}"></i> {{ vehicle.number }}
                     </a>
-                    {% if vehicle.raw_number and vehicle.raw_number != 'None' %}
+                    {% endif %}
+                    {% if vehicle.raw_number and vehicle.raw_number != 'None' and not data.is_cancelled %}
                         {% if vehicle.trip_status == 'closed' %}
                             <a href="{% url 'track_vehicle_position' %}?vehicle={{ vehicle.raw_number }}{% if vehicle.trip_id %}&trip_id={{ vehicle.trip_id }}{% endif %}" target="_blank" class="badge py-1 px-2 ml-1" style="text-decoration: none; font-size: 0.72rem; background: rgba(99, 102, 241, 0.18); border: 1px solid #6366f1; color: #818cf8; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;" title="Review Closed Trip History">
                                 <i class="fas fa-history"></i> Review
@@ -175,7 +183,9 @@
 
             <!-- Trips -->
             <td style="min-width:280px; width:280px; white-space:normal; word-break:break-word;">
-                {% if data.consignments and data.consignments|length > 0 %}
+                {% if data.is_cancelled %}
+                    <span class="badge badge-danger p-2 mb-2 d-inline-block" style="font-size: 0.78rem;"><i class="fas fa-ban"></i> Cancelled</span><br>
+                {% elif data.consignments and data.consignments|length > 0 %}
                     <a class="badge p-2 mb-2 d-inline-block" href="{% url 'tripdetail_enquiry' data.enquiry.id 'none' %}" style="border: 1px dashed #64748b; background: transparent; color: #475569; font-weight: 600; text-decoration: none; font-size: 0.8rem; transition: all 0.2s;" onmouseover="this.style.borderColor='#2563eb'; this.style.color='#2563eb';" onmouseout="this.style.borderColor='#64748b'; this.style.color='#475569';">
                         <i class="fas fa-plus-circle"></i> Add New
                     </a><br>
@@ -186,7 +196,11 @@
                 <div>
                     {% if data.trips and data.trips|length > 0 %}
                         {% for trip_cons,trip_num, trip_status, trip_status_id, display_veh_num, is_invoiced in data.trips %}
-                            {% if "Empty" in trip_cons or "Business" in trip_cons %}
+                            {% if data.is_cancelled %}
+                            <span class="badge p-2 mb-2 d-inline-block" style="opacity: 0.6; cursor: not-allowed; {% if 'Empty' in trip_cons or 'Business' in trip_cons %}background: rgba(139, 92, 246, 0.1); border: 1px solid #8b5cf6; color: #7c3aed;{% else %}background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; color: #059669;{% endif %} font-weight: 600; font-size: 0.8rem;" title="Disabled for cancelled indent">
+                                <i class="fas fa-route"></i> {{ display_veh_num }} <span class="small" style="opacity: 0.8;">({{ trip_cons }})</span>
+                            </span>
+                            {% elif "Empty" in trip_cons or "Business" in trip_cons %}
                             <a class="badge p-2 mb-2 d-inline-block" href="{% url 'tripdetail_enquiry' data.enquiry.id trip_num %}" style="text-decoration: none; background: rgba(139, 92, 246, 0.1); border: 1px solid #8b5cf6; color: #7c3aed; font-weight: 600; font-size: 0.8rem;">
                                 <i class="fas fa-route"></i> {{ display_veh_num }} <span class="small" style="opacity: 0.8;">({{ trip_cons }})</span>
                             </a>
@@ -208,7 +222,7 @@
                     {% for trip_cons,trip_num,trip_status,trip_status_id, display_veh_num, is_invoiced in data.trips %}
                         {% if is_invoiced %}
                         <span class="badge p-2 mb-1" style="font-size: 0.8rem; background: rgba(20, 184, 166, 0.15); border: 1px solid #14b8a6; color: #0d9488; font-weight: 600;"><i class="fas fa-file-invoice"></i> Invoice Completed <span class="small" style="opacity: 0.8;">({{ display_veh_num }} - {{ trip_cons }})</span></span><br>
-                        {% elif trip_status_id == 1 or trip_status_id == 5 or trip_status_id == 8 %}
+                        {% elif data.is_cancelled or trip_status_id == 1 or trip_status_id == 5 or trip_status_id == 8 %}
                         <span class="badge p-2 mb-1" style="font-size: 0.8rem; {% if 'Started' in trip_status %}background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; color: #059669; font-weight: 600;{% elif 'Awaiting' in trip_status %}background: rgba(245, 158, 11, 0.1); border: 1px solid #f59e0b; color: #d97706; font-weight: 600;{% elif 'Closed' in trip_status %}background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #dc2626; font-weight: 600;{% else %}background: #f1f5f9; border: 1px solid #94a3b8; color: #475569; font-weight: 600;{% endif %}"><i class="fas fa-lock"></i> {{ trip_status }} <span class="small" style="opacity: 0.8;">({{ display_veh_num }} - {{ trip_cons }})</span></span><br>
                         {% else %}
                         <a class="badge p-2 mb-1 d-inline-block" href="{% url 'tripclosure_enquiry' data.enquiry.id trip_num %}" style="text-decoration: none; font-size: 0.8rem; {% if 'Started' in trip_status %}background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; color: #059669 !important; font-weight: 600;{% elif 'Awaiting' in trip_status %}background: rgba(245, 158, 11, 0.1); border: 1px solid #f59e0b; color: #d97706 !important; font-weight: 600;{% elif 'Closed' in trip_status %}background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #dc2626 !important; font-weight: 600;{% else %}background: rgba(59, 130, 246, 0.1); border: 1px solid #3b82f6; color: #2563eb !important; font-weight: 600;{% endif %}">

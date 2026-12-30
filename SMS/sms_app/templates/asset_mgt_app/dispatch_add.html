@@ -301,6 +301,7 @@
                         <th>WH JOB NUMBER</th>
                         <th>WH STOCK NUMBER</th>
                         <th>SHIPPER INVOICE</th>
+                        <th>HAWB NO</th>
                         <th>CUSTOMER NAME</th>
                         <th>CONSIGNER</th>
                         <th>CONSIGNEE</th>
@@ -601,6 +602,7 @@ function loadPregateoutDetails() {
                         '<td>' + s.job_no + '</td>' +
                         '<td><strong>' + s.stock_no + '</strong></td>' +
                         '<td>' + (s.invoice_no || '—') + '</td>' +
+                        '<td>' + (s.hawb || '—') + '</td>' +
                         '<td>' + (s.customer_name || '') + '</td>' +
                         '<td>' + (s.consigner || '') + '</td>' +
                         '<td>' + (s.consignee || '') + '</td>' +

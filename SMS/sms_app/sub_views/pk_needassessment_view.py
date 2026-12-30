@@ -389,8 +389,16 @@ def na_dimension_add(request, na_dimension_id=0):
             na_dimensioninfo = Nadimension.objects.get(pk=na_dimension_id)
             form = NadimensionForm(instance=na_dimensioninfo)
 
+        from ..models import PkBomRuleMaster
+        cust_id = assessment_instance.na_customer_name_id if assessment_instance else None
+        bom_rules = PkBomRuleMaster.objects.filter(br_is_active=True).select_related('br_customer').order_by('br_bom_code', 'br_name')
+        if cust_id:
+            from django.db.models import Q
+            bom_rules = bom_rules.filter(Q(br_customer_id=cust_id) | Q(br_customer__isnull=True))
+
         context = {
             'form': form,
+            'bom_rules': bom_rules,
             'first_name': first_name,
             'user_id': user_id,
             'role_id': role_id,
@@ -413,7 +421,8 @@ def na_dimension_add(request, na_dimension_id=0):
                 branch_code = get_branch_code(branch_id)
                 prefix = f"{fy}_{branch_code}_ITM_"
                 na_item_num_next = generate_next_number(Nadimension, 'nad_item', prefix, 6)
-                Nadimension.objects.filter(id=instance.id).update(nad_item=na_item_num_next)
+                bom_rule_id = request.POST.get('nad_bom_rule') or None
+                Nadimension.objects.filter(id=instance.id).update(nad_item=na_item_num_next, nad_bom_rule_id=bom_rule_id)
 
                 # Save/Sync to Customer Box Item Master
                 if request.POST.get('save_to_master') == 'on':
@@ -502,7 +511,9 @@ def na_dimension_add(request, na_dimension_id=0):
             na_dimensioninfo = Nadimension.objects.get(pk=na_dimension_id)
             form = NadimensionForm(request.POST, instance=na_dimensioninfo)
             if form.is_valid():
-                form.save()
+                inst = form.save()
+                bom_rule_id = request.POST.get('nad_bom_rule') or None
+                Nadimension.objects.filter(id=inst.id).update(nad_bom_rule_id=bom_rule_id)
                 messages.success(request, "Record Updated Successfully")
             else:
                 for field, errors in form.errors.items():

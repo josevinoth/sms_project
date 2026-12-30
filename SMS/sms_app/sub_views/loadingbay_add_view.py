@@ -115,6 +115,8 @@ def loadingbay_add(request, loadingbay_id=0):
                 'gatein_so_number': _gi.gatein_so_number if _gi and _gi.gatein_so_number else '',
                 'gatein_no_of_pcs': _gi.gatein_no_of_pcs if _gi and _gi.gatein_no_of_pcs is not None else '',
                 'gatein_customer_name': str(_gi.gatein_customer) if _gi and _gi.gatein_customer else '',
+                'gatein_eway_bill': _gi.gatein_eway_bill if _gi and _gi.gatein_eway_bill else '',
+                'gatein_eway_validity': _gi.gatein_eway_validity.strftime('%Y-%m-%dT%H:%M') if _gi and _gi.gatein_eway_validity else '',
             }
         else:
             print("I am inside get edit loading bay")
@@ -160,6 +162,8 @@ def loadingbay_add(request, loadingbay_id=0):
                 'gatein_so_number': _gi.gatein_so_number if _gi and _gi.gatein_so_number else '',
                 'gatein_no_of_pcs': _gi.gatein_no_of_pcs if _gi and _gi.gatein_no_of_pcs is not None else '',
                 'gatein_customer_name': str(_gi.gatein_customer) if _gi and _gi.gatein_customer else '',
+                'gatein_eway_bill': _gi.gatein_eway_bill if _gi and _gi.gatein_eway_bill else '',
+                'gatein_eway_validity': _gi.gatein_eway_validity.strftime('%Y-%m-%dT%H:%M') if _gi and _gi.gatein_eway_validity else '',
                 'can_add_same_truck_invoice': (
                     bool(_gi and _gi.gatein_truck_number_n_id and (_gi.gatein_invoice_count or 0) > 1 and Gatein_info.objects.filter(gatein_truck_number_n_id=_gi.gatein_truck_number_n_id).count() < (_gi.gatein_invoice_count or 0))
                 ),
@@ -170,15 +174,21 @@ def loadingbay_add(request, loadingbay_id=0):
     else:
         if loadingbay_id == 0:
             print("I am inside post add Loading bay")
-            if wh_job_id and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST):
+            target_job_no = request.POST.get('lb_job_no') or wh_job_id
+            if target_job_no and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST or 'lb_eway_bill' in request.POST or 'lb_eway_validity' in request.POST):
                 gi_updates = {}
                 if 'lb_so_number' in request.POST:
                     gi_updates['gatein_so_number'] = request.POST.get('lb_so_number') or None
                 if 'lb_no_of_pcs' in request.POST:
                     pcs_raw = request.POST.get('lb_no_of_pcs', '').strip()
                     gi_updates['gatein_no_of_pcs'] = int(float(pcs_raw)) if pcs_raw else None
+                if 'lb_eway_bill' in request.POST:
+                    gi_updates['gatein_eway_bill'] = request.POST.get('lb_eway_bill') or None
+                if 'lb_eway_validity' in request.POST:
+                    val_raw = request.POST.get('lb_eway_validity', '').strip()
+                    gi_updates['gatein_eway_validity'] = val_raw or None
                 if gi_updates:
-                    Gatein_info.objects.filter(gatein_job_no=wh_job_id).update(**gi_updates)
+                    Gatein_info.objects.filter(gatein_job_no=target_job_no).update(**gi_updates)
             # Prevent duplicate records: update existing if already present
             job_num = request.POST.get('lb_job_no')
             existing_lb = Loadingbay_Info.objects.filter(lb_job_no=job_num).first()
@@ -235,15 +245,21 @@ def loadingbay_add(request, loadingbay_id=0):
             return redirect(request.META['HTTP_REFERER'])
         else:
             print("I am inside post edit Loading bay")
-            if wh_job_id and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST):
+            target_job_no = request.POST.get('lb_job_no') or wh_job_id
+            if target_job_no and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST or 'lb_eway_bill' in request.POST or 'lb_eway_validity' in request.POST):
                 gi_updates = {}
                 if 'lb_so_number' in request.POST:
                     gi_updates['gatein_so_number'] = request.POST.get('lb_so_number') or None
                 if 'lb_no_of_pcs' in request.POST:
                     pcs_raw = request.POST.get('lb_no_of_pcs', '').strip()
                     gi_updates['gatein_no_of_pcs'] = int(float(pcs_raw)) if pcs_raw else None
+                if 'lb_eway_bill' in request.POST:
+                    gi_updates['gatein_eway_bill'] = request.POST.get('lb_eway_bill') or None
+                if 'lb_eway_validity' in request.POST:
+                    val_raw = request.POST.get('lb_eway_validity', '').strip()
+                    gi_updates['gatein_eway_validity'] = val_raw or None
                 if gi_updates:
-                    Gatein_info.objects.filter(gatein_job_no=wh_job_id).update(**gi_updates)
+                    Gatein_info.objects.filter(gatein_job_no=target_job_no).update(**gi_updates)
             loadingbay_info = Loadingbay_Info.objects.get(pk=loadingbay_id)
             loadingbay_form = LoadingbayddForm(request.POST, instance=loadingbay_info)
             loadingbayimg_info = Loadingbayimages_Info.objects.filter(lbimg_job_no=wh_job_id).first()
@@ -335,6 +351,8 @@ def loadingbay_new_job_same_truck(request):
     src_gi.id = None
     src_gi.gatein_job_no = wh_job_num_next
     src_gi.gatein_invoice = None
+    src_gi.gatein_eway_bill = None
+    src_gi.gatein_eway_validity = None
     src_gi.save()
     request.session['ses_gatein_id_nam'] = wh_job_num_next
     request.session['ses_wh_gatein_id'] = src_gi.id

@@ -15,22 +15,6 @@ def part_code_add(request, pc_id=0):
     first_name = request.session.get('first_name')
     user_id = request.session.get('ses_userID')
     part_code = request.session.get('pc_code', None)  # Returns None if 'pc_code' doesn't exist
-    part_code_list = PkpartcodeInfo.objects.all().order_by('-id')
-    page_number = request.GET.get('page')
-    per_page = request.GET.get('per_page')
-    if per_page == 'all' or page_number == 'all' or per_page == '-1':
-        paginator = Paginator(part_code_list, part_code_list.count() or 1)
-        page_obj = paginator.get_page(1)
-    elif per_page:
-        try:
-            paginator = Paginator(part_code_list, int(per_page))
-            page_obj = paginator.get_page(page_number)
-        except ValueError:
-            paginator = Paginator(part_code_list, 50)
-            page_obj = paginator.get_page(page_number)
-    else:
-        paginator = Paginator(part_code_list, 50)
-        page_obj = paginator.get_page(page_number)
 
     if request.method == "GET":
         if pc_id == 0:
@@ -42,8 +26,6 @@ def part_code_add(request, pc_id=0):
             'form': form,
             'user_id': user_id,
             'first_name': first_name,
-            'part_code_list': part_code_list,
-            'page_obj': page_obj,
             'part_code': part_code
 
         })
@@ -59,7 +41,7 @@ def part_code_add(request, pc_id=0):
             try:
                 form.save()
                 messages.success(request, 'Record Saved Successfully')
-                return redirect('/SMS/part_code_add/')
+                return redirect('part_code_list')
             except IntegrityError as e:
                 err_str = str(e)
                 print(f"IntegrityError in part_code_add: {err_str}")
@@ -71,7 +53,7 @@ def part_code_add(request, pc_id=0):
                     try:
                         form.save()
                         messages.success(request, 'Record Saved Successfully')
-                        return redirect('/SMS/part_code_add/')
+                        return redirect('part_code_list')
                     except Exception as retry_err:
                         messages.error(request, f'Database Error: {str(retry_err)}')
                 elif 'pc_code' in err_str:
@@ -93,8 +75,6 @@ def part_code_add(request, pc_id=0):
             'form': form,
             'user_id': user_id,
             'first_name': first_name,
-            'part_code_list': part_code_list,
-            'page_obj': page_obj,
             'part_code': part_code if pc_id != 0 else None
         })
 

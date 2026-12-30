@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django import forms
 from ..models import TMSPettyCashInfo, TMSExpenseTypeInfo, MyUser
 
@@ -26,10 +27,11 @@ class TMSPettyCashForm(forms.ModelForm):
             self.fields['tpc_business'].queryset = self.fields['tpc_business'].queryset.filter(bvm_business__icontains='Trans')
             
         if 'tpc_category' in self.fields:
-            self.fields['tpc_category'].queryset = self.fields['tpc_category'].queryset.filter(exp_category_name__icontains='Cash')
+            self.fields['tpc_category'].queryset = self.fields['tpc_category'].queryset.filter(
+                Q(exp_category_name__icontains='Cash') | Q(exp_category_name__icontains='Bank')
+            )
 
         if 'tpc_expense_type' in self.fields:
-            from django.db.models import Q
             self.fields['tpc_expense_type'].queryset = TMSExpenseTypeInfo.objects.filter(
                 tms_exp_type_status=True
             ).exclude(
@@ -42,13 +44,18 @@ class TMSPettyCashForm(forms.ModelForm):
             self.fields['tpc_to'].queryset = self.fields['tpc_to'].queryset.filter(drivermasterinfo__isnull=False)
             
         if 'tpc_credit_ledger' in self.fields:
-            from django.db.models import Q
             self.fields['tpc_credit_ledger'].queryset = self.fields['tpc_credit_ledger'].queryset.filter(
                 Q(ledger_name__icontains='Trans')
                 | Q(ledger_name__iexact='Petty Cash Bank(Naresh)')
                 | Q(ledger_name__iexact='Petty Cash Bank(Saravanan)')
                 | Q(ledger_name__iexact='Petty Cash Bank(Rajkumar)')
-            ).exclude(ledger_name__icontains='Admin')
+            )
+            user = getattr(self.request, 'user', None)
+            user_role = (self.request.session.get('ses_role') or '').lower() if self.request else ''
+            if not ((user and user.is_authenticated and (user.is_superuser or user.is_staff)) or user_role in ('admin', 'superadmin', 'superuser')):
+                self.fields['tpc_credit_ledger'].queryset = self.fields['tpc_credit_ledger'].queryset.exclude(
+                    ledger_name__icontains='Admin'
+                )
 
         if 'tpc_customer' in self.fields:
             self.fields['tpc_customer'].queryset = self.fields['tpc_customer'].queryset.filter(cu_name__icontains='(T)')

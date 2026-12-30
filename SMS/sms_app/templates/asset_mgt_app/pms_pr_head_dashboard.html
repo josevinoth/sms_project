@@ -1,0 +1,98 @@
+{% extends 'asset_mgt_app/base_modern.html' %}
+{% load static %}
+{% block title %}PR HE — Production Head Cockpit{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'dashboard.css' %}?v=20261023-05">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    html, body { background: #030718 !important; color: #e2e8f0 !important; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important; }
+    .pms-cockpit { width: 100%; min-height: calc(100vh - 70px); padding: 6px 8px; background: radial-gradient(circle at 15% 10%, #081136 0%, #030718 100%); display: flex; flex-direction: column; gap: 6px; }
+    .pms-topbar { display: flex; justify-content: space-between; align-items: center; background: rgba(10, 18, 48, 0.92); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: 8px; padding: 6px 12px; }
+    .pms-kpi-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .pms-kpi-card { background: linear-gradient(155deg, rgba(13, 24, 62, 0.95), rgba(6, 12, 36, 0.95)); border: 1px solid rgba(139, 92, 246, 0.22); border-radius: 8px; padding: 8px 10px; }
+    .pms-kpi-top { display: flex; justify-content: space-between; align-items: center; }
+    .pms-kpi-title { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; }
+    .pms-kpi-ico { width: 20px; height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; background: rgba(139,92,246,0.16); color: #a78bfa; }
+    .pms-kpi-num { font-size: 1.3rem; font-weight: 800; color: #f8fafc; line-height: 1.15; margin: 4px 0 3px 0; }
+    .pms-kpi-bot { display: flex; justify-content: space-between; align-items: center; font-size: 0.65rem; color: #94a3b8; }
+    .pms-tag { padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.62rem; background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+    .pms-mid-grid { display: grid; grid-template-columns: 1.85fr 1fr; gap: 6px; }
+    .pms-bot-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px; flex: 1; }
+    .pms-panel { background: rgba(10, 18, 48, 0.92); border: 1px solid rgba(139, 92, 246, 0.2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+    .pms-panel-hdr { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #a78bfa; border-bottom: 1px solid rgba(51, 65, 85, 0.65); padding-bottom: 5px; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+    .pms-pipe-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
+    .pms-pipe-tile { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(139, 92, 246, 0.16); border-radius: 7px; padding: 7px 8px; display: flex; flex-direction: column; justify-content: space-between; }
+    .pms-pipe-num { font-size: 1.15rem; font-weight: 800; color: #f8fafc; }
+    .pms-prog-row { margin-bottom: 7px; }
+    .pms-prog-bar { height: 5px; border-radius: 99px; background: rgba(51, 65, 85, 0.7); overflow: hidden; margin-top: 3px; }
+    .pms-prog-fill { height: 100%; border-radius: 99px; }
+    .pms-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(51, 65, 85, 0.45); border-radius: 6px; margin-bottom: 5px; font-size: 0.74rem; }
+    @media (max-width: 991px) { .pms-kpi-strip { grid-template-columns: repeat(2, 1fr); } .pms-mid-grid, .pms-bot-grid, .pms-pipe-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="pms-cockpit">
+    <div class="pms-topbar">
+        <div class="d-flex align-items-center" style="gap: 8px;">
+            <span class="badge badge-primary px-2 py-1" style="font-size: 0.68rem;">PMS · PR HE</span>
+            <strong style="font-size: 0.85rem; letter-spacing: 0.5px;">PRODUCTION HEAD OPERATIONS</strong>
+            <span class="pms-tag">{{ today|date:"d M Y" }}</span>
+        </div>
+        <span class="pms-tag">LIVE SYNC</span>
+    </div>
+
+    <div class="pms-kpi-strip">
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Plan vs Manpower</span><span class="pms-kpi-ico"><i class="fas fa-users-cog"></i></span></div><div class="pms-kpi-num">{{ planned_hrs }}h / {{ total_team_cap }}h</div><div class="pms-kpi-bot"><span>{{ teams_count }} Active Teams</span><span class="pms-tag">Capacity</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Pre-Prod Briefing</span><span class="pms-kpi-ico"><i class="fas fa-chalkboard-teacher"></i></span></div><div class="pms-kpi-num">{{ planned_jobs }}</div><div class="pms-kpi-bot"><span>Attendance: {{ attendance_today }}</span><span class="pms-tag">Briefed</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Q-1, Q-2, Q-3</span><span class="pms-kpi-ico"><i class="fas fa-check-double"></i></span></div><div class="pms-kpi-num">{{ qc_passed }} / {{ qc_failed }}</div><div class="pms-kpi-bot"><span>Pass vs Fail</span><span class="pms-tag">QC</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Q4 Final QC</span><span class="pms-kpi-ico"><i class="fas fa-award"></i></span></div><div class="pms-kpi-num">{{ qc_passed }}</div><div class="pms-kpi-bot"><span>Cleared Dispatch</span><span class="pms-tag">Q4</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">ON-TIME DESPATCH</span><span class="pms-kpi-ico"><i class="fas fa-truck-loading"></i></span></div><div class="pms-kpi-num">{{ gp_total }}</div><div class="pms-kpi-bot"><span>Gate Passes</span><span class="pms-tag">On Time</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">POD (Despatch vs POD)</span><span class="pms-kpi-ico"><i class="fas fa-clipboard-list"></i></span></div><div class="pms-kpi-num">{{ gp_total }} / {{ completed_jobs }}</div><div class="pms-kpi-bot"><span>Pre-Maint: OK</span><span class="pms-tag">POD</span></div></div>
+    </div>
+
+    <div class="pms-mid-grid">
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span><i class="fas fa-chart-area mr-1"></i> Production Plan vs Manpower &amp; Dispatch Velocity</span><span>TODAY</span></div>
+            <div style="height: 205px;"><canvas id="prHeadChart"></canvas></div>
+        </div>
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span><i class="fas fa-tasks mr-1"></i> Head Operations Allocation</span><span>STATUS</span></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Production Plan vs Manpower</span><span class="text-info font-weight-bold">{{ planned_hrs }}h / {{ total_team_cap }}h</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 65%; background:#8b5cf6;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Q-1, Q-2, Q-3 &amp; Q4</span><span class="text-success font-weight-bold">{{ qc_passed }} Passed</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 90%; background:#10b981;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>ON-TIME DESPATCH</span><span class="text-warning font-weight-bold">{{ gp_total }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 80%; background:#f59e0b;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>POD (Despatch vs POD)</span><span class="text-primary font-weight-bold">{{ gp_total }} / {{ completed_jobs }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 75%; background:#38bdf8;"></div></div></div>
+            <div class="pms-prog-row mb-0"><div class="d-flex justify-content-between small"><span>PRE-MAINT.</span><span class="text-success font-weight-bold">100%</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 100%; background:#22c55e;"></div></div></div>
+        </div>
+    </div>
+
+    <div class="pms-bot-grid">
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span>Production Execution Pipeline</span><span class="pms-tag">Live Sync</span></div>
+            <div class="pms-pipe-grid">
+                <div class="pms-pipe-tile"><small class="text-muted">#1 Teams</small><div class="pms-pipe-num">{{ teams_count }}</div><small class="text-info">{{ total_team_cap }}h Cap</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#2 Planned</small><div class="pms-pipe-num">{{ planned_jobs }}</div><small class="text-info">{{ planned_hrs }}h Today</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#3 Completed</small><div class="pms-pipe-num text-success">{{ completed_jobs }}</div><small class="text-success">Jobs Done</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#4 Q4 Cleared</small><div class="pms-pipe-num text-primary">{{ qc_passed }}</div><small class="text-primary">QC Passed</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#5 Despatched</small><div class="pms-pipe-num text-warning">{{ gp_total }}</div><small class="text-warning">Gate Pass</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#6 Pre-Maint</small><div class="pms-pipe-num text-success">OK</div><small class="text-success">Verified</small></div>
+            </div>
+        </div>
+        <div class="pms-panel"><div class="pms-panel-hdr"><span>Manpower &amp; Quality</span><span>SLA</span></div><div class="pms-stat-row"><span>Daily Team Capacity</span><span class="pms-tag">{{ total_team_cap }}h</span></div><div class="pms-stat-row"><span>Today Planned Hours</span><span class="pms-tag">{{ planned_hrs }}h</span></div><div class="pms-stat-row"><span>QC Passed / Failed</span><span class="pms-tag">{{ qc_passed }} / {{ qc_failed }}</span></div></div>
+        <div class="pms-panel"><div class="pms-panel-hdr"><span>Despatch &amp; POD Controls</span><span>POD</span></div><div class="pms-stat-row"><span>On-Time Despatch</span><span class="pms-tag">{{ gp_total }}</span></div><div class="pms-stat-row"><span>Completed Jobs</span><span class="pms-tag">{{ completed_jobs }}</span></div><div class="pms-stat-row"><span>Pre-Maintenance</span><span class="pms-tag">Operational</span></div></div>
+    </div>
+</div>
+<script>
+const ctx2 = document.getElementById('prHeadChart').getContext('2d');
+const grad2 = ctx2.createLinearGradient(0, 0, 0, 200);
+grad2.addColorStop(0, 'rgba(139, 92, 246, 0.35)');
+grad2.addColorStop(1, 'rgba(139, 92, 246, 0.0)');
+new Chart(ctx2, {
+    type: 'line',
+    data: {
+        labels: ['Team Cap (h)', 'Planned (h)', 'Planned Jobs', 'QC Passed', 'Gate Passes', 'Completed'],
+        datasets: [{ label: 'Volume', data: [{{ total_team_cap }}, {{ planned_hrs }}, {{ planned_jobs }}, {{ qc_passed }}, {{ gp_total }}, {{ completed_jobs }}], borderColor: '#a78bfa', backgroundColor: grad2, fill: true, tension: 0.42, borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: '#a78bfa' }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }, x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.05)' } } } }
+});
+</script>
+{% endblock %}

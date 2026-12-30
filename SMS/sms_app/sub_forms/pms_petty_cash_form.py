@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django import forms
 from ..models import PMSPettyCashInfo, PMSExpenseTypeInfo, PMSVehicleInfo, MyUser
 
@@ -35,18 +36,23 @@ class PMSPettyCashForm(forms.ModelForm):
 
         if 'ppc_category' in self.fields:
             self.fields['ppc_category'].queryset = self.fields['ppc_category'].queryset.filter(
-                exp_category_name__icontains='Cash'
+                Q(exp_category_name__icontains='Cash') | Q(exp_category_name__icontains='Bank')
             )
 
         if 'ppc_expense_type' in self.fields:
             self.fields['ppc_expense_type'].queryset = PMSExpenseTypeInfo.objects.filter(pms_exp_type_status=True)
 
         if 'ppc_credit_ledger' in self.fields:
-            from django.db.models import Q
             self.fields['ppc_credit_ledger'].queryset = self.fields['ppc_credit_ledger'].queryset.filter(
                 Q(ledger_name__icontains='PACK')
                 | Q(ledger_name__iexact='Petty Cash Bank(Dhana)')
             )
+            user = getattr(self.request, 'user', None)
+            user_role = (self.request.session.get('ses_role') or '').lower() if self.request else ''
+            if not ((user and user.is_authenticated and (user.is_superuser or user.is_staff)) or user_role in ('admin', 'superadmin', 'superuser')):
+                self.fields['ppc_credit_ledger'].queryset = self.fields['ppc_credit_ledger'].queryset.exclude(
+                    ledger_name__icontains='Admin'
+                )
 
         if 'ppc_customer' in self.fields:
             self.fields['ppc_customer'].queryset = self.fields['ppc_customer'].queryset.filter(

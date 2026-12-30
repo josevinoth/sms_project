@@ -3362,13 +3362,22 @@ def vendor_p_l_mkt_report_ajax_view(request):
             if trip.tr_vehiclesource_id == 1:  # OWN
                 buying_toll += safe_num(trip.tc_tollcost)
             elif trip.tr_vehiclesource_id == 3:  # MARKET
-                buying_loading += safe_num(trip.tc_loadingcost)
-                buying_unloading += safe_num(trip.tc_unloadingcost)
-                buying_weighment += safe_num(trip.tc_weighmentcost)
-                buying_aai += safe_num(trip.tc_supervisorcost)
-                buying_parking += safe_num(trip.tc_parkingcost)
-                buying_halting += (safe_num(trip.tc_haltingcost))
-                buying_handling += safe_num(trip.tc_handlingcost)
+                if getattr(trip, 'tc_loadingcost_vendor_check', False):
+                    buying_loading += safe_num(trip.tc_loadingcost)
+                if getattr(trip, 'tc_unloadingcost_vendor_check', False):
+                    buying_unloading += safe_num(trip.tc_unloadingcost)
+                if getattr(trip, 'tc_weighmentcost_vendor_check', False):
+                    buying_weighment += safe_num(trip.tc_weighmentcost)
+                if getattr(trip, 'tc_supervisorcost_vendor_check', False):
+                    buying_aai += safe_num(trip.tc_supervisorcost)
+                if getattr(trip, 'tc_parkingcost_vendor_check', False):
+                    buying_parking += safe_num(trip.tc_parkingcost)
+                if getattr(trip, 'tc_total_halting_cost_vendor_check', False) and safe_num(trip.tc_total_halting_cost) > 0:
+                    buying_halting += safe_num(trip.tc_total_halting_cost)
+                elif getattr(trip, 'tc_haltingcost_vendor_check', False):
+                    buying_halting += safe_num(trip.tc_haltingcost) * safe_num(trip.tc_no_of_days_halting)
+                if getattr(trip, 'tc_handlingcost_vendor_check', False):
+                    buying_handling += safe_num(trip.tc_handlingcost)
             buying_cancellation += safe_num(trip.tc_cancellation)
             if trip.tr_vehiclesource_id == 1:
                 buying_toll += safe_num(trip.tc_tollcost)
@@ -3464,19 +3473,77 @@ def vendor_p_l_mkt_report_export_view(request):
     filtered by date range and optional criteria.
     """
     try:
-        from ..sub_models.vendor_info_mod import Vendor_info
-        from ..sub_models.vendorratemaster1_mod import VendorratemasterInfo1
+        from django.http import HttpRequest, QueryDict
+        import json
         import openpyxl
-        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+        from openpyxl.styles import Font, PatternFill, Alignment
         from io import BytesIO
 
         date_from = (request.GET.get('date_from') or request.GET.get('from_date') or '').strip()
         date_to = (request.GET.get('date_to') or request.GET.get('to_date') or '').strip()
-        from_loc_id = request.GET.get('from_location', '').strip()
-        to_loc_id = request.GET.get('to_location', '').strip()
-        branch = request.GET.get('branch', '').strip()
-        vendor_id = request.GET.get('vendor_id', '').strip()
-        veh_no = request.GET.get('veh_no', '').strip()
+
+        ajax_req = HttpRequest()
+        ajax_req.method = 'GET'
+        ajax_req.user = request.user
+        ajax_req.session = request.session
+        qd = request.GET.copy()
+        qd['draw'] = '1'
+        qd['start'] = '0'
+        qd['length'] = '-1'
+        if date_from:
+            qd['date_from'] = date_from
+        if date_to:
+            qd['date_to'] = date_to
+        ajax_req.GET = qd
+
+        ajax_resp = vendor_p_l_mkt_report_ajax_view(ajax_req)
+        payload = json.loads(ajax_resp.content.decode('utf-8'))
+        rows = payload.get('data', [])
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "MARKET P&L"
+
+        headers = [
+            "S No", "Date", "Cnote", "From", "To", "Customer", "Veh No", "Veh Type",
+            "Trip Charges", "Toll charges", "Loading charges", "Unloading Charges",
+            "Weighment charges", "Halting Charges", "Handling Charges", "Parking Charges",
+            "Cancellation Charges", "Selling", "Invoice No", "Vendor Name", "Bill No",
+            "Trip Cost", "Toll Expenses", "Loading Expenses", "Unloading Expenses",
+            "Weighment Expenses", "Halting Expenses", "Handling Expenses", "Parking Expenses",
+            "Cancellation Expenses", "Buying", "Profit", "Profit % with Selling", "Profit % with Buying"
+        ]
+        ws.append(headers)
+
+        header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
+        header_font = Font(bold=True, color="FFFFFF")
+        for cell in ws[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+        for r in rows:
+            ws.append(r)
+
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+
+        date_suffix = ""
+        if date_from and date_to:
+            date_suffix = f"_{date_from}_to_{date_to}"
+        elif date_from:
+            date_suffix = f"_from_{date_from}"
+        elif date_to:
+            date_suffix = f"_to_{date_to}"
+
+        filename = f"Market_PL_Report{date_suffix}.xlsx"
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
 
         # Identify all invoiced trip IDs
         invoiced_trip_ids = list(TransInvoiceInfo.objects.filter(ti_trip__isnull=False).values_list('ti_trip_id', flat=True))
@@ -4352,9 +4419,6 @@ def _calculate_vendor_pl_attached_summary(base_trips, search_value, date_from, d
         empty_km_cost = round(empty_km_val * per_km_amount, 2)
         business_empty_km_cost = round(business_empty_km_val * per_km_amount, 2)
         total_toll_cost = round(tot_bill_toll, 2)
-        
-        # Buy Cost (Loaded / Business Cost) = exact remainder of the vehicle bill amount
-        total_buy_cost = round((tot_bill_amt - tot_bill_toll) - empty_km_cost - business_empty_km_cost, 2)
         total_expenses_all = round(tot_bill_amt, 2)
     else:
         cost_per_km = 0.0
@@ -10020,6 +10084,63 @@ def vendor_bills_pending_mkt_att_report_export_view(request):
 
 @login_required(login_url='login_page')
 def invoice_pending_report_export_view(request):
+    try:
+        from django.http import HttpRequest
+        import json
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill, Alignment
+        from io import BytesIO
+
+        ajax_req = HttpRequest()
+        ajax_req.method = 'GET'
+        ajax_req.user = request.user
+        ajax_req.session = request.session
+        qd = request.GET.copy()
+        qd['draw'] = '1'
+        qd['start'] = '0'
+        qd['length'] = '-1'
+        ajax_req.GET = qd
+
+        ajax_resp = invoice_pending_report_ajax_view(ajax_req)
+        payload = json.loads(ajax_resp.content.decode('utf-8'))
+        rows = payload.get('data', [])
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Invoice Pending Report"
+
+        headers = [
+            "SNo", "Branch", "Customer Short Name", "Planning Date", "Cnote No", "From", "To", "Dept",
+            "Veh No", "Veh Type", "Veh Source", "Consignee", "Reference No", "No. of Pcs", "Weight", "Trip Status",
+            "Transportation Charges", "Toll Charges", "Parking Charges", "Loading Charges", "Unloading Charges",
+            "Halting Charges", "Docket Charges", "Weighment Charges", "Handling Charges", "Cancellation Charges",
+            "TOTAL"
+        ]
+        ws.append(headers)
+        header_fill = PatternFill(start_color="1A3770", end_color="1A3770", fill_type="solid")
+        header_font = Font(bold=True, color="FFFFFF")
+        for cell in ws[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+        for r in rows:
+            ws.append(r)
+
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="Invoice_Pending_Report.xlsx"'
+        return response
+    except Exception as e:
+        return HttpResponse(f"Error generating Excel report: {str(e)}", status=500)
+
+
+def _legacy_invoice_pending_report_export_view(request):
     """
     Dedicated server-side streaming Excel export for Invoice Pending Report.
     Filters by from_date, to_date, branch, vehicle_source, and trip_status.
@@ -12824,13 +12945,16 @@ def transport_mis(request):
     acting_driver_cat = "Acting Driver"
     cng_cat = "CNG"
     incentive_drivers_cat = "Incentive-Drivers"
-    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat]:
+    conveyance_cat = "Conveyance Expenses"
+    rates_taxes_cat = "Rates & Taxes"
+    diesel_cat = "Diesel-Vehicle"
+    for cat in [betta_cat, acting_driver_cat, cng_cat, incentive_drivers_cat, parking_cat, loading_cat, unloading_cat, weighment_cat, handling_exp_cat, conveyance_cat, rates_taxes_cat, diesel_cat]:
         if cat not in expense_dict:
             expense_dict[cat] = {i: 0 for i in display_months_indices}
 
     # Petty Cash (TMSPettyCashInfo) - Includes all Petty Cash vouchers (including Driver Settlement)
     from ..sub_models.tms_petty_cash_mod import TMSPettyCashInfo
-    pc_qs = TMSPettyCashInfo.objects.all().select_related('tpc_expense_type', 'tpc_branch')
+    pc_qs = TMSPettyCashInfo.objects.all().select_related('tpc_expense_type', 'tpc_branch', 'tpc_vehicle_source', 'tpc_vehicle_number__vm_ownership')
 
     if selected_vehicle_source in ['M-Dept', 'B-Dept']:
         pc_qs = pc_qs.none()
@@ -12866,6 +12990,17 @@ def transport_mis(request):
             exp_name = (pc.tpc_expense_type.tms_exp_type_name if pc.tpc_expense_type else '').lower()
             remarks_str = (pc.tpc_remarks or '').lower()
             amt = float(pc.tpc_amount or 0)
+            # Avoid double-counting MARKET trip-linked Petty Cash already included in vendor_p_l_mkt_report_ajax_view
+            is_mkt_trip_pc = False
+            if pc.tpc_job_no and str(pc.tpc_job_no).strip():
+                src_name = ''
+                if pc.tpc_vehicle_source:
+                    src_name = (pc.tpc_vehicle_source.ow_ownership or '').upper()
+                elif pc.tpc_vehicle_number and pc.tpc_vehicle_number.vm_ownership:
+                    src_name = (pc.tpc_vehicle_number.vm_ownership.ow_ownership or '').upper()
+                if 'MARKET' in src_name:
+                    is_mkt_trip_pc = True
+
             if 'betta' in exp_name or 'batta' in exp_name or 'bata' in exp_name:
                 expense_dict[betta_cat][dt.month] += amt
             elif 'acting' in exp_name:
@@ -12874,16 +13009,26 @@ def transport_mis(request):
                 expense_dict[cng_cat][dt.month] += amt
             elif 'incentive' in exp_name:
                 expense_dict[incentive_drivers_cat][dt.month] += amt
-            elif 'parking' in exp_name:
+            elif 'parking' in exp_name and not is_mkt_trip_pc:
                 expense_dict[parking_cat][dt.month] += amt
-            elif 'loading' in exp_name and 'unloading' not in exp_name:
+            elif 'loading' in exp_name and 'unloading' not in exp_name and not is_mkt_trip_pc:
                 expense_dict[loading_cat][dt.month] += amt
-            elif 'unloading' in exp_name:
+            elif 'unloading' in exp_name and not is_mkt_trip_pc:
                 expense_dict[unloading_cat][dt.month] += amt
-            elif 'weighment' in exp_name:
+            elif ('weighment' in exp_name or 'weightment' in exp_name) and not is_mkt_trip_pc:
                 expense_dict[weighment_cat][dt.month] += amt
-            elif 'handling' in exp_name or 'supervisor' in exp_name or 'supervisor' in remarks_str:
+            elif ('handling' in exp_name or 'supervisor' in exp_name or 'supervisor' in remarks_str) and not is_mkt_trip_pc:
                 expense_dict[handling_exp_cat][dt.month] += amt
+            elif 'conveyance' in exp_name:
+                expense_dict[conveyance_cat][dt.month] += amt
+            elif 'rto' in exp_name or 'rates & taxes' in exp_name or 'rates and taxes' in exp_name:
+                expense_dict[rates_taxes_cat][dt.month] += amt
+            elif 'toll' in exp_name:
+                expense_dict[toll_cat][dt.month] += amt
+            elif 'diesel' in exp_name:
+                expense_dict[diesel_cat][dt.month] += amt
+            elif 'halting' in exp_name and not is_mkt_trip_pc:
+                expense_dict[halting_cat][dt.month] += amt
 
     # --- Add Driver Salary actuals to "Salaries & Wages-Drivers" ---
     from ..sub_models.driver_salary_mod import DriverSalaryInfo
@@ -12915,50 +13060,9 @@ def transport_mis(request):
         if month in display_months_indices:
             expense_dict[driver_salary_cat][month] += float(item["total_salary"] or 0)
 
-    # --- Add Market Bill charges to Actuals ---
-    from ..sub_models.market_bill_mod import MarketBillInfo
-    market_bill_filter = {}
-    if selected_year:
-        market_bill_filter["mb_bill_date__year"] = selected_year
-    if selected_branch:
-        market_bill_filter["mb_vendor__vend_branch__loc_name"] = selected_branch
-    if from_date:
-        market_bill_filter["mb_bill_date__gte"] = from_date
-    if to_date:
-        market_bill_filter["mb_bill_date__lte"] = to_date
-
-    # Only include Market Bills if MARKET is selected or if no specific source is selected
-    if selected_vehicle_source and selected_vehicle_source != "MARKET":
-        market_summary = []
-    else:
-        market_summary = (
-            MarketBillInfo.objects.filter(**market_bill_filter)
-            .exclude(mb_bill_date__isnull=True)
-            .values("mb_bill_date__month")
-            .annotate(
-                total_transportation=Sum('mb_trip_cost'),
-                total_loading=Sum('mb_loading_cost'),
-                total_unloading=Sum('mb_unloading_cost'),
-                total_parking=Sum('mb_parking_cost'),
-                total_halting=Sum('mb_halting_cost'),
-                total_weighment=Sum('mb_weighment_cost'),
-                total_handling=Sum('mb_handling_cost')
-            )
-        )
-
     unloading_cat = "Unloading"
     if unloading_cat not in expense_dict:
         expense_dict[unloading_cat] = {i: 0 for i in display_months_indices}
-
-    for item in market_summary:
-        month = item["mb_bill_date__month"]
-        if month in display_months_indices:
-            expense_dict[loading_cat][month] += float(item["total_loading"] or 0)
-            expense_dict[unloading_cat][month] += float(item["total_unloading"] or 0)
-            expense_dict[parking_cat][month] += float(item["total_parking"] or 0)
-            expense_dict[halting_cat][month] += float(item["total_halting"] or 0)
-            expense_dict[weighment_cat][month] += float(item["total_weighment"] or 0)
-            expense_dict[handling_exp_cat][month] += float(item["total_handling"] or 0)
 
     # --- Add Trip-wise Transportation (Attached Buy Cost + Market Trip Cost) from P&L Reports ---
     import json
@@ -12986,7 +13090,7 @@ def transport_mis(request):
     pl_d_to = to_date or (f"{selected_year}-12-31" if selected_year else "")
     pl_req = _build_pl_request(pl_d_from, pl_d_to, selected_branch)
 
-    def _sum_pl_col(resp):
+    def _sum_pl_col(resp, include_mkt_charges=False):
         payload = json.loads(resp.content.decode('utf-8'))
         for r in payload.get('data', []):
             d_str = str(r[1] or '').strip()
@@ -12996,13 +13100,20 @@ def transport_mis(request):
                 if m in display_months_indices:
                     try:
                         expense_dict[trans_cat][m] += float(r[21] or 0)
+                        if include_mkt_charges:
+                            expense_dict[loading_cat][m] += float(r[23] or 0)
+                            expense_dict[unloading_cat][m] += float(r[24] or 0)
+                            expense_dict[weighment_cat][m] += float(r[25] or 0)
+                            expense_dict[halting_cat][m] += float(r[26] or 0)
+                            expense_dict[handling_exp_cat][m] += float(r[27] or 0)
+                            expense_dict[parking_cat][m] += float(r[28] or 0)
                     except (TypeError, ValueError):
                         pass
 
     if not selected_vehicle_source or selected_vehicle_source == "ATTACHED":
-        _sum_pl_col(vendor_p_l_attached_report_ajax_view(pl_req))
+        _sum_pl_col(vendor_p_l_attached_report_ajax_view(pl_req), include_mkt_charges=False)
     if not selected_vehicle_source or selected_vehicle_source == "MARKET":
-        _sum_pl_col(vendor_p_l_mkt_report_ajax_view(pl_req))
+        _sum_pl_col(vendor_p_l_mkt_report_ajax_view(pl_req), include_mkt_charges=True)
 
     # --- Add Fuel Filling charges to "Diesel-Vehicle" Actual ---
     fuel_filter = {}
@@ -13025,8 +13136,8 @@ def transport_mis(request):
         )
 
     diesel_cat = "Diesel-Vehicle"
-    # Overwrite Diesel-Vehicle with Fuel Filling data
-    expense_dict[diesel_cat] = {i: 0 for i in display_months_indices}
+    if diesel_cat not in expense_dict:
+        expense_dict[diesel_cat] = {i: 0 for i in display_months_indices}
 
     for item in fuel_summary:
         month = item["ff_date__month"]

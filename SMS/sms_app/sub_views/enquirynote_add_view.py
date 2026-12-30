@@ -462,6 +462,8 @@ def enquirynote_list(request):
                 display_num = f"{v_num} (replaced)"
             elif va_id in driver_replaced_ids or status_id == 3:
                 display_num = f"{v_num} (driver replaced)"
+            elif status_id == 4:
+                display_num = f"{v_num} (cancelled)"
             else:
                 display_num = v_num
 
@@ -474,20 +476,27 @@ def enquirynote_list(request):
                 vehicle_dict[enq_id].append({
                     'id': va_id,
                     'number': display_num,
-                    'raw_num': v_num
+                    'raw_num': v_num,
+                    'status_id': status_id,
                 })
             else:
-                # Priority: (replaced) > (driver replaced) > plain
+                # Priority: (replaced) > (driver replaced) > plain; active allotment supersedes cancelled
                 if "(replaced)" in display_num or ("(driver replaced)" in display_num and "(replaced)" not in existing_entry['number']):
                     existing_entry['number'] = display_num
                     existing_entry['id'] = va_id
+                    existing_entry['status_id'] = status_id
+                elif existing_entry.get('status_id') == 4 and status_id != 4:
+                    existing_entry['number'] = display_num
+                    existing_entry['id'] = va_id
+                    existing_entry['status_id'] = status_id
         else:
             if enq_id not in vehicle_dict:
                 vehicle_dict[enq_id] = []
             vehicle_dict[enq_id].append({
                 'id': va_id,
                 'number': "None",
-                'raw_num': ""
+                'raw_num': "",
+                'status_id': status_id,
             })
 
     # Pre-fetch POD files for page's trips efficiently (ONLY Business category trips get POD)
@@ -653,6 +662,10 @@ def enquirynote_list(request):
             else:
                 pickup_urgency = 'upcoming'
 
+        enq_status_str = str(enquiry.en_status or "").lower()
+        is_cancelled = (enquiry.en_status_id in (8, 9, 10)) or ('cancel' in enq_status_str) or ('reject' in enq_status_str)
+        has_active_vehicle = any(v.get('status_id') != 4 for v in vehicles)
+
         enquiry_data.append({
             'enquiry': enquiry,
             'consignments': consignments,
@@ -666,6 +679,8 @@ def enquirynote_list(request):
             'has_docked_out_trip': can_add_consignment,
             'pickup_dt': pickup_dt,
             'pickup_urgency': pickup_urgency,
+            'is_cancelled': is_cancelled,
+            'has_active_vehicle': has_active_vehicle,
         })
 
     # -----------------------------
@@ -761,11 +776,17 @@ def enquirynote_list(request):
     for cat in ['Own', 'Attached']:
         vehicle_summary[cat]['branches'] = dict(sorted(vehicle_summary[cat]['branches'].items()))
 
+    is_admin_or_superuser = (
+        role_name in ["admin", "super user", "superuser"]
+        or getattr(request.user, 'is_superuser', False)
+    )
+
     context = {
         'page_obj': page_obj,
         'query_params': query_params,
         'first_name': first_name,
         'role': user_role,
+        'is_admin_or_superuser': is_admin_or_superuser,
         'enquiry_data': enquiry_data,
         'enquiry_number': enquiry_number,
         'consignment_number': consignment_number,

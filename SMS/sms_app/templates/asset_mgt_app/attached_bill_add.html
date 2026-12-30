@@ -193,9 +193,11 @@
                     </div>
                 <!-- ================= ACTION BUTTONS ================= -->
                 <div class="action-row">
+                    {% if not is_readonly %}
                     <button type="submit" class="btn-modern btn-highlight">
                         <i class="fas fa-check"></i> Submit
                     </button>
+                    {% endif %}
                     <a href="{% url 'attached_bill_list' %}" class="btn-modern btn-cancel">
                         <i class="fas fa-times"></i> Cancel
                     </a>
@@ -854,4 +856,35 @@
 
 </style>
 
+{% if is_readonly %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    function freezeContainer(container) {
+        if (!container) return;
+        container.querySelectorAll('input, select, textarea').forEach(function(el) {
+            if (el.type === 'hidden') return;
+            if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') {
+                el.disabled = true;
+            } else {
+                el.readOnly = true;
+            }
+        });
+    }
+
+    freezeContainer(document.querySelector('form'));
+
+    const addBtn = document.getElementById('addTripsToForm');
+    if (addBtn) addBtn.style.display = 'none';
+
+    const tripsTable = document.getElementById('tripsTable');
+    if (tripsTable) {
+        freezeContainer(tripsTable);
+        const observer = new MutationObserver(function() {
+            freezeContainer(tripsTable);
+        });
+        observer.observe(tripsTable, { childList: true, subtree: true });
+    }
+});
+</script>
+{% endif %}
 {% endblock %}

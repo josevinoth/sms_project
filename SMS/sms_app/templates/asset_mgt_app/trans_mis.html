@@ -498,8 +498,21 @@
                 {
                     extend: 'csvHtml5',
                     text: 'CSV',
-                    exportOptions: { columns: ':visible' },
+                    exportOptions: {
+                        columns: ':visible',
+                        format: {
+                            body: function (data, row, column, node) {
+                                return $(node).text().trim();
+                            }
+                        }
+                    },
                     customize: function (csv) {
+                        const unit = $('#unit-scale-filter').val();
+                        let reportTitle = 'Transport MIS Report';
+                        if (unit === 'lakh') reportTitle = 'Transport MIS Report (in Lakhs)';
+                        else if (unit === 'crore') reportTitle = 'Transport MIS Report (in Crores)';
+                        else if (unit === 'rupee') reportTitle = 'Transport MIS Report (in Rupees)';
+
                         const monthCount = {{ months|length }};
                         const topHeader = [
                             'Transport Category',
@@ -510,13 +523,21 @@
                             ...Array(monthCount).fill('Variance'),
                             'Total Variance'
                         ];
-                        return topHeader.join(',') + '\n' + csv;
+                        return reportTitle + '\n' + topHeader.join(',') + '\n' + csv;
                     }
                 },
                 {
                     extend: 'excelHtml5',
                     text: 'Excel',
-                    exportOptions: { columns: ':visible' },
+                    title: 'Transport MIS Report',
+                    exportOptions: {
+                        columns: ':visible',
+                        format: {
+                            body: function (data, row, column, node) {
+                                return $(node).text().trim();
+                            }
+                        }
+                    },
                     customizeData: function (data) {
                         const monthCount = {{ months|length }};
                         const topHeader = [
@@ -530,6 +551,17 @@
                         ];
                         data.body.unshift(data.header);
                         data.header = topHeader;
+                    },
+                    customize: function (xlsx) {
+                        const sheet = xlsx.xl.worksheets['sheet1.xml'];
+                        const unit = $('#unit-scale-filter').val();
+                        let reportTitle = 'Transport MIS Report';
+                        if (unit === 'lakh') reportTitle = 'Transport MIS Report (in Lakhs)';
+                        else if (unit === 'crore') reportTitle = 'Transport MIS Report (in Crores)';
+                        else if (unit === 'rupee') reportTitle = 'Transport MIS Report (in Rupees)';
+
+                        $('c[r="A1"] is t, c[r="A1"] t', sheet).text(reportTitle);
+                        $('row:gt(2) c', sheet).attr('s', '50');
                     }
                 }
             ]
@@ -639,7 +671,7 @@
         if (typeof XLSX !== 'undefined') {
             const clonedTable = table.cloneNode(true);
             clonedTable.querySelectorAll('.d-none, .no-export').forEach(el => el.remove());
-            const wb = XLSX.utils.table_to_book(clonedTable, { sheet: "Transport MIS", raw: false });
+            const wb = XLSX.utils.table_to_book(clonedTable, { sheet: "Transport MIS", raw: true });
             XLSX.writeFile(wb, 'transport_mis.xlsx');
         } else {
             exportCSV();
@@ -850,16 +882,13 @@
 
         let divisor = 1;
         let decimals = 0;
-        let suffix = '';
 
         if (unit === 'lakh') {
             divisor = 100000;
             decimals = 2;
-            suffix = ' L';
         } else if (unit === 'crore') {
             divisor = 10000000;
             decimals = 2;
-            suffix = ' Cr';
         }
 
         $('#mis-table tbody td[data-raw]').each(function () {
@@ -880,7 +909,7 @@
             } else if (unit === 'rupee') {
                 formatted = Math.round(converted).toLocaleString('en-IN');
             } else {
-                formatted = converted.toFixed(decimals) + suffix;
+                formatted = converted.toFixed(decimals);
             }
 
             if ($(this).children('strong').length > 0) {

@@ -506,7 +506,18 @@ def load_pk_wood_description(request):
     else:
         pk_wood_description_objs = Pkwooddescription.objects.filter(pk_wood_type_id__in=valid_ids).order_by('pk_wood_type_id', 'pk_wood_description')
         if not pk_wood_description_objs.exists():
-            pk_wood_description_objs = Pkwooddescription.objects.all().order_by('pk_wood_type_id', 'pk_wood_description')
+            # Fallback: filter by wood type name (Plywood vs Wood) when no direct FK rows exist
+            from ..models import Pkstocktype
+            selected_types = [t.lower() for t in Pkstocktype.objects.filter(id__in=valid_ids).values_list('pk_stocktype', flat=True)]
+            has_ply = any('ply' in t for t in selected_types)
+            has_wood = any('wood' in t and 'ply' not in t for t in selected_types)
+            all_objs = Pkwooddescription.objects.all().order_by('pk_wood_type_id', 'pk_wood_description')
+            if has_ply and not has_wood:
+                pk_wood_description_objs = all_objs.filter(pk_wood_description__icontains='ply')
+            elif has_wood and not has_ply:
+                pk_wood_description_objs = all_objs.exclude(pk_wood_description__icontains='ply')
+            else:
+                pk_wood_description_objs = all_objs
 
     wood_description = []
     wood_description_id = []

@@ -1117,6 +1117,8 @@ def vehicle_allotment_list(request):
         if v_num:
             if va_id in replaced_ids:
                 display_num = f"{v_num} (replaced)"
+            elif status_id == 4:
+                display_num = f"{v_num} (cancelled)"
             else:
                 display_num = v_num
 
@@ -1145,6 +1147,7 @@ def vehicle_allotment_list(request):
                     'raw_number': v_num,
                     'trip_status': veh_trip_status,
                     'trip_id': matched_trip_id,
+                    'status_id': status_id,
                 })
         else:
             vehicle_dict.setdefault(enq_id, []).append({
@@ -1152,6 +1155,7 @@ def vehicle_allotment_list(request):
                 'number': 'None',
                 'raw_number': '',
                 'trip_status': 'none',
+                'status_id': status_id,
             })
 
     # -----------------------------
@@ -1206,6 +1210,9 @@ def vehicle_allotment_list(request):
         vehicles_with_cons = consignments.values_list('co_vehicelnumber', flat=True).distinct()
         cons_limit_reached = len(vehicles_with_cons) >= len(vehicles) if vehicles else False
 
+        enq_status_str = str(enquiry.en_status or "").lower()
+        is_cancelled = (enquiry.en_status_id in (8, 9, 10)) or ('cancel' in enq_status_str) or ('reject' in enq_status_str)
+
         enquiry_data.append({
             'enquiry': enquiry,
             'consignments': consignments,
@@ -1215,7 +1222,14 @@ def vehicle_allotment_list(request):
             'vehicle_allotted': total_allotted,
             'limit_reached': limit_reached,
             'consignment_limit_reached': cons_limit_reached,
+            'is_cancelled': is_cancelled,
         })
+
+    role_name = str(user_role).lower()
+    is_admin_or_superuser = (
+        role_name in ["admin", "super user", "superuser"]
+        or getattr(request.user, 'is_superuser', False)
+    )
 
     return render(
         request,
@@ -1224,6 +1238,7 @@ def vehicle_allotment_list(request):
             'page_obj': page_obj,
             'first_name': first_name,
             'role': user_role,
+            'is_admin_or_superuser': is_admin_or_superuser,
             'enquiry_data': enquiry_data,
             'enquiry_number': enquiry_number,
             'vehicle_number': vehicle_number,

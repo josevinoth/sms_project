@@ -83,6 +83,7 @@ def pk_quotationsummary_add(request, pk_quotationsummary_id=0):
             request.session['na_assessment_num_id'] = needassessment_id
             request.session['na_customer_name_id'] = customer_name_id
             request.session['na_customer_new_name'] = customer_new_name_id
+            request.session['quotationsummary_id'] = quotationsummary.id
             # Ensure dependent costs (e.g. HT Cost per job type) are recalculated before aggregation
             from .pk_quotation_view import recalculate_dependent_costs
             recalculate_dependent_costs(needassessment_id, request)
@@ -389,9 +390,13 @@ def pk_bvm_quotation_pdf(request,quotation_id=0):
     qs_obj = None
     if quotation_id:
         qs_obj = PkquotationsummaryInfo.objects.filter(pk=quotation_id).first()
+        if qs_obj:
+            request.session['quotationsummary_id'] = qs_obj.id
     else:
         summary_id = request.session.get('quotationsummary_id')
-        if summary_id:
+        if summary_id and needassessment_id:
+            qs_obj = PkquotationsummaryInfo.objects.filter(pk=summary_id, qs_assessment_num=needassessment_id).first()
+        elif summary_id:
             qs_obj = PkquotationsummaryInfo.objects.filter(pk=summary_id).first()
         if not qs_obj and needassessment_id:
             qs_obj = PkquotationsummaryInfo.objects.filter(qs_assessment_num=needassessment_id).order_by('-qs_is_latest', '-id').first()

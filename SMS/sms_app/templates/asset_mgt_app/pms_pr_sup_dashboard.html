@@ -1,0 +1,98 @@
+{% extends 'asset_mgt_app/base_modern.html' %}
+{% load static %}
+{% block title %}PR SUP — Production Supervisor Cockpit{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'dashboard.css' %}?v=20261023-05">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    html, body { background: #030718 !important; color: #e2e8f0 !important; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important; }
+    .pms-cockpit { width: 100%; min-height: calc(100vh - 70px); padding: 6px 8px; background: radial-gradient(circle at 15% 10%, #081136 0%, #030718 100%); display: flex; flex-direction: column; gap: 6px; }
+    .pms-topbar { display: flex; justify-content: space-between; align-items: center; background: rgba(10, 18, 48, 0.92); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 6px 12px; }
+    .pms-kpi-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .pms-kpi-card { background: linear-gradient(155deg, rgba(13, 24, 62, 0.95), rgba(6, 12, 36, 0.95)); border: 1px solid rgba(16, 185, 129, 0.22); border-radius: 8px; padding: 8px 10px; }
+    .pms-kpi-top { display: flex; justify-content: space-between; align-items: center; }
+    .pms-kpi-title { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; }
+    .pms-kpi-ico { width: 20px; height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; background: rgba(16,185,129,0.16); color: #34d399; }
+    .pms-kpi-num { font-size: 1.3rem; font-weight: 800; color: #f8fafc; line-height: 1.15; margin: 4px 0 3px 0; }
+    .pms-kpi-bot { display: flex; justify-content: space-between; align-items: center; font-size: 0.65rem; color: #94a3b8; }
+    .pms-tag { padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.62rem; background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+    .pms-mid-grid { display: grid; grid-template-columns: 1.85fr 1fr; gap: 6px; }
+    .pms-bot-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px; flex: 1; }
+    .pms-panel { background: rgba(10, 18, 48, 0.92); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+    .pms-panel-hdr { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #34d399; border-bottom: 1px solid rgba(51, 65, 85, 0.65); padding-bottom: 5px; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+    .pms-pipe-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
+    .pms-pipe-tile { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(16, 185, 129, 0.16); border-radius: 7px; padding: 7px 8px; display: flex; flex-direction: column; justify-content: space-between; }
+    .pms-pipe-num { font-size: 1.15rem; font-weight: 800; color: #f8fafc; }
+    .pms-prog-row { margin-bottom: 7px; }
+    .pms-prog-bar { height: 5px; border-radius: 99px; background: rgba(51, 65, 85, 0.7); overflow: hidden; margin-top: 3px; }
+    .pms-prog-fill { height: 100%; border-radius: 99px; }
+    .pms-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(51, 65, 85, 0.45); border-radius: 6px; margin-bottom: 5px; font-size: 0.74rem; }
+    @media (max-width: 991px) { .pms-kpi-strip { grid-template-columns: repeat(2, 1fr); } .pms-mid-grid, .pms-bot-grid, .pms-pipe-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="pms-cockpit">
+    <div class="pms-topbar">
+        <div class="d-flex align-items-center" style="gap: 8px;">
+            <span class="badge badge-success px-2 py-1" style="font-size: 0.68rem;">PMS · PR SUP</span>
+            <strong style="font-size: 0.85rem; letter-spacing: 0.5px;">PRODUCTION SUPERVISOR OPERATIONS</strong>
+            <span class="pms-tag">{{ today|date:"d M Y" }}</span>
+        </div>
+        <span class="pms-tag">LIVE SYNC</span>
+    </div>
+
+    <div class="pms-kpi-strip">
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Indent Issued vs Recd</span><span class="pms-kpi-ico"><i class="fas fa-dolly"></i></span></div><div class="pms-kpi-num">{{ indent_issued }} / {{ indent_recd }}</div><div class="pms-kpi-bot"><span>Pending: {{ indent_req }}</span><span class="pms-tag">BOM</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Pre-Prod Briefing</span><span class="pms-kpi-ico"><i class="fas fa-clipboard"></i></span></div><div class="pms-kpi-num">{{ jobs_started }}</div><div class="pms-kpi-bot"><span>Hold: {{ jobs_hold }}</span><span class="pms-tag">Active</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Q1 · Cutting</span><span class="pms-kpi-ico"><i class="fas fa-cut"></i></span></div><div class="pms-kpi-num">{{ jobs_started }}</div><div class="pms-kpi-bot"><span>Cutting Stage</span><span class="pms-tag">Q1</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Q2 · Fabrications</span><span class="pms-kpi-ico"><i class="fas fa-hammer"></i></span></div><div class="pms-kpi-num">{{ jobs_started }}</div><div class="pms-kpi-bot"><span>Fabrication</span><span class="pms-tag">Q2</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Q3 · Assembly / Comp.</span><span class="pms-kpi-ico"><i class="fas fa-box"></i></span></div><div class="pms-kpi-num">{{ jobs_completed }}</div><div class="pms-kpi-bot"><span>On-Time Plan</span><span class="pms-tag">Done</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Indent Return (15m)</span><span class="pms-kpi-ico" style="color:#f59e0b;background:rgba(245,158,11,0.14);"><i class="fas fa-undo"></i></span></div><div class="pms-kpi-num">{{ returns_total }} / {{ returns_pending }}</div><div class="pms-kpi-bot"><span>Submitted · Pending</span><span class="pms-tag" style="color:#fbbf24;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.15);">15m SLA</span></div></div>
+    </div>
+
+    <div class="pms-mid-grid">
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span><i class="fas fa-chart-line mr-1"></i> Shop-Floor Execution Velocity (Indent → Cutting → Fab → Assembly → Return)</span><span>LIVE</span></div>
+            <div style="height: 205px;"><canvas id="prSupChart"></canvas></div>
+        </div>
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span><i class="fas fa-tasks mr-1"></i> Supervisor Stage Allocation</span><span>Q1 – Q3</span></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Indent Issued vs Recd</span><span class="text-info font-weight-bold">{{ indent_issued }} / {{ indent_recd }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 75%; background:#38bdf8;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Q1 — Cutting</span><span class="text-warning font-weight-bold">{{ jobs_started }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 60%; background:#f59e0b;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Q2 — Fabrications</span><span class="text-primary font-weight-bold">{{ jobs_started }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 60%; background:#818cf8;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Q3 — Assembly &amp; On-Time Completion</span><span class="text-success font-weight-bold">{{ jobs_completed }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 85%; background:#10b981;"></div></div></div>
+            <div class="pms-prog-row mb-0"><div class="d-flex justify-content-between small"><span>INDENT RETURN (15 mins of completion)</span><span class="text-danger font-weight-bold">{{ returns_total }} / {{ returns_pending }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 50%; background:#ef4444;"></div></div></div>
+        </div>
+    </div>
+
+    <div class="pms-bot-grid">
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span>Shop-Floor Material Pipeline</span><span class="pms-tag">Live Sync</span></div>
+            <div class="pms-pipe-grid">
+                <div class="pms-pipe-tile"><small class="text-muted">#1 Requested</small><div class="pms-pipe-num text-warning">{{ indent_req }}</div><small class="text-warning">To Pick</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#2 Issued</small><div class="pms-pipe-num text-info">{{ indent_issued }}</div><small class="text-info">Supplied</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#3 Received</small><div class="pms-pipe-num text-success">{{ indent_recd }}</div><small class="text-success">Accepted</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#4 Started</small><div class="pms-pipe-num text-primary">{{ jobs_started }}</div><small class="text-primary">Q1/Q2/Q3</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#5 Completed</small><div class="pms-pipe-num text-success">{{ jobs_completed }}</div><small class="text-success">On Plan</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#6 Returns</small><div class="pms-pipe-num text-danger">{{ returns_total }}</div><small class="text-danger">15m SLA</small></div>
+            </div>
+        </div>
+        <div class="pms-panel"><div class="pms-panel-hdr"><span>Indent &amp; Material Issue</span><span>BOM</span></div><div class="pms-stat-row"><span>Stock Requested</span><span class="pms-tag">{{ indent_req }}</span></div><div class="pms-stat-row"><span>Stock Issued</span><span class="pms-tag">{{ indent_issued }}</span></div><div class="pms-stat-row"><span>Stock Received</span><span class="pms-tag">{{ indent_recd }}</span></div></div>
+        <div class="pms-panel"><div class="pms-panel-hdr"><span>15-Min Indent Return SLA</span><span>RETURN</span></div><div class="pms-stat-row"><span>Jobs Completed</span><span class="pms-tag">{{ jobs_completed }}</span></div><div class="pms-stat-row"><span>Returns Submitted</span><span class="pms-tag">{{ returns_total }}</span></div><div class="pms-stat-row"><span>Pending Return</span><span class="pms-tag" style="color:#f87171;border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.15);">{{ returns_pending }}</span></div></div>
+    </div>
+</div>
+<script>
+const ctx3 = document.getElementById('prSupChart').getContext('2d');
+const grad3 = ctx3.createLinearGradient(0, 0, 0, 200);
+grad3.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+grad3.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+new Chart(ctx3, {
+    type: 'line',
+    data: {
+        labels: ['Requested', 'Issued', 'Received', 'Started (Q1-Q3)', 'Completed', 'Returns'],
+        datasets: [{ label: 'Count', data: [{{ indent_req }}, {{ indent_issued }}, {{ indent_recd }}, {{ jobs_started }}, {{ jobs_completed }}, {{ returns_total }}], borderColor: '#34d399', backgroundColor: grad3, fill: true, tension: 0.42, borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: '#34d399' }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }, x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.05)' } } } }
+});
+</script>
+{% endblock %}

@@ -7,8 +7,8 @@
     <div class="modern-header mb-4 d-flex justify-content-between align-items-center">
         <h2 class="mb-0 text-white"><i class="fas fa-boxes mr-2"></i> Add/Update Stock Description</h2>
         <div style="position: relative; z-index: 10;">
-            <a href="{% url 'home_page' %}" class="btn-modern btn-cancel py-2 px-4" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
-                <i class="fas fa-arrow-left"></i> BACK TO HOME
+            <a href="{% url 'stock_description_list' %}" class="btn-modern btn-cancel py-2 px-4" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+                <i class="fas fa-arrow-left"></i> BACK TO LIST
             </a>
         </div>
     </div>
@@ -59,117 +59,13 @@
                         <button type="submit" class="btn-modern btn-submit px-5">
                             <i class="fas fa-check mr-2"></i> Save
                         </button>
-                        <a href="{% url 'stock_description_add' %}" class="btn-modern btn-cancel px-5">
-                            <i class="fas fa-times mr-2"></i> Clear
+                        <a href="{% url 'stock_description_list' %}" class="btn-modern btn-cancel px-5">
+                            <i class="fas fa-times mr-2"></i> Cancel
                         </a>
                     </div>
                 </div>
             </div>
         </div>
     </form>
-    
-    <!-- List View -->
-    <div class="modern-card mt-4">
-        <div class="table-responsive">
-            <table id="stock_description_list" class="table table-modern">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Description</th>
-                        <th>Type</th>
-                        <th>Received UOM</th>
-                        <th>Consumption UOM</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for sd in page_obj %}
-                    <tr>
-                        <td>{{ sd.id }}</td>
-                        <td>{{ sd.stock_description }}</td>
-                        <td>{{ sd.stock_type }}</td>
-                        <td>{{ sd.stock_received }}</td>
-                        <td>{{ sd.stock_Consumption }}</td>
-                        <td>
-                            <a href="{% url 'stock_description_update' sd.id %}" class="btn btn-sm btn-primary"><i class="fas fa-edit"></i></a>
-                            <a href="{% url 'stock_description_delete' sd.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?')"><i class="fas fa-trash"></i></a>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            <!-- Pagination -->
-            {% if page_obj.paginator.num_pages > 1 %}
-            <div class="d-flex justify-content-center mt-4">
-                <nav aria-label="Page navigation">
-                    <ul class="pagination pagination-modern">
-                        {% if page_obj.has_previous %}
-                            <li class="page-item"><a class="page-link" href="?page=1">First</a></li>
-                            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>
-                        {% endif %}
-
-                        <li class="page-item active"><a class="page-link" href="#">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</a></li>
-
-                        {% if page_obj.has_next %}
-                            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
-                            <li class="page-item"><a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Last</a></li>
-                        {% endif %}
-                    </ul>
-                </nav>
-            </div>
-            {% endif %}
-        </div>
-    </div>
 </div>
-
-<script>
-    $(document).ready(function() {
-        if (!$.fn.DataTable.isDataTable('#stock_description_list')) {
-            // Get current per_page from URL, default to 50
-            var urlParams = new URLSearchParams(window.location.search);
-            var currentPerPage = urlParams.get('per_page');
-            
-            var initialLength = 50;
-            if (currentPerPage === 'all' || currentPerPage === '-1') {
-                initialLength = -1;
-            } else if (currentPerPage) {
-                initialLength = parseInt(currentPerPage, 10);
-            }
-
-            var table = $('#stock_description_list').DataTable({
-                order: [[0, 'desc']],
-                pageLength: initialLength,
-                lengthMenu: [[10, 25, 50, 100, 250, -1], [10, 25, 50, 100, 250, "All"]],
-                dom: '<"d-flex justify-content-between align-items-center flex-wrap mb-2"<"d-flex align-items-center flex-wrap"B l>f>rtip',
-                buttons: [
-                    { extend: 'copy', className: 'btn btn-sm btn-secondary' },
-                    { extend: 'excel', className: 'btn btn-sm btn-success' },
-                    { extend: 'print', className: 'btn btn-sm btn-info' }
-                ],
-                language: {
-                    search: "",
-                    searchPlaceholder: "Search...",
-                    lengthMenu: "Show _MENU_ entries"
-                }
-            });
-
-            // Listen for length change to sync with Django server pagination
-            $('#stock_description_list').on('length.dt', function (e, settings, len) {
-                // Check if length actually changed to avoid infinite reload loop
-                if (len !== initialLength) {
-                    if (len === -1) {
-                        if (confirm("Loading all records may take a long time. Are you sure you want to proceed?")) {
-                            window.location.href = "?per_page=all";
-                        } else {
-                            // Revert back
-                            table.page.len(initialLength).draw(false);
-                        }
-                    } else {
-                        window.location.href = "?per_page=" + len;
-                    }
-                }
-            });
-        }
-    });
-</script>
 {% endblock content %}

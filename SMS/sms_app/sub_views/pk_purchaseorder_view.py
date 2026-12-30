@@ -326,6 +326,20 @@ def po_dimension_add(request, po_dimension_id=0):
                 pass
                 
             dimension.save()
+
+            if dimension.pod_delivery_schedule_date:
+                try:
+                    from .pk_production_calendar_view import auto_schedule_po
+                    from ..models import PkProductionSchedule
+                    # Remove old un-indented schedule for this dimension if re-saving, then auto-schedule
+                    PkProductionSchedule.objects.filter(po_dimension=dimension, status='Scheduled').delete()
+                    if not PkProductionSchedule.objects.filter(po_dimension=dimension).exists():
+                        del_dt = dimension.pod_delivery_schedule_date
+                        if hasattr(del_dt, 'date'):
+                            del_dt = del_dt.date()
+                        auto_schedule_po(po, del_dt)
+                except Exception as sched_err:
+                    print(f"Auto-schedule error: {sched_err}")
             
             if po_dimension_id == 0:
                 messages.success(request, 'Dimension Saved Successfully')

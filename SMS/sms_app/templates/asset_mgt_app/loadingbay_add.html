@@ -151,6 +151,41 @@
                     </div>
                     {% endif %}
                     <div class="form-group form-group-modern">
+                        <label class="form-label-modern field-label d-block">E-Way Bill#</label>
+                        <select id="lb_eway_toggle" class="form-control form-control-modern" onchange="toggleLbEwayFields()">
+                            <option value="">--Select--</option>
+                            <option value="YES">YES</option>
+                            <option value="NO">NO</option>
+                        </select>
+                    </div>
+                    <div id="lb_eway_extra" style="display: none;">
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">E-Way Bill Number#</label>
+                            <input type="text" name="lb_eway_bill" id="lb_eway_bill" class="form-control form-control-modern" value="{{ gatein_eway_bill|default:'' }}">
+                        </div>
+                        <div class="form-group form-group-modern">
+                            <label class="form-label-modern field-label d-block">E-Way Bill Validity</label>
+                            <input type="datetime-local" name="lb_eway_validity" id="lb_eway_validity" class="form-control form-control-modern" value="{{ gatein_eway_validity|default:'' }}">
+                        </div>
+                    </div>
+                    <script>
+                        function toggleLbEwayFields() {
+                            var sel = document.getElementById('lb_eway_toggle');
+                            var extra = document.getElementById('lb_eway_extra');
+                            if (!sel || !extra) return;
+                            extra.style.display = (sel.value === 'YES') ? 'block' : 'none';
+                        }
+                        document.addEventListener('DOMContentLoaded', function() {
+                            var numEl = document.getElementById('lb_eway_bill');
+                            var valEl = document.getElementById('lb_eway_validity');
+                            var sel = document.getElementById('lb_eway_toggle');
+                            if (sel && ((numEl && numEl.value.trim() !== '') || (valEl && valEl.value.trim() !== ''))) {
+                                sel.value = 'YES';
+                            }
+                            toggleLbEwayFields();
+                        });
+                    </script>
+                    <div class="form-group form-group-modern">
                         <label class="form-label-modern field-label d-block">Invoice Weight - Gross (KG)</label>
                         {% render_field loadingbay_form.lb_weight id="lb_weight" class="form-control form-control-modern" %}
                     </div>
@@ -318,16 +353,6 @@
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">E-way Bill#</label>
                     {% render_field loadingbay_form.lb_eway class="form-control form-control-modern" id="id_lb_eway" %}
-                </div>
-                <div id="eway-extra-fields">
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">E-way Bill Number#</label>
-                        {% render_field loadingbay_form.lb_eway_bill class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">E-way Bill Validity</label>
-                        {% render_field loadingbay_form.lb_validity_date type="datetime-local" class="form-control form-control-modern" %}
-                    </div>
                 </div>
                 <div class="d-none">
                     {% render_field loadingbayimg_form.lbimg_job_no id="lbimg_job_no" value=request.session.ses_gatein_id_nam class="form-control form-control-modern" %}

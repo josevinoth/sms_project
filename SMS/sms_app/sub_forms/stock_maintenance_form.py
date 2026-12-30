@@ -34,7 +34,8 @@ class StockMaintenanceForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['sm_uom'].widget = forms.HiddenInput()
+        self.fields['sm_uom'].empty_label = "--UOM--"
+        self.fields['sm_purchase_uom'].empty_label = "--UOM--"
 
         self.fields['sm_stock_type'].empty_label = "--Select Stock Type--"
         self.fields['sm_partcode'].empty_label = "--Select Partcode--"
@@ -77,10 +78,8 @@ class StockMaintenanceForm(forms.ModelForm):
             'sm_thickness',
             'sm_width',
             'sm_length',
-            'sm_uom',
             'sm_cft',
-            'sm_total_price',
-            "sm_total_cft",
+            'sm_total_cft',
         ]
 
         for field_name in readonly_fields:

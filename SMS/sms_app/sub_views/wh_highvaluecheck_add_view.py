@@ -29,7 +29,17 @@ def highvalue_add(request, high_value_id=0):
 
     if request.method == "GET":
         if high_value_id == 0:
-            form = HighvalueForm()
+            initial_data = {}
+            if wh_job_id and '_gi' in locals() and _gi and _gi.gatein_customer_id:
+                initial_data['hc_customer'] = _gi.gatein_customer_id
+            user_ext = User_extInfo.objects.filter(user=user_id).first()
+            if user_ext and user_ext.emp_branch_id:
+                initial_data['hc_location'] = user_ext.emp_branch_id
+            ses_unit_id = request.session.get('ses_unit_id')
+            if ses_unit_id:
+                initial_data['hc_unit'] = ses_unit_id
+                initial_data['hc_unit_reference'] = ses_unit_id
+            form = HighvalueForm(initial=initial_data)
         else:
             high = get_object_or_404(HighvalueInfo, pk=high_value_id)
             # Sync session with this record’s gatein
