@@ -174,7 +174,8 @@ def loadingbay_add(request, loadingbay_id=0):
     else:
         if loadingbay_id == 0:
             print("I am inside post add Loading bay")
-            if wh_job_id and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST or 'lb_eway_bill' in request.POST or 'lb_eway_validity' in request.POST):
+            target_job_no = request.POST.get('lb_job_no') or wh_job_id
+            if target_job_no and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST or 'lb_eway_bill' in request.POST or 'lb_eway_validity' in request.POST):
                 gi_updates = {}
                 if 'lb_so_number' in request.POST:
                     gi_updates['gatein_so_number'] = request.POST.get('lb_so_number') or None
@@ -187,7 +188,7 @@ def loadingbay_add(request, loadingbay_id=0):
                     val_raw = request.POST.get('lb_eway_validity', '').strip()
                     gi_updates['gatein_eway_validity'] = val_raw or None
                 if gi_updates:
-                    Gatein_info.objects.filter(gatein_job_no=wh_job_id).update(**gi_updates)
+                    Gatein_info.objects.filter(gatein_job_no=target_job_no).update(**gi_updates)
             # Prevent duplicate records: update existing if already present
             job_num = request.POST.get('lb_job_no')
             existing_lb = Loadingbay_Info.objects.filter(lb_job_no=job_num).first()
@@ -244,7 +245,8 @@ def loadingbay_add(request, loadingbay_id=0):
             return redirect(request.META['HTTP_REFERER'])
         else:
             print("I am inside post edit Loading bay")
-            if wh_job_id and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST or 'lb_eway_bill' in request.POST or 'lb_eway_validity' in request.POST):
+            target_job_no = request.POST.get('lb_job_no') or wh_job_id
+            if target_job_no and ('lb_so_number' in request.POST or 'lb_no_of_pcs' in request.POST or 'lb_eway_bill' in request.POST or 'lb_eway_validity' in request.POST):
                 gi_updates = {}
                 if 'lb_so_number' in request.POST:
                     gi_updates['gatein_so_number'] = request.POST.get('lb_so_number') or None
@@ -257,7 +259,7 @@ def loadingbay_add(request, loadingbay_id=0):
                     val_raw = request.POST.get('lb_eway_validity', '').strip()
                     gi_updates['gatein_eway_validity'] = val_raw or None
                 if gi_updates:
-                    Gatein_info.objects.filter(gatein_job_no=wh_job_id).update(**gi_updates)
+                    Gatein_info.objects.filter(gatein_job_no=target_job_no).update(**gi_updates)
             loadingbay_info = Loadingbay_Info.objects.get(pk=loadingbay_id)
             loadingbay_form = LoadingbayddForm(request.POST, instance=loadingbay_info)
             loadingbayimg_info = Loadingbayimages_Info.objects.filter(lbimg_job_no=wh_job_id).first()

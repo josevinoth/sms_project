@@ -177,8 +177,9 @@
                         }
                         document.addEventListener('DOMContentLoaded', function() {
                             var numEl = document.getElementById('lb_eway_bill');
+                            var valEl = document.getElementById('lb_eway_validity');
                             var sel = document.getElementById('lb_eway_toggle');
-                            if (numEl && sel && numEl.value.trim() !== '') {
+                            if (sel && ((numEl && numEl.value.trim() !== '') || (valEl && valEl.value.trim() !== ''))) {
                                 sel.value = 'YES';
                             }
                             toggleLbEwayFields();
@@ -352,16 +353,6 @@
                 <div class="form-group form-group-modern">
                     <label class="form-label-modern field-label d-block">E-way Bill#</label>
                     {% render_field loadingbay_form.lb_eway class="form-control form-control-modern" id="id_lb_eway" %}
-                </div>
-                <div id="eway-extra-fields">
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">E-way Bill Number#</label>
-                        {% render_field loadingbay_form.lb_eway_bill class="form-control form-control-modern" %}
-                    </div>
-                    <div class="form-group form-group-modern">
-                        <label class="form-label-modern field-label d-block">E-way Bill Validity</label>
-                        {% render_field loadingbay_form.lb_validity_date type="datetime-local" class="form-control form-control-modern" %}
-                    </div>
                 </div>
                 <div class="d-none">
                     {% render_field loadingbayimg_form.lbimg_job_no id="lbimg_job_no" value=request.session.ses_gatein_id_nam class="form-control form-control-modern" %}
