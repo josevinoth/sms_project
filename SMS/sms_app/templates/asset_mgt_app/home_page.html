@@ -525,8 +525,11 @@
                             <a href="{% url 'exclusive_open_invoice' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Exclusive <span class="badge badge-light">{{exclusive_list}}</span></a>
                             <a href="{% url 'invoice_list' %}"><i class="fa fa-arrow-right" aria-hidden="true"></i> Invoice List</a>
                         </div>
-                        <a href="{% url 'warehouse_inbound_dashboard' %}"><i class="fa fa-arrow-down" aria-hidden="true"></i> Inbound Dashboard</a>
-                        <a href="{% url 'warehouse_outbound_dashboard' %}"><i class="fa fa-arrow-up" aria-hidden="true"></i> Outbound Dashboard</a>
+                        <button type="button" class="collapsible"><i class="fa fa-tachometer-alt" aria-hidden="true"></i> Dashboards</button>
+                        <div class="content">
+                            <a href="{% url 'warehouse_inbound_dashboard' %}"><i class="fa fa-arrow-down" aria-hidden="true"></i> Inbound Dashboard</a>
+                            <a href="{% url 'warehouse_outbound_dashboard' %}"><i class="fa fa-arrow-up" aria-hidden="true"></i> Outbound Dashboard</a>
+                        </div>
                         <a href="{% url 'warehouse_reports' %}"><i class="fa fa-book" aria-hidden="true"></i> Reports</a>
                         <a href="{% url 'gate_meeting_list' %}"><i class="fas fa-torii-gate" aria-hidden="true"></i> Gate meeting report (Daily)</a>
                         <a href="{% url 'ops_audit_score_list' %}"><i class="fas fa-vr-cardboard" aria-hidden="true"></i> Ops Audit Score Card</a>
