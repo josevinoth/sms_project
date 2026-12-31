@@ -20,6 +20,9 @@ class StockMaintenance(models.Model):
     sm_width = models.FloatField(default=0.0, null=True, blank=True)
     sm_length = models.FloatField(default=0.0, null=True, blank=True)
     sm_uom = models.ForeignKey(Unitofmeasure, on_delete=models.SET_NULL, null=True, blank=True)
+    sm_purchase_uom = models.ForeignKey(Unitofmeasure, on_delete=models.SET_NULL, related_name='sm_purchase_uom', null=True, blank=True)
+    sm_purchase_qty = models.FloatField(default=0.0, null=True, blank=True)
+    sm_conversion_factor = models.FloatField(default=1.0, null=True, blank=True)
     
     sm_count = models.FloatField(default=0.0, null=True, blank=True)
     sm_cft = models.FloatField(default=0.0, null=True, blank=True)

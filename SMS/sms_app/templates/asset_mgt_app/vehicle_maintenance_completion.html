@@ -1,0 +1,178 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% load widget_tweaks %}
+{% block content %}
+
+<div class="container-fluid py-4">
+  <!-- ══ Header ══ -->
+  <div class="modern-header d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0 text-white">
+      <i class="fas fa-check-circle mr-2"></i> {{ page_title }}
+    </h2>
+    <div class="d-flex" style="gap: 12px;">
+      <a href="{% url 'vehicle_maintenance_receiving' record.id %}" class="btn-modern btn-cancel py-2 px-3" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+        <i class="fas fa-arrow-left"></i> FORM 2
+      </a>
+      <a href="{% url 'vehicle_maintenance_list' %}" class="btn-modern btn-cancel py-2 px-4" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+        <i class="fas fa-list"></i> LIST
+      </a>
+    </div>
+  </div>
+
+  <!-- ══ 7-Stage Maintenance Flow Pipeline ══ -->
+  {% include "asset_mgt_app/_vm_stepper.html" %}
+
+  <!-- ══ Auto-Linked Summary (Form 1 + Form 2) ══ -->
+  <div class="modern-card p-3 mb-4" style="border-left: 4px solid #16a34a;">
+    <div class="row text-left small">
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Complaint ID</div>
+        <div class="font-weight-bold text-primary">{{ record.vmr_complaint_id }}</div>
+      </div>
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Veh No</div>
+        <div class="font-weight-bold">{{ record.vmr_vehicle }}</div>
+      </div>
+      <div class="col-md-3 col-6 mb-2">
+        <div class="text-muted">Workshop Name</div>
+        <div class="font-weight-bold">{{ receiving.workshop_name }}</div>
+      </div>
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Estimated Cost</div>
+        <div class="font-weight-bold">{{ receiving.estimated_repair_cost|default:"—" }}</div>
+      </div>
+      <div class="col-md-3 col-6 mb-2">
+        <div class="text-muted">Current Flow Status</div>
+        <div class="font-weight-bold">{{ record.vmr_status }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Form ══ -->
+  <form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="modern-card p-4">
+      <div class="row g-4">
+
+        <!-- COLUMN 1 -->
+        <div class="col-12 col-lg-6 mb-4 mb-lg-0">
+          <div class="form-section h-100 p-3" style="border-radius:12px; background:var(--bg-section, rgba(0,0,0,0.02)); border:1px solid var(--border-light, #e2e8f0);">
+            <div class="form-section-title mb-3">
+              <i class="fas fa-wrench text-primary mr-2"></i> Stage 5: Repair Completion &amp; Invoice
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Actual Repair Completed Date &amp; Time <span class="text-danger">*</span></label>
+              {% render_field form.actual_completed_datetime class="form-control form-control-modern" %}
+              {% if form.actual_completed_datetime.errors %}<small class="text-danger">{{ form.actual_completed_datetime.errors|join:", " }}</small>{% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Final Repair Details</label>
+              {% render_field form.final_repair_details class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Spare Parts Replaced</label>
+              {% render_field form.spare_parts_replaced class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Final Repair Cost</label>
+              {% render_field form.final_repair_cost class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-0">
+              <label class="form-label-modern font-weight-bold">Workshop Invoice</label>
+              <input type="file" name="workshop_invoice" id="id_workshop_invoice" class="form-control form-control-modern">
+              {% if completion and completion.workshop_invoice %}
+                <small class="d-block mt-2">
+                  Current Invoice:
+                  <a href="{{ completion.workshop_invoice.url }}" target="_blank" class="font-weight-bold text-primary">
+                    <i class="fas fa-file-invoice mr-1"></i>View Uploaded Invoice
+                  </a>
+                </small>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUMN 2 -->
+        <div class="col-12 col-lg-6">
+          <div class="form-section h-100 p-3" style="border-radius:12px; background:var(--bg-section, rgba(0,0,0,0.02)); border:1px solid var(--border-light, #e2e8f0);">
+            <div class="form-section-title mb-3">
+              <i class="fas fa-shield-alt text-primary mr-2"></i> Stages 6–7: Clearance &amp; Operations Release
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Vehicle Trial Run</label>
+              {% render_field form.vehicle_trial_run class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Maintenance Team Clearance</label>
+              {% render_field form.maintenance_team_clearance class="form-control form-control-modern" %}
+              <small class="text-muted">Approving this moves status to <strong>Awaiting Operations Clearance</strong>.</small>
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Operations Verification</label>
+              {% render_field form.operations_verification class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Vehicle Release Date &amp; Time</label>
+              {% render_field form.vehicle_release_datetime class="form-control form-control-modern" %}
+              <small class="text-muted">Auto-filled when releasing the vehicle if left blank.</small>
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Vehicle Available for Operations</label>
+              {% render_field form.vehicle_available_for_operations class="form-control form-control-modern" %}
+              <small class="text-muted">Setting both Operations Verification = <strong>Approved</strong> and Available = <strong>Yes</strong> closes the complaint as <strong>Closed – Vehicle Available</strong>.</small>
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Driver Confirmation</label>
+              {% render_field form.driver_confirmation class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-0">
+              <label class="form-label-modern font-weight-bold">Remarks</label>
+              {% render_field form.remarks class="form-control form-control-modern" %}
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ══ SMART WORKFLOW ACTION BUTTONS ══ -->
+      <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap" style="gap: 12px;">
+        <a href="{% url 'vehicle_maintenance_receiving' record.id %}" class="btn-modern btn-cancel py-2 px-4" style="text-decoration: none;">
+          <i class="fas fa-arrow-left mr-1"></i> PREVIOUS: FORM 2
+        </a>
+        <div class="d-flex flex-wrap justify-content-end" style="gap: 10px;">
+          <button type="submit" name="save_action" value="save" class="btn-modern btn-submit py-2 px-3">
+            <i class="fas fa-save mr-1"></i> SAVE
+          </button>
+
+          {% if flow_step_num <= 5 %}
+            <button type="submit" name="save_action" value="clear_for_ops" class="btn-modern btn-submit py-2 px-3" style="background: #ea580c;">
+              <i class="fas fa-clipboard-check mr-1"></i> CLEAR FOR OPERATIONS
+            </button>
+          {% endif %}
+
+          {% if flow_step_num < 7 %}
+            <button type="submit" name="save_action" value="verify_and_release" class="btn-modern btn-submit py-2 px-3" style="background: #16a34a;">
+              <i class="fas fa-check-circle mr-1"></i> VERIFY &amp; CLOSE – VEHICLE AVAILABLE
+            </button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <!-- ══ Status Transition Timeline ══ -->
+  {% include "asset_mgt_app/_vm_status_timeline.html" %}
+</div>
+
+{% endblock content %}

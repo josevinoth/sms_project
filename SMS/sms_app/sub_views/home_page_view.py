@@ -15,6 +15,7 @@ from ..utils.page_catalog import get_user_navigation_permissions
 
 from ..sub_models.DG_cargo_checklist_mod import DGcargovalueInfo
 from ..sub_models.maintenance_mod import MaintenanceInfo
+from ..sub_models.vehicle_maintenance_mod import VehicleMaintenance
 from ..sub_models.pk_needassessment_mod import PkneedassessmentInfo
 from ..sub_models.wh_highvaluecheck_info_mod import HighvalueInfo
 from ..sub_models.vehicle_allotment_mod import Vehicle_allotmentInfo
@@ -71,6 +72,10 @@ def home_page(request):
     finance_listcount =MaintenanceInfo.objects.filter(mi_approval_status_id=2).count()
     need_assessment_count= PkneedassessmentInfo.objects.filter(na_status_id=5).count()
     sell_rate_approval_count = Vehicle_allotmentInfo.objects.filter(va_status_id=6).count()
+    vm_approval_count = VehicleMaintenance.objects.filter(
+        vmr_status=VehicleMaintenance.FLOW_APPROVAL_PENDING,
+        receiving__repair_approval='Pending',
+    ).count()
 
     # Last 6 months labels used across monthly warehouse charts.
     now = timezone.now()
@@ -233,6 +238,7 @@ def home_page(request):
                'manager_listcount': manager_listcount,
                'finance_listcount': finance_listcount,
                'sell_rate_approval_count': sell_rate_approval_count,
+               'vm_approval_count': vm_approval_count,
                'count_retrival': count_retrival,
                'count_acceptance': count_acceptance,
                'customer_rate_due_count': customer_rate_due_count,

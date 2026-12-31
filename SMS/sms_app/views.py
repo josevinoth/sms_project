@@ -193,6 +193,20 @@ from .sub_views.driver_log_sheet_view import (
 )
 from .sub_views.dmr_report_view import get_dmr_email_details
 from .sub_views.maintenance_view import maintenance_add,maintenance_delete,maintenance_edit,maintenance_list,fetch_vehicle_details,fetch_filtered_vehicles,maintenance_pdf,manager_approval_list,manager_approve,finance_approval_list,finance_approve
+from .sub_views.vehicle_maintenance_view import (
+    vehicle_maintenance_list,
+    vehicle_maintenance_add,
+    vehicle_maintenance_edit,
+    vehicle_maintenance_receiving,
+    vehicle_maintenance_completion,
+    vehicle_maintenance_delete,
+    vehicle_maintenance_photo_delete,
+    vehicle_maintenance_approval_list,
+    vehicle_maintenance_approve,
+    vehicle_maintenance_reject,
+    fetch_vm_vehicle_info,
+    fetch_vm_driver_info,
+)
 from .sub_views.stock_maintenance_view import stock_maintenance_list, stock_maintenance_add, stock_maintenance_add_for_vendor, stock_maintenance_edit, stock_maintenance_delete, get_part_details
 from .sub_views.trans_invoice_view import (trans_invoice_add,trans_invoice_list,trans_invoice_list_ajax,trans_invoice_delete,fetch_customer_details,trans_invoice_list_woh,trans_invoice_remove_woh,trans_invoice_add_woh,trans_invoice_excel,trans_invoice_edit,trans_invoice_tally_excel,trans_invoice_cnote_pdf,trans_invoice_ann1_pdf,trans_invoice_upload_pdf,trans_invoice_combined_pdf)
 from .sub_views.sales_return_invoice_view import (sales_return_invoice_add,sales_return_invoice_edit,sales_return_invoice_list,sales_return_invoice_delete,fetch_customer_invoices,fetch_invoice_trip_charges,)
@@ -209,6 +223,7 @@ from .sub_views.sale_enquiry_view import sale_enquiry_list, sale_enquiry_add, sa
 from .sub_views.invoice_documents_view import invoice_documents_list, invoice_documents_add, invoice_documents_list_ajax_view, view_invoice_combined_pdf, invoice_completed_documents_list, invoice_completed_documents_list_ajax_view
 from .sub_views.pk_production_dashboard_view import pk_production_dashboard, update_production_status
 from .sub_views.pk_production_calendar_view import pk_production_calendar, pk_production_team_master, pk_production_attendance
+from .sub_views.pk_role_dashboards_view import pms_engg_dashboard, pms_pr_head_dashboard, pms_pr_sup_dashboard
 from .sub_views.pk_production_return_view import pk_production_return_list, pk_production_return_detail, pk_production_return_submit, pk_production_return_edit, pk_production_return_edit_save, pk_production_return_reset, pk_production_return_pdf
 from .sub_views.pk_return_acceptance_view import pk_return_acceptance_list, pk_accept_production_return, pk_reject_production_return
 from .sub_views.pk_purchase_return_view import pk_purchase_return_list, pk_process_purchase_return
@@ -216,7 +231,7 @@ from .sub_views.pk_quality_check_view import pk_quality_check_list, pk_quality_c
 from .sub_views.pk_tool_master_view import pk_tool_master_list, pk_tool_master_add, pk_tool_master_delete
 from .sub_views.privacy_policy_view import privacy_policy
 from .sub_views.deletion_log_view import deletion_log_list
-from .sub_views.stock_description_view import stock_description_add, stock_description_delete, stock_description_search
+from .sub_views.stock_description_view import stock_description_add, stock_description_list, stock_description_delete, stock_description_search
 from .sub_views.prime_trip_view import prime_trip_add, prime_trip_list
 from .sub_views.pk_invoice_view import pk_invoice_list, pk_invoice_add, pk_invoice_pdf, pk_invoice_get_po_items, pk_invoice_get_customer_jobs, pk_invoice_tally_excel
 from .sub_views.tms_petty_cash_view import tms_petty_cash_add,tms_petty_cash_delete,tms_petty_cash_list,generate_tms_petty_cash_number,get_tms_trips_by_date,tms_petty_cash_export_tally,get_ledger_balance,tms_petty_cash_voucher_print,add_tms_expense_type,tms_petty_cash_combined_pdf,tms_petty_cash_export_zip
@@ -227,6 +242,8 @@ from .sub_views.pk_manpower_view import add_manpower_consumption, get_manpower_c
 from .sub_views.cs_kpi_dashboard_view import cs_kpi_dashboard, get_cs_kpi_dashboard_data
 from .sub_views.ops_dashboard_view import ops_dashboard, get_ops_dashboard_data
 from .sub_views.wms_kpi_dashboard_view import wms_kpi_dashboard, get_wms_kpi_dashboard_data
+from .sub_views.warehouse_inbound_dashboard_view import warehouse_inbound_dashboard, get_warehouse_inbound_dashboard_data
+from .sub_views.warehouse_outbound_dashboard_view import warehouse_outbound_dashboard, get_warehouse_outbound_dashboard_data
 warehouse_dashboard = wms_kpi_dashboard
 from .sub_views.pk_consumption_report_view import export_consumption_excel, export_consumption_pdf
 from .sub_views.transport_reports_view import vendor_rate_report, customer_rate_report, vendor_rate_report_ajax, customer_rate_report_ajax

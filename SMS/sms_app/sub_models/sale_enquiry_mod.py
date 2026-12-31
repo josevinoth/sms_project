@@ -51,11 +51,16 @@ class SaleEnquiry(models.Model):
     tr_tonnage = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
 
     # Packing Fields
+    SURVEY_CHOICES = [
+        ('Required', 'Required'),
+        ('Not Required', 'Not Required'),
+    ]
     pa_customer_type = models.ForeignKey(Packreuqirementinfo, on_delete=models.CASCADE, null=True, blank=True)
     pa_inhouse_onsite = models.CharField(max_length=100, default='', blank=True, null=True)
     pa_lul_scope = models.CharField(max_length=100, default='', blank=True, null=True)
     pa_transport_scope = models.CharField(max_length=100, default='', blank=True, null=True)
     pa_no_of_boxes_per_month = models.IntegerField(blank=True, null=True)
+    pa_survey = models.CharField(max_length=20, choices=SURVEY_CHOICES, default='', blank=True, null=True)
     pa_rfq_closed_date = models.DateField(blank=True, null=True)
     pa_remarks = models.TextField(default='', blank=True, null=True)
 

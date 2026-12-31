@@ -13,6 +13,9 @@ class PkpartcodeInfo(models.Model):
     pc_updated_by = models.ForeignKey(MyUser, on_delete=models.CASCADE, related_name='pc_updated_by',db_column='pc_updated_by', null=True)
     pc_con_length = models.FloatField(blank=True, null=True, default=0.0)
     pc_diameter_width = models.CharField(max_length=20,blank=True, null=True, default=0.0)
+    pc_purchase_uom = models.ForeignKey(Unitofmeasure, on_delete=models.SET_NULL, related_name='pc_purchase_uom', null=True, blank=True)
+    pc_consumption_uom = models.ForeignKey(Unitofmeasure, on_delete=models.SET_NULL, related_name='pc_consumption_uom', null=True, blank=True)
+    pc_conversion_factor = models.FloatField(default=1.0, null=True, blank=True)
 
     class Meta:
         ordering = ["pc_code"]

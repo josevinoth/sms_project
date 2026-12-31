@@ -1,0 +1,113 @@
+{% extends 'asset_mgt_app/base_modern.html' %}
+{% load static %}
+{% block title %}ENGG — Pack Operations Cockpit{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'dashboard.css' %}?v=20261023-05">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    html, body { background: #030718 !important; color: #e2e8f0 !important; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important; }
+    .pms-cockpit { width: 100%; min-height: calc(100vh - 70px); padding: 6px 8px; background: radial-gradient(circle at 15% 10%, #081136 0%, #030718 100%); display: flex; flex-direction: column; gap: 6px; }
+    .pms-topbar { display: flex; justify-content: space-between; align-items: center; background: rgba(10, 18, 48, 0.92); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 6px 12px; }
+    .pms-kpi-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .pms-kpi-card { background: linear-gradient(155deg, rgba(13, 24, 62, 0.95), rgba(6, 12, 36, 0.95)); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 8px; padding: 8px 10px; position: relative; }
+    .pms-kpi-top { display: flex; justify-content: space-between; align-items: center; }
+    .pms-kpi-title { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; }
+    .pms-kpi-ico { width: 20px; height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; background: rgba(56,189,248,0.14); color: #38bdf8; }
+    .pms-kpi-num { font-size: 1.3rem; font-weight: 800; color: #f8fafc; line-height: 1.15; margin: 4px 0 3px 0; }
+    .pms-kpi-bot { display: flex; justify-content: space-between; align-items: center; font-size: 0.65rem; color: #94a3b8; }
+    .pms-tag { padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.62rem; background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+    .pms-mid-grid { display: grid; grid-template-columns: 1.85fr 1fr; gap: 6px; }
+    .pms-bot-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px; flex: 1; }
+    .pms-panel { background: rgba(10, 18, 48, 0.92); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+    .pms-panel-hdr { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #38bdf8; border-bottom: 1px solid rgba(51, 65, 85, 0.65); padding-bottom: 5px; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+    .pms-pipe-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
+    .pms-pipe-tile { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.16); border-radius: 7px; padding: 7px 8px; display: flex; flex-direction: column; justify-content: space-between; }
+    .pms-pipe-num { font-size: 1.15rem; font-weight: 800; color: #f8fafc; }
+    .pms-prog-row { margin-bottom: 7px; }
+    .pms-prog-bar { height: 5px; border-radius: 99px; background: rgba(51, 65, 85, 0.7); overflow: hidden; margin-top: 3px; }
+    .pms-prog-fill { height: 100%; border-radius: 99px; }
+    .pms-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(51, 65, 85, 0.45); border-radius: 6px; margin-bottom: 5px; font-size: 0.74rem; }
+    @media (max-width: 991px) { .pms-kpi-strip { grid-template-columns: repeat(2, 1fr); } .pms-mid-grid, .pms-bot-grid, .pms-pipe-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="pms-cockpit">
+    <div class="pms-topbar">
+        <div class="d-flex align-items-center" style="gap: 8px;">
+            <span class="badge badge-info px-2 py-1" style="font-size: 0.68rem;">PMS · ENGG</span>
+            <strong style="font-size: 0.85rem; letter-spacing: 0.5px;">ENGINEERING PACK OPERATIONS</strong>
+            <span class="pms-tag">{{ today|date:"d M Y" }}</span>
+        </div>
+        <span class="pms-tag">LIVE SYNC</span>
+    </div>
+
+    <div class="pms-kpi-strip">
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">ENQ with NA vs QUOTE</span><span class="pms-kpi-ico"><i class="fas fa-file-alt"></i></span></div><div class="pms-kpi-num">{{ enq_count }} / {{ na_total }} / {{ quote_total }}</div><div class="pms-kpi-bot"><span>Enq · NA · Quotes</span><span class="pms-tag">Active</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Survey Req vs Actual</span><span class="pms-kpi-ico"><i class="fas fa-clipboard-check"></i></span></div><div class="pms-kpi-num">{{ na_total }} / {{ na_completed }}</div><div class="pms-kpi-bot"><span>Requested · Done</span><span class="pms-tag">Survey</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Survey with Quote</span><span class="pms-kpi-ico"><i class="fas fa-calculator"></i></span></div><div class="pms-kpi-num">{{ na_with_quote }} / {{ na_total }}</div><div class="pms-kpi-bot"><span>Quoted Surveys</span><span class="pms-tag">Q-5</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Production vs Indent</span><span class="pms-kpi-ico"><i class="fas fa-cogs"></i></span></div><div class="pms-kpi-num">{{ prod_planned }} / {{ indents_created }}</div><div class="pms-kpi-bot"><span>Plans · Indents</span><span class="pms-tag">9PM Sync</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Q-1, Q-2, Q-3 / Q4</span><span class="pms-kpi-ico"><i class="fas fa-shield-alt"></i></span></div><div class="pms-kpi-num">{{ qc_passed }} / {{ qc_total }}</div><div class="pms-kpi-bot"><span>Internal/External</span><span class="pms-tag">QC Pass</span></div></div>
+        <div class="pms-kpi-card"><div class="pms-kpi-top"><span class="pms-kpi-title">Ready to INV</span><span class="pms-kpi-ico" style="color:#f59e0b;background:rgba(245,158,11,0.14);"><i class="fas fa-file-invoice-dollar"></i></span></div><div class="pms-kpi-num">{{ ready_to_inv }}</div><div class="pms-kpi-bot"><span>Pending Billing</span><span class="pms-tag" style="color:#fbbf24;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.15);">Invoice</span></div></div>
+    </div>
+
+    <div class="pms-mid-grid">
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span><i class="fas fa-chart-line mr-1"></i> Engineering Conversion Velocity (NA → Quote → Plan → Indent → QC → INV)</span><span>FLOW CURVE</span></div>
+            <div style="height: 205px;"><canvas id="enggChart"></canvas></div>
+        </div>
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span><i class="fas fa-layer-group mr-1"></i> Quality &amp; Briefing Allocation</span><span>Q1 – Q5</span></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Pre Production Briefing</span><span class="text-info font-weight-bold">{{ prod_planned }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 75%; background:#38bdf8;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Q-1, Q-2, Q-3 (Internal / External)</span><span class="text-primary font-weight-bold">{{ qc_total }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 60%; background:#818cf8;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Q4 (Final QC Cleared)</span><span class="text-success font-weight-bold">{{ qc_passed }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 85%; background:#10b981;"></div></div></div>
+            <div class="pms-prog-row"><div class="d-flex justify-content-between small"><span>Q-5 (Sales Quotations)</span><span class="text-warning font-weight-bold">{{ quote_total }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 70%; background:#f59e0b;"></div></div></div>
+            <div class="pms-prog-row mb-0"><div class="d-flex justify-content-between small"><span>Ready to INV</span><span class="text-danger font-weight-bold">{{ ready_to_inv }}</span></div><div class="pms-prog-bar"><div class="pms-prog-fill" style="width: 40%; background:#ef4444;"></div></div></div>
+        </div>
+    </div>
+
+    <div class="pms-bot-grid">
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span>Engineering Movement Pipeline</span><span class="pms-tag">Live Sync</span></div>
+            <div class="pms-pipe-grid">
+                <div class="pms-pipe-tile"><small class="text-muted">#1 Enquiries</small><div class="pms-pipe-num">{{ enq_count }}</div><small class="text-info">Pack ENQ</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#2 Need Assess.</small><div class="pms-pipe-num">{{ na_total }}</div><small class="text-info">Survey Req</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#3 Quoted</small><div class="pms-pipe-num text-success">{{ na_with_quote }}</div><small class="text-success">Q-5 Sales</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#4 Planned</small><div class="pms-pipe-num text-warning">{{ prod_planned }}</div><small class="text-warning">Calendar</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#5 Indents</small><div class="pms-pipe-num text-primary">{{ indents_created }}</div><small class="text-primary">BOM Issued</small></div>
+                <div class="pms-pipe-tile"><small class="text-muted">#6 Ready INV</small><div class="pms-pipe-num text-danger">{{ ready_to_inv }}</div><small class="text-danger">Pending Bill</small></div>
+            </div>
+        </div>
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span>Survey &amp; Indent SLA</span><span>METRICS</span></div>
+            <div class="pms-stat-row"><span>Total Packaging Enquiries</span><span class="pms-tag">{{ enq_count }}</span></div>
+            <div class="pms-stat-row"><span>Completed Surveys</span><span class="pms-tag">{{ na_completed }}</span></div>
+            <div class="pms-stat-row"><span>Total Quotations</span><span class="pms-tag">{{ quote_total }}</span></div>
+            <div class="pms-stat-row"><span>Production Plans vs Indents</span><span class="pms-tag">{{ prod_planned }} / {{ indents_created }}</span></div>
+        </div>
+        <div class="pms-panel">
+            <div class="pms-panel-hdr"><span>Quality &amp; Billing Controls</span><span>Q1–Q5</span></div>
+            <div class="pms-stat-row"><span>Q-1, Q-2, Q-3 Total</span><span class="pms-tag">{{ qc_total }}</span></div>
+            <div class="pms-stat-row"><span>Q4 Passed</span><span class="pms-tag">{{ qc_passed }}</span></div>
+            <div class="pms-stat-row"><span>QC Failed</span><span class="pms-tag" style="color:#f87171;border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.15);">{{ qc_failed }}</span></div>
+            <div class="pms-stat-row"><span>Ready to Invoice</span><span class="pms-tag" style="color:#fbbf24;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.15);">{{ ready_to_inv }}</span></div>
+        </div>
+    </div>
+</div>
+<script>
+const ctx = document.getElementById('enggChart').getContext('2d');
+const grad = ctx.createLinearGradient(0, 0, 0, 200);
+grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: ['Need Assessments', 'Surveys Quoted', 'Production Plans', 'Indents Created', 'QC Passed', 'Ready to INV'],
+        datasets: [
+            { label: 'Actual', data: [{{ na_total }}, {{ na_with_quote }}, {{ prod_planned }}, {{ indents_created }}, {{ qc_passed }}, {{ ready_to_inv }}], borderColor: '#38bdf8', backgroundColor: grad, fill: true, tension: 0.42, borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: '#38bdf8' },
+            { label: 'Target', data: [{{ na_total }}, {{ na_total }}, {{ na_with_quote }}, {{ prod_planned }}, {{ indents_created }}, {{ qc_passed }}], borderColor: '#f59e0b', backgroundColor: 'transparent', tension: 0.42, borderWidth: 2, borderDash: [4,4], pointRadius: 3, pointBackgroundColor: '#f59e0b' }
+        ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 11 } } } }, scales: { y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }, x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.05)' } } } }
+});
+</script>
+{% endblock %}
