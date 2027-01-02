@@ -570,15 +570,28 @@ def bom_rule_form_view(request, pk=0):
         rule.br_helper_workers = int(request.POST.get('br_helper_workers') or 0)
         rule.br_helper_hours = float(request.POST.get('br_helper_hours') or 0.0)
         calc_hrs = (rule.br_skilled_workers * rule.br_skilled_hours) + (rule.br_unskilled_workers * rule.br_unskilled_hours) + (rule.br_helper_workers * rule.br_helper_hours)
-        rule.br_man_hours_per_box = round(calc_hrs, 2) if calc_hrs > 0 else float(request.POST.get('br_man_hours_per_box') or 8.0)
+        rule.br_man_hours_per_box = round(calc_hrs, 2) if calc_hrs > 0 else float(request.POST.get('br_man_hours_per_box') or 0.0)
         rule.br_req_type_id = request.POST.get('br_req_type') or None
-        rule.br_template_type = request.POST.get('br_template_type') or 'all'
+        posted_tmpl = request.POST.get('br_template_type')
+        if posted_tmpl:
+            rule.br_template_type = posted_tmpl
+        elif rule.br_req_type_id:
+            rt_obj = Natypeofreq.objects.filter(id=rule.br_req_type_id).first()
+            rt_txt = (rt_obj.type_of_req if rt_obj else '').lower()
+            if 'skid' in rt_txt:
+                rule.br_template_type = 'skid_base'
+            elif 'plywood' in rt_txt:
+                rule.br_template_type = 'plywood_box'
+            else:
+                rule.br_template_type = 'all'
+        else:
+            rule.br_template_type = 'all'
         rule.br_min_weight_kg = float(request.POST.get('br_min_weight_kg') or 0.0)
         rule.br_max_weight_kg = float(request.POST.get('br_max_weight_kg') or 500.0)
-        rule.br_nail_kg_per_cft = float(request.POST.get('br_nail_kg_per_cft') or 0.45)
-        rule.br_nail_kg_per_100sqft = float(request.POST.get('br_nail_kg_per_100sqft') or 0.35)
-        rule.br_vci_overlap_pct = float(request.POST.get('br_vci_overlap_pct') or 15.0)
-        rule.br_strapping_pitch_ft = float(request.POST.get('br_strapping_pitch_ft') or 2.5)
+        rule.br_nail_kg_per_cft = float(request.POST.get('br_nail_kg_per_cft') or 0.0)
+        rule.br_nail_kg_per_100sqft = float(request.POST.get('br_nail_kg_per_100sqft') or 0.0)
+        rule.br_vci_overlap_pct = float(request.POST.get('br_vci_overlap_pct') or 0.0)
+        rule.br_strapping_pitch_ft = float(request.POST.get('br_strapping_pitch_ft') or 0.0)
         rule.br_heavy_bracing = request.POST.get('br_heavy_bracing') in ('on', 'true', '1', 'True')
         rule.br_priority = int(request.POST.get('br_priority') or 10)
         rule.br_is_active = request.POST.get('br_is_active', 'on') in ('on', 'true', '1', 'True')
@@ -640,7 +653,7 @@ def bom_rule_form_view(request, pk=0):
             for c in rule.components.all()
         ]
     else:
-        components = _default_components_for_rule(rule)
+        components = []
 
     context = {
         'rule': rule,
