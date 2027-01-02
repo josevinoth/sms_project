@@ -74,12 +74,22 @@
                         <input type="text" name="co_eseal_number" value="{{ cn.co_eseal_number|default:trip.tr_eseal_number|default:'' }}" placeholder="RFID / E-Seal No">
                     </div>
                     <div class="form-group">
-                        <label>DAN / AOD No</label>
-                        <input type="text" name="co_dan_aod_no" value="{{ cn.co_dan_aod_no|default:trip.tr_dan_aod_no|default:'' }}" placeholder="e.g. 75345">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                            <label style="margin:0;">DAN / AOD No(s)</label>
+                            <button type="button" onclick="addGateField('danContainer', 'co_dan_aod_no[]', 'e.g. 75345')" style="padding:2px 8px; font-size:0.75rem; border-radius:6px; border:1px solid #38bdf8; background:rgba(56,189,248,0.12); color:#0284c7; cursor:pointer; font-weight:600;">+ Add</button>
+                        </div>
+                        <div id="danContainer" style="display:grid; gap:6px;">
+                            <input type="text" name="co_dan_aod_no[]" value="{{ cn.co_dan_aod_no|default:trip.tr_dan_aod_no|default:'' }}" placeholder="e.g. 75345">
+                        </div>
                     </div>
                     <div class="form-group">
-                        <label>Brandix Export Invoice No</label>
-                        <input type="text" name="co_client_invoice_no" value="{{ cn.co_client_invoice_no|default:trip.tr_client_invoice_no|default:'' }}" placeholder="Export Invoice No">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                            <label style="margin:0;">Brandix Export Invoice No(s)</label>
+                            <button type="button" onclick="addGateField('invContainer', 'co_client_invoice_no[]', 'Export Invoice No')" style="padding:2px 8px; font-size:0.75rem; border-radius:6px; border:1px solid #38bdf8; background:rgba(56,189,248,0.12); color:#0284c7; cursor:pointer; font-weight:600;">+ Add</button>
+                        </div>
+                        <div id="invContainer" style="display:grid; gap:6px;">
+                            <input type="text" name="co_client_invoice_no[]" value="{{ cn.co_client_invoice_no|default:trip.tr_client_invoice_no|default:'' }}" placeholder="Export Invoice No">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Brandix Export Invoice Date</label>
@@ -133,6 +143,16 @@
                 </div>
                 <button type="submit" class="btn-save"><i class="fas fa-save"></i> Save Gate &amp; Sealing Details</button>
             </div>
+            <script>
+            function addGateField(containerId, fieldName, placeholder) {
+                var c = document.getElementById(containerId);
+                var row = document.createElement('div');
+                row.style.cssText = 'display:flex; gap:6px; align-items:center;';
+                row.innerHTML = '<input type="text" name="' + fieldName + '" placeholder="' + placeholder + '" style="flex:1;">' +
+                    '<button type="button" onclick="this.parentElement.remove()" style="padding:4px 8px; border-radius:6px; border:1px solid #ef4444; background:rgba(239,68,68,0.1); color:#ef4444; cursor:pointer;">&times;</button>';
+                c.appendChild(row);
+            }
+            </script>
         </form>
     </div>
 </body>

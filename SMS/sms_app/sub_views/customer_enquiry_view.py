@@ -2470,8 +2470,10 @@ def customer_gate_update(request, enquiry_id):
     if request.method == 'POST':
         seal_no = request.POST.get('co_seal_number', '').strip()
         eseal_no = request.POST.get('co_eseal_number', '').strip()
-        dan_no = request.POST.get('co_dan_aod_no', '').strip()
-        inv_no = request.POST.get('co_client_invoice_no', '').strip()
+        dan_list = [v.strip() for v in request.POST.getlist('co_dan_aod_no[]') if v.strip()]
+        dan_no = ', '.join(dan_list) if dan_list else request.POST.get('co_dan_aod_no', '').strip()
+        inv_list = [v.strip() for v in request.POST.getlist('co_client_invoice_no[]') if v.strip()]
+        inv_no = ', '.join(inv_list) if inv_list else request.POST.get('co_client_invoice_no', '').strip()
         inv_date = request.POST.get('co_client_invoice_date') or None
 
         # Goods details updated by factory person
