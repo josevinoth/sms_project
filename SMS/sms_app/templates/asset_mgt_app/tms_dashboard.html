@@ -767,6 +767,11 @@
                         {% endfor %}
                     </select>
                 </div>
+
+                <!-- Subtle Live Loading Indicator -->
+                <span id="tms-loading-spinner" style="display:none; color:#38bdf8; font-size:0.75rem; margin-left:4px;" title="Fetching live data...">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </span>
             </div>
 
             <!-- Performance Benchmark Color Scale Legend Bar (Matching CS Dashboard) -->
@@ -998,6 +1003,7 @@
     $(document).ready(function() {
         let tripBarChart, csCnoteChart, ownDonutChart, attachedDonutChart, progressChart;
         let progressBreakdowns = {};
+        let tmsActiveRequests = 0;
         let currentProgressView = 'ranges'; // 'ranges' or 'vehicles'
         let selectedBucket = null;
         let lastProgressData = null;
@@ -1577,6 +1583,9 @@
             const attachedVehicleNum = $('#attached-vehicle-select').val();
             const branchId = $('#branch-select').val();
 
+            tmsActiveRequests++;
+            $('#tms-loading-spinner').show();
+
             $.ajax({
                 url: "{% url 'get_tms_dashboard_data' %}",
                 data: { 
@@ -1621,6 +1630,15 @@
                         ownDonutChart.update();
                         attachedDonutChart.data.datasets[0].data = data.donut_attached;
                         attachedDonutChart.update();
+                    }
+                },
+                error: function(err) {
+                    console.error("Failed to load TMS dashboard data", err);
+                },
+                complete: function() {
+                    tmsActiveRequests = Math.max(0, tmsActiveRequests - 1);
+                    if (tmsActiveRequests === 0) {
+                        $('#tms-loading-spinner').hide();
                     }
                 }
             });

@@ -1,0 +1,222 @@
+<style>
+  .vm-flow-wrapper {
+    background: var(--bg-card, #ffffff);
+    border: 1px solid var(--border-light, #e2e8f0);
+    border-radius: 14px;
+    padding: 16px 20px 14px;
+    margin-bottom: 20px;
+  }
+  .vm-flow-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .vm-flow-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted, #64748b);
+  }
+  .vm-flow-pipeline {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+  .vm-flow-node {
+    flex: 1 1 0;
+    min-width: 105px;
+    text-align: center;
+    position: relative;
+    text-decoration: none !important;
+    color: var(--text-muted, #64748b);
+    padding: 2px 4px;
+  }
+  .vm-flow-node::after {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: calc(50% + 18px);
+    right: calc(-50% + 18px);
+    height: 3px;
+    background: var(--border-light, #cbd5e1);
+    z-index: 0;
+  }
+  .vm-flow-node:last-child::after {
+    display: none;
+  }
+  .vm-flow-node.done::after {
+    background: #16a34a;
+  }
+  .vm-flow-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    margin: 0 auto 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.82rem;
+    font-weight: 700;
+    background: #e2e8f0;
+    color: #475569;
+    position: relative;
+    z-index: 1;
+    transition: transform 0.15s ease;
+  }
+  .vm-flow-node.done .vm-flow-dot {
+    background: #16a34a;
+    color: #ffffff;
+  }
+  .vm-flow-node.current .vm-flow-dot {
+    background: var(--node-color, #2563eb);
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+    transform: scale(1.08);
+  }
+  .vm-flow-node.current .vm-flow-name {
+    color: var(--text-main, #0f172a);
+    font-weight: 700;
+  }
+  .vm-flow-node.done .vm-flow-name {
+    color: #15803d;
+    font-weight: 600;
+  }
+  .vm-flow-node.vm-locked {
+    pointer-events: none;
+    opacity: 0.55;
+  }
+  .vm-flow-name {
+    font-size: 0.74rem;
+    line-height: 1.25;
+    font-weight: 600;
+  }
+  .vm-form-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border-light, #e2e8f0);
+  }
+  .vm-form-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    border: 1px solid var(--border-light, #cbd5e1);
+    color: var(--text-main, #334155);
+    background: transparent;
+    transition: all 0.15s ease;
+  }
+  .vm-form-tab.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff !important;
+  }
+  .vm-form-tab.completed {
+    border-color: #16a34a;
+    color: #15803d;
+  }
+  .vm-form-tab.vm-locked {
+    pointer-events: none;
+    opacity: 0.45;
+  }
+</style>
+
+<div class="vm-flow-wrapper">
+  <div class="vm-flow-header">
+    <div class="vm-flow-title">
+      <i class="fas fa-route mr-1 text-primary"></i> Maintenance Flow (Step {{ flow_step_num }} of 7)
+    </div>
+    <div>
+      <span class="badge px-3 py-1 text-white" style="font-size: 0.8rem; background-color: {% for s in flow_steps %}{% if s.status == flow_status %}{{ s.color }}{% endif %}{% endfor %};">
+        {{ flow_status }}
+      </span>
+      {% if record and record.is_approval_rejected and flow_step_num == 3 %}
+        <span class="badge badge-danger px-2 py-1 ml-1" style="font-size: 0.78rem;">Approval Rejected</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 7-Stage Pipeline -->
+  <div class="vm-flow-pipeline">
+    {% for s in flow_steps %}
+      {% if record and s.form_step == 1 %}
+        <a href="{% url 'vehicle_maintenance_edit' record.id %}"
+           class="vm-flow-node {% if s.num < flow_step_num %}done{% elif s.num == flow_step_num %}current{% endif %}"
+           style="--node-color: {{ s.color }};"
+           title="{{ s.status }} — {{ s.desc }}">
+      {% elif record and s.form_step == 2 %}
+        <a href="{% url 'vehicle_maintenance_receiving' record.id %}"
+           class="vm-flow-node {% if s.num < flow_step_num %}done{% elif s.num == flow_step_num %}current{% endif %}"
+           style="--node-color: {{ s.color }};"
+           title="{{ s.status }} — {{ s.desc }}">
+      {% elif record and s.form_step == 3 and has_receiving %}
+        <a href="{% url 'vehicle_maintenance_completion' record.id %}"
+           class="vm-flow-node {% if s.num < flow_step_num %}done{% elif s.num == flow_step_num %}current{% endif %}"
+           style="--node-color: {{ s.color }};"
+           title="{{ s.status }} — {{ s.desc }}">
+      {% else %}
+        <div class="vm-flow-node {% if s.num == flow_step_num %}current{% else %}vm-locked{% endif %}"
+             style="--node-color: {{ s.color }};"
+             title="{{ s.status }} — {{ s.desc }}">
+      {% endif %}
+          <div class="vm-flow-dot">
+            {% if s.num < flow_step_num %}
+              <i class="fas fa-check"></i>
+            {% else %}
+              {{ s.num }}
+            {% endif %}
+          </div>
+          <div class="vm-flow-name">{{ s.short }}</div>
+      {% if record and s.form_step == 1 %}
+        </a>
+      {% elif record and s.form_step == 2 %}
+        </a>
+      {% elif record and s.form_step == 3 and has_receiving %}
+        </a>
+      {% else %}
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <!-- 3-Form Quick Switch Bar -->
+  <div class="vm-form-tabs">
+    {% if record %}
+      <a href="{% url 'vehicle_maintenance_edit' record.id %}"
+         class="vm-form-tab {% if active_step == 1 %}active{% else %}completed{% endif %}">
+        <i class="fas fa-file-alt"></i> Form 1: Requirements
+      </a>
+      <a href="{% url 'vehicle_maintenance_receiving' record.id %}"
+         class="vm-form-tab {% if active_step == 2 %}active{% elif has_receiving %}completed{% endif %}">
+        <i class="fas fa-tools"></i> Form 2: Receiving &amp; Repair (Stages 2–4)
+      </a>
+      {% if has_receiving %}
+        <a href="{% url 'vehicle_maintenance_completion' record.id %}"
+           class="vm-form-tab {% if active_step == 3 %}active{% elif has_completion %}completed{% endif %}">
+          <i class="fas fa-check-circle"></i> Form 3: Completion &amp; Release (Stages 5–7)
+        </a>
+      {% else %}
+        <span class="vm-form-tab vm-locked" title="Save Form 2 first">
+          <i class="fas fa-lock"></i> Form 3: Completion &amp; Release (Stages 5–7)
+        </span>
+      {% endif %}
+    {% else %}
+      <span class="vm-form-tab active"><i class="fas fa-file-alt"></i> Form 1: Requirements (Stage 1)</span>
+      <span class="vm-form-tab vm-locked"><i class="fas fa-lock"></i> Form 2: Receiving &amp; Repair (Stages 2–4)</span>
+      <span class="vm-form-tab vm-locked"><i class="fas fa-lock"></i> Form 3: Completion &amp; Release (Stages 5–7)</span>
+    {% endif %}
+  </div>
+</div>

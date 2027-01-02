@@ -46,11 +46,13 @@ PAGE_CATALOG = [
                     {'key': 'tms_finance_approval_trip', 'name': 'Finance Approval (Trip)', 'url_name': 'trip_finance_approval_view', 'prefixes': ['/SMS/trip_finance_approval'], 'icon': 'fas fa-money-check-alt'},
                     {'key': 'tms_finance_approval_admin', 'name': 'Finance Approval (Admin)', 'url_name': 'finance_approval_list', 'prefixes': ['/SMS/maintenance/finance-approval', '/SMS/maintenance/finance-approve', '/SMS/finance_approval'], 'icon': 'fas fa-wallet'},
                     {'key': 'tms_checklist_approval', 'name': 'Check List Approval', 'url_name': 'trip_highvalue_list', 'prefixes': ['/SMS/trip_highvalue'], 'icon': 'fas fa-clipboard-check'},
+                    {'key': 'tms_vehicle_maintenance_approval', 'name': 'Vehicle Maintenance Approval', 'url_name': 'vehicle_maintenance_approval_list', 'prefixes': ['/SMS/vm_approval'], 'icon': 'fas fa-wrench'},
                 ]
             },
             {
                 'group_name': 'Fleet & Maintenance',
                 'pages': [
+                    {'key': 'tms_vehicle_maintenance', 'name': 'Vehicle Maintenance', 'url_name': 'vehicle_maintenance_list', 'prefixes': ['/SMS/vehicle_maintenance_', '/SMS/fetch_vm_'], 'icon': 'fas fa-wrench'},
                     {'key': 'tms_maintenance', 'name': 'PO / Maintenance', 'url_name': 'maintenance_list', 'prefixes': ['/SMS/maintenance_'], 'icon': 'fas fa-tools'},
                     {'key': 'tms_maintenance_bill', 'name': 'Maintenance Bill', 'url_name': 'maintenance_bill_list', 'prefixes': ['/SMS/maintenance_bill'], 'icon': 'fas fa-file-invoice-dollar'},
                     {'key': 'tms_fuelfilling', 'name': 'Fuel Filling', 'url_name': 'fuelfilling_list', 'prefixes': ['/SMS/fuelfilling'], 'icon': 'fas fa-gas-pump'},
@@ -478,9 +480,9 @@ def get_default_available_page_keys_for_user(user):
                         if pkey in ('tms_finance_approval_trip', 'tms_finance_approval_admin'):
                             if 'finance' not in dept_name and role_name not in ['admin', 'super user', 'superuser'] and not user.is_superuser:
                                 continue  # Finance approvals belong strictly to Finance
-                        if pkey in ('tms_sell_rate_approval', 'tms_manager_approval', 'tms_checklist_approval'):
+                        if pkey in ('tms_sell_rate_approval', 'tms_manager_approval', 'tms_checklist_approval', 'tms_vehicle_maintenance_approval'):
                             if role_name not in ['admin', 'super user', 'superuser', 'manager'] and 'manager' not in role_name and not user.is_superuser:
-                                continue  # Rate, job card, and checklist approvals belong strictly to Managers/Admins
+                                continue  # Rate, job card, checklist, and vehicle maintenance approvals belong strictly to Managers/Admins
                         if pkey in ('admin_user_approval', 'admin_user_control', 'admin_deletion_logs'):
                             if role_name not in ['admin', 'super user', 'superuser'] and not user.is_superuser:
                                 continue  # Blocked for non-admins

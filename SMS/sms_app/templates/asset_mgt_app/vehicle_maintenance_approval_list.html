@@ -1,0 +1,248 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% block content %}
+
+<style>
+  .vma-tabs {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .vma-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    text-decoration: none !important;
+    border: 1px solid var(--border-light, #cbd5e1);
+    background: var(--bg-card, #ffffff);
+    color: var(--text-main, #334155);
+    transition: all 0.15s ease;
+  }
+  .vma-tab.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff !important;
+  }
+  .vma-tab .badge {
+    font-size: 0.88rem;
+  }
+  .vma-card {
+    background: var(--bg-card, #ffffff);
+    border: 1px solid var(--border-light, #e2e8f0);
+    border-left: 5px solid var(--accent-color, #d97706);
+    border-radius: 12px;
+    padding: 24px 26px;
+    margin-bottom: 18px;
+    font-size: 1rem;
+  }
+  .vma-field-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted, #64748b);
+    margin-bottom: 2px;
+  }
+  .vma-field-value {
+    font-size: 1.02rem;
+    color: var(--text-main, #0f172a);
+    line-height: 1.4;
+  }
+  .vma-cost-box {
+    background: rgba(217, 119, 6, 0.1);
+    border: 1px solid rgba(217, 119, 6, 0.35);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .vma-cost-value {
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #b45309;
+    line-height: 1.2;
+  }
+  .vma-empty {
+    background: var(--bg-card, #ffffff);
+    border: 1px dashed var(--border-light, #cbd5e1);
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--text-muted, #64748b);
+    font-size: 1rem;
+  }
+</style>
+
+<div class="container-fluid py-4">
+  <!-- ══ Header ══ -->
+  <div class="modern-header d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0 text-white">
+      <i class="fas fa-user-check mr-2"></i> Vehicle Maintenance Cost Approval
+    </h2>
+    <div class="d-flex" style="gap: 12px;">
+      <a href="{% url 'home_page' %}" class="btn-modern btn-cancel py-2 px-4" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+        <i class="fas fa-arrow-left"></i> BACK
+      </a>
+    </div>
+  </div>
+
+  <!-- ══ Approval Queue Tabs ══ -->
+  <div class="vma-tabs">
+    <a href="{% url 'vehicle_maintenance_approval_list' %}?tab=pending"
+       class="vma-tab {% if active_tab == 'pending' %}active{% endif %}">
+      <i class="fas fa-hourglass-half"></i> Pending Approval
+      <span class="badge {% if active_tab == 'pending' %}badge-light text-primary{% else %}badge-warning{% endif %} px-2">{{ pending_count }}</span>
+    </a>
+    <a href="{% url 'vehicle_maintenance_approval_list' %}?tab=rejected"
+       class="vma-tab {% if active_tab == 'rejected' %}active{% endif %}">
+      <i class="fas fa-times-circle"></i> Rejected
+      <span class="badge {% if active_tab == 'rejected' %}badge-light text-primary{% else %}badge-danger{% endif %} px-2">{{ rejected_count }}</span>
+    </a>
+    <a href="{% url 'vehicle_maintenance_approval_list' %}?tab=approved"
+       class="vma-tab {% if active_tab == 'approved' %}active{% endif %}">
+      <i class="fas fa-check-circle"></i> Approved History
+      <span class="badge {% if active_tab == 'approved' %}badge-light text-primary{% else %}badge-success{% endif %} px-2">{{ approved_count }}</span>
+    </a>
+  </div>
+
+  <!-- ══ Records ══ -->
+  {% if records %}
+    {% for r in records %}
+    <div class="vma-card"
+         style="--accent-color: {% if r.receiving.repair_approval == 'Approved' %}#16a34a{% elif r.receiving.repair_approval == 'Rejected' %}#dc2626{% else %}#d97706{% endif %};">
+      <div class="row align-items-start">
+        <!-- Left: Details -->
+        <div class="col-lg-8 col-md-7 mb-3 mb-md-0">
+          <div class="d-flex align-items-center flex-wrap mb-3" style="gap: 10px;">
+            <span class="font-weight-bold text-primary" style="font-size: 1.3rem;">{{ r.vmr_complaint_id }}</span>
+            <span class="badge badge-secondary px-3 py-1" style="font-size: 0.92rem;">{{ r.vmr_vehicle }}</span>
+            {% if r.vmr_vehicle_type %}
+              <span class="badge badge-light border px-3 py-1" style="font-size: 0.92rem;">{{ r.vmr_vehicle_type }}</span>
+            {% endif %}
+            {% if r.vmr_complaint_classification == "Critical" %}
+              <span class="badge badge-danger px-3 py-1" style="font-size: 0.92rem;">Critical</span>
+            {% elif r.vmr_complaint_classification == "High" %}
+              <span class="badge px-3 py-1 text-white" style="background:#f97316; font-size: 0.92rem;">High</span>
+            {% elif r.vmr_complaint_classification == "Medium" %}
+              <span class="badge badge-warning px-3 py-1" style="font-size: 0.92rem;">Medium</span>
+            {% else %}
+              <span class="badge badge-success px-3 py-1" style="font-size: 0.92rem;">{{ r.vmr_complaint_classification }}</span>
+            {% endif %}
+            <span class="text-muted ml-1" style="font-size: 0.95rem;">{{ r.vmr_date|date:"d-m-Y" }} · {{ r.vmr_complaint_category }}</span>
+          </div>
+
+          <div class="row mt-2">
+            <div class="col-md-4 mb-3">
+              <div class="vma-field-label">Workshop</div>
+              <div class="vma-field-value font-weight-bold">{{ r.receiving.workshop_name }}</div>
+            </div>
+            <div class="col-md-4 mb-3">
+              <div class="vma-field-label">Driver</div>
+              <div class="vma-field-value font-weight-bold">{{ r.vmr_driver|default:"—" }}{% if r.vmr_driver_code and r.vmr_driver_code not in r.vmr_driver.dm_name %} ({{ r.vmr_driver_code }}){% endif %}</div>
+            </div>
+            <div class="col-md-4 mb-3">
+              <div class="vma-field-label">Est. Completion</div>
+              <div class="vma-field-value font-weight-bold">{{ r.receiving.estimated_completion_date|date:"d-m-Y"|default:"—" }}</div>
+            </div>
+            <div class="col-md-6 mb-3">
+              <div class="vma-field-label">Complaint Description</div>
+              <div class="vma-field-value">{{ r.vmr_complaint_description }}</div>
+            </div>
+            <div class="col-md-6 mb-3">
+              <div class="vma-field-label">Repair Required</div>
+              <div class="vma-field-value">{{ r.receiving.repair_required|default:"—" }}</div>
+            </div>
+            {% if r.receiving.spare_parts_required or r.receiving.root_cause %}
+            <div class="col-md-6 mb-2">
+              <div class="vma-field-label">Root Cause</div>
+              <div class="vma-field-value">{{ r.receiving.root_cause|default:"—" }}</div>
+            </div>
+            <div class="col-md-6 mb-2">
+              <div class="vma-field-label">Spare Parts Required</div>
+              <div class="vma-field-value">{{ r.receiving.spare_parts_required|default:"—" }}</div>
+            </div>
+            {% endif %}
+          </div>
+
+          {% if r.photos.all %}
+          <div class="d-flex flex-wrap mt-2" style="gap: 8px;">
+            {% for p in r.photos.all %}
+            <a href="{{ p.photo.url }}" target="_blank" title="Open photo">
+              <img src="{{ p.photo.url }}" alt="Complaint Photo" style="width: 58px; height: 58px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;" onerror="this.style.display='none';">
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Right: Cost + Approve/Reject Actions -->
+        <div class="col-lg-4 col-md-5">
+          <div class="vma-cost-box mb-3">
+            <div class="text-muted font-weight-bold" style="font-size: 0.85rem; letter-spacing: 0.04em;">ESTIMATED REPAIR COST</div>
+            <div class="vma-cost-value">
+              {% if r.receiving.estimated_repair_cost is not None %}
+                ₹ {{ r.receiving.estimated_repair_cost|floatformat:2 }}
+              {% else %}
+                Not entered
+              {% endif %}
+            </div>
+          </div>
+
+          {% if active_tab == "pending" %}
+            <form method="POST" action="{% url 'vehicle_maintenance_approve' r.id %}" class="mb-2">
+              {% csrf_token %}
+              <input type="text" name="approval_remarks" class="form-control form-control-modern mb-3" placeholder="Optional remarks / reason" style="font-size: 0.96rem;">
+              <div class="d-flex" style="gap: 10px;">
+                <button type="submit" class="btn-modern btn-submit py-2 px-3 flex-fill" style="background: #16a34a; font-size: 0.95rem;"
+                        onclick="return confirm('Approve repair cost for {{ r.vmr_complaint_id }} and start repair?');">
+                  <i class="fas fa-check mr-1"></i> APPROVE
+                </button>
+                <button type="submit" formaction="{% url 'vehicle_maintenance_reject' r.id %}"
+                        class="btn-modern btn-cancel py-2 px-3 flex-fill" style="border-color: #dc2626; color: #dc2626 !important; font-size: 0.95rem;"
+                        onclick="return confirm('Reject repair cost for {{ r.vmr_complaint_id }}?');">
+                  <i class="fas fa-times mr-1"></i> REJECT
+                </button>
+              </div>
+            </form>
+          {% else %}
+            <div class="text-center" style="font-size: 0.95rem;">
+              {% if r.receiving.repair_approval == "Approved" %}
+                <span class="badge badge-success px-3 py-1 mb-2" style="font-size: 0.92rem;">Approved</span>
+              {% else %}
+                <span class="badge badge-danger px-3 py-1 mb-2" style="font-size: 0.92rem;">Rejected</span>
+              {% endif %}
+              <div class="text-muted">By: <strong>{{ r.receiving.approval_by|default:"—" }}</strong></div>
+              <div class="text-muted">Flow: <strong>{{ r.vmr_status }}</strong></div>
+            </div>
+          {% endif %}
+
+          <div class="text-center mt-3">
+            <a href="{% url 'vehicle_maintenance_receiving' r.id %}" class="font-weight-bold text-primary" style="font-size: 0.95rem;">
+              <i class="fas fa-external-link-alt mr-1"></i>View Full Details
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="vma-empty">
+      <i class="fas fa-check-circle fa-2x mb-2 text-success"></i>
+      <h5 class="mb-1">
+        {% if active_tab == "pending" %}
+          No Vehicle Maintenance Approvals Pending
+        {% elif active_tab == "rejected" %}
+          No Rejected Approvals
+        {% else %}
+          No Approved Records Yet
+        {% endif %}
+      </h5>
+      <p class="mb-0 small">Requests requiring cost approval from Form 2 will appear here for authorised approvers.</p>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock content %}

@@ -1,0 +1,1190 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% load static %}
+
+{% block title %}Warehouse Inbound Dashboard{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'dashboard.css' %}?v=20261229-01">
+
+<style>
+    @media screen and (min-width: 992px) {
+        html, body {
+            overflow: hidden !important;
+            height: 100% !important;
+            background: #04081e !important;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        }
+        #main-content, .container-fluid {
+            padding: 0 !important;
+        }
+    }
+
+    @media screen and (max-width: 991px) {
+        html, body {
+            overflow: auto !important;
+            height: auto !important;
+            background: #04081e !important;
+        }
+    }
+
+    .wh-dashboard-root {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: calc(100vh - 66px);
+        display: flex;
+        flex-direction: column;
+        padding: 0.2rem 0.45rem;
+        gap: 0.22rem;
+        box-sizing: border-box;
+        background: #04081e;
+        overflow: hidden;
+    }
+
+    /* Top Control Bar (CS/Ops style) */
+    .wh-top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.3rem;
+        width: 100%;
+        flex-shrink: 0;
+        background: linear-gradient(135deg, rgba(14, 25, 71, 0.95) 0%, rgba(8, 14, 45, 0.98) 100%);
+        border: 1px solid rgba(54, 209, 255, 0.25);
+        border-radius: 6px;
+        padding: 0.16rem 0.4rem;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        height: 34px;
+        box-sizing: border-box;
+    }
+
+    .wh-filter-group {
+        display: flex;
+        align-items: center;
+        gap: 0.28rem;
+        flex-wrap: nowrap;
+        min-width: 0;
+    }
+
+    .wh-mode-switch {
+        display: inline-flex;
+        background: rgba(4, 9, 32, 0.92);
+        border: 1px solid rgba(54, 209, 255, 0.35);
+        border-radius: 5px;
+        padding: 2px;
+        height: 26px;
+        box-sizing: border-box;
+        flex-shrink: 0;
+    }
+
+    .wh-mode-switch a {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.63rem;
+        font-weight: 700;
+        color: #94a3b8;
+        text-decoration: none;
+        padding: 0 0.55rem;
+        border-radius: 3px;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+
+    .wh-mode-switch a.active {
+        background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+        color: #ffffff;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+    }
+
+    .wh-mode-switch a:hover:not(.active) {
+        color: #38bdf8;
+    }
+
+    .filter-pill {
+        background: rgba(4, 9, 32, 0.9);
+        border: 1px solid rgba(54, 209, 255, 0.35);
+        border-radius: 5px;
+        padding: 0.1rem 0.35rem;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        height: 26px;
+        box-sizing: border-box;
+    }
+
+    .filter-pill label {
+        font-size: 0.6rem;
+        color: #38bdf8;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin: 0;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .filter-pill select, .filter-pill input[type="date"] {
+        background: transparent !important;
+        color: #ffffff !important;
+        border: none !important;
+        font-size: 0.7rem;
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+        padding: 0 2px;
+        height: 20px;
+    }
+
+    .filter-pill select option {
+        background: #091336;
+        color: #fff;
+    }
+
+    .filter-pill input[type="date"]::-webkit-calendar-picker-indicator {
+        filter: invert(1);
+        cursor: pointer;
+        opacity: 0.85;
+    }
+
+    .btn-preset-filter {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(54, 209, 255, 0.25);
+        color: #94a3b8;
+        border-radius: 5px;
+        padding: 0 0.42rem;
+        font-size: 0.61rem;
+        font-weight: 600;
+        cursor: pointer;
+        height: 26px;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+
+    .btn-preset-filter:hover {
+        background: rgba(30, 58, 138, 0.5);
+        color: #38bdf8;
+        border-color: #38bdf8;
+    }
+
+    .btn-preset-filter.active {
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.5) 0%, rgba(56, 189, 248, 0.45) 100%);
+        color: #ffffff;
+        border-color: #38bdf8;
+        font-weight: 700;
+    }
+
+    .cs-legend-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.2rem;
+        background: rgba(4, 9, 32, 0.92);
+        border: 1px solid rgba(54, 209, 255, 0.35);
+        border-radius: 5px;
+        padding: 0.1rem 0.36rem;
+        height: 26px;
+        box-sizing: border-box;
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+
+    .legend-title {
+        font-size: 0.56rem;
+        color: #38bdf8;
+        font-weight: 800;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .cs-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 0.55rem;
+        font-weight: 800;
+        padding: 1px 4px;
+        border-radius: 3px;
+        white-space: nowrap;
+    }
+
+    .leg-red { background: rgba(248, 113, 113, 0.2); border: 1px solid #f87171; color: #fca5a5; }
+    .leg-orange { background: rgba(249, 115, 22, 0.22); border: 1px solid #f97316; color: #fdba74; }
+    .leg-yellow { background: rgba(250, 204, 21, 0.22); border: 1px solid #facc15; color: #fef08a; }
+    .leg-green { background: rgba(16, 185, 129, 0.22); border: 1px solid #10b981; color: #86efac; }
+    .leg-blue { background: rgba(59, 130, 246, 0.22); border: 1px solid #3b82f6; color: #93c5fd; }
+
+    /* Top KPI Highlight Row (Hidden — space given to meters & main grid, matching CS dashboard) */
+    .wh-kpi-row {
+        display: none !important;
+    }
+
+    .wh-kpi-card {
+        position: relative;
+        border-radius: 7px;
+        padding: 0.26rem 0.42rem;
+        color: #fff;
+        min-height: 50px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+        transition: transform 0.18s ease;
+    }
+
+    .wh-kpi-card:hover {
+        transform: translateY(-2px);
+    }
+
+    .wh-kpi-card .kpi-bg-icon {
+        position: absolute;
+        top: 0.45rem;
+        right: 0.4rem;
+        opacity: 0.18;
+        font-size: 1.35rem;
+    }
+
+    .wh-kpi-label {
+        font-size: 0.54rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: rgba(255, 255, 255, 0.85);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .wh-kpi-val {
+        font-size: 1.12rem;
+        font-weight: 800;
+        line-height: 1.1;
+    }
+
+    .wh-kpi-sub {
+        font-size: 0.55rem;
+        color: rgba(255, 255, 255, 0.78);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Main 3-column cockpit grid */
+    .wh-main-grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1.05fr 1.25fr 0.78fr;
+        gap: 0.35rem;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .wh-panel {
+        background: #081028;
+        border: 1px solid rgba(54, 209, 255, 0.22);
+        border-radius: 7px;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .wh-panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.32rem 0.55rem;
+        background: linear-gradient(90deg, rgba(14, 25, 71, 0.96) 0%, rgba(10, 18, 52, 0.92) 100%);
+        border-bottom: 1px solid rgba(54, 209, 255, 0.18);
+        flex-shrink: 0;
+    }
+
+    .wh-panel-title {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .wh-panel-title i {
+        color: #36d1ff;
+    }
+
+    .wh-badge {
+        font-size: 0.56rem;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: rgba(54, 209, 255, 0.14);
+        border: 1px solid rgba(54, 209, 255, 0.35);
+        color: #7dd3fc;
+    }
+
+    /* Metrics Matrix Table — Non-scrollable, fits all rows */
+    .wh-table-wrap {
+        flex: 1;
+        overflow: hidden;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .wh-table {
+        width: 100%;
+        height: 100%;
+        border-collapse: collapse;
+        font-size: 0.6rem;
+        table-layout: fixed;
+    }
+
+    .wh-table th {
+        background: #0d1a42;
+        color: #93c5fd;
+        font-size: 0.54rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 0.22rem 0.34rem;
+        text-align: left;
+        border-bottom: 1px solid rgba(54, 209, 255, 0.25);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .wh-table td {
+        padding: 0.19rem 0.34rem;
+        color: #e2e8f0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        vertical-align: middle;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .wh-table tbody tr:hover td {
+        background: rgba(54, 209, 255, 0.06);
+    }
+
+    .wh-table .col-num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+    }
+
+    .status-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 0.58rem;
+        font-weight: 800;
+        min-width: 44px;
+    }
+
+    .chip-red { background: rgba(248, 113, 113, 0.2); border: 1px solid #f87171; color: #fca5a5; }
+    .chip-orange { background: rgba(249, 115, 22, 0.22); border: 1px solid #f97316; color: #fdba74; }
+    .chip-yellow { background: rgba(250, 204, 21, 0.2); border: 1px solid #facc15; color: #fef08a; }
+    .chip-green { background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #86efac; }
+    .chip-blue { background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; color: #93c5fd; }
+    .chip-muted { background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.35); color: #94a3b8; }
+
+    /* Center Gauges & Breakdown */
+    .wh-center-col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .wh-gauges-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-auto-rows: 1fr;
+        gap: 0.24rem;
+        padding: 0.26rem;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .wh-gauge-card {
+        background: linear-gradient(180deg, rgba(14, 25, 71, 0.85) 0%, rgba(8, 14, 42, 0.95) 100%);
+        border: 1px solid rgba(54, 209, 255, 0.22);
+        border-radius: 6px;
+        padding: 0.35rem 0.25rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        text-align: center;
+        overflow: hidden;
+        transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .wh-gauge-card:hover {
+        border-color: #38bdf8;
+        transform: translateY(-1px);
+    }
+
+    .wh-gauge-title {
+        font-size: 0.6rem;
+        font-weight: 700;
+        color: #e2e8f0;
+        line-height: 1.15;
+    }
+
+    .wh-gauge-target {
+        font-size: 0.52rem;
+        color: #7dd3fc;
+        opacity: 0.9;
+    }
+
+    .wh-gauge-svg {
+        width: 82px;
+        height: 48px;
+        display: block;
+    }
+
+    .wh-gauge-val {
+        font-size: 0.88rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .wh-gauge-sub {
+        font-size: 0.54rem;
+        color: #94a3b8;
+    }
+
+    .wh-breakdown-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.3rem;
+        height: 132px;
+        flex-shrink: 0;
+    }
+
+    /* Calendar Panel (matching CS & Ops) */
+    .cal-header-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.3rem 0.5rem;
+        background: linear-gradient(90deg, rgba(14, 25, 71, 0.96) 0%, rgba(10, 18, 52, 0.92) 100%);
+        border-bottom: 1px solid rgba(54, 209, 255, 0.18);
+        flex-shrink: 0;
+    }
+
+    .cal-nav-btn {
+        background: rgba(54, 209, 255, 0.15);
+        border: 1px solid rgba(54, 209, 255, 0.35);
+        color: #36d1ff;
+        border-radius: 4px;
+        width: 22px;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 0.65rem;
+    }
+
+    .cal-current-month {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #ffffff;
+    }
+
+    .cal-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 0.35rem;
+        gap: 0.25rem;
+        min-height: 0;
+    }
+
+    .cal-weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        text-align: center;
+        font-size: 0.58rem;
+        font-weight: 700;
+        color: #8fa0c9;
+        text-transform: uppercase;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding-bottom: 2px;
+    }
+
+    .cal-days-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        grid-auto-rows: 1fr;
+        gap: 2px;
+        flex: 1;
+        min-height: 0;
+    }
+
+    .cal-day {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.6rem;
+        font-weight: 700;
+        color: #cbd5e1;
+        border-radius: 4px;
+        cursor: pointer;
+        border: 1px solid transparent;
+        padding: 2px 1px;
+        line-height: 1.05;
+    }
+
+    .cal-day-pct { font-size: 0.66rem; font-weight: 800; }
+    .cal-day.day-green { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #a7f3d0; }
+    .cal-day.day-yellow { background: rgba(250, 204, 21, 0.2); border-color: #facc15; color: #fef08a; }
+    .cal-day.day-orange { background: rgba(249, 115, 22, 0.22); border-color: #f97316; color: #fdba74; }
+    .cal-day.day-red { background: rgba(248, 113, 113, 0.2); border-color: #f87171; color: #fca5a5; }
+    .cal-day.other-month { opacity: 0.25; }
+    .cal-day.today { box-shadow: inset 0 0 0 1px #facc15; }
+    .cal-day.selected { border: 1.5px solid #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.8); }
+
+    /* Bottom Recent Records Strip — Scrollable Job Status */
+    .wh-recent-panel {
+        height: 155px;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .wh-recent-panel .wh-table {
+        height: auto;
+    }
+
+    .wh-recent-panel .wh-table-wrap {
+        overflow-y: auto;
+        overflow-x: auto;
+    }
+
+    .wh-recent-panel .wh-table th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    #wh-cal-tooltip {
+        position: fixed;
+        display: none;
+        z-index: 99999;
+        background: rgba(6, 11, 38, 0.97);
+        border: 1px solid #36d1ff;
+        border-radius: 6px;
+        padding: 6px 9px;
+        font-size: 0.66rem;
+        color: #fff;
+        pointer-events: none;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Light mode support matching Ops Dashboard */
+    [data-theme="light"] .wh-dashboard-root { background: #f0ebe1 !important; color: #1c1917 !important; }
+    [data-theme="light"] .wh-top-bar,
+    [data-theme="light"] .wh-panel { background: #faf7f0; border-color: #ddd4c4; box-shadow: 0 2px 8px rgba(41, 37, 36, 0.06); }
+    [data-theme="light"] .wh-panel-header,
+    [data-theme="light"] .cal-header-bar { background: linear-gradient(90deg, #f5f0e5 0%, #ede6d8 100%); border-bottom-color: #dcd3c2; }
+    [data-theme="light"] .wh-panel-title,
+    [data-theme="light"] .cal-current-month { color: #1c1917; }
+    [data-theme="light"] .wh-panel-title i { color: #0369a1; }
+    [data-theme="light"] .filter-pill,
+    [data-theme="light"] .wh-mode-switch,
+    [data-theme="light"] .cs-legend-bar { background: #f4efe4; border-color: #d6ccba; }
+    [data-theme="light"] .filter-pill label { color: #0369a1; }
+    [data-theme="light"] .filter-pill select,
+    [data-theme="light"] .filter-pill input[type="date"] { color: #1c1917 !important; }
+    [data-theme="light"] .filter-pill select option { background: #faf7f0; color: #1c1917; }
+    [data-theme="light"] .filter-pill input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
+    [data-theme="light"] .btn-preset-filter { background: #f4efe4; border-color: #d6ccba; color: #57534e; }
+    [data-theme="light"] .btn-preset-filter.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    [data-theme="light"] .wh-table th { background: #f4efe4; color: #57534e; border-bottom-color: #dcd3c2; }
+    [data-theme="light"] .wh-table td { color: #292524; border-bottom-color: #ede6d8; }
+    [data-theme="light"] .wh-gauge-card { background: linear-gradient(180deg, #fcfaf5 0%, #f4efe4 100%); border-color: #d6ccba; }
+    [data-theme="light"] .wh-gauge-title { color: #1c1917; }
+    [data-theme="light"] .wh-gauge-target { color: #0369a1; }
+    [data-theme="light"] .wh-gauge-sub { color: #57534e; }
+    [data-theme="light"] .wh-badge { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    [data-theme="light"] .wh-mode-switch a:not(.active) { color: #44403c; }
+    [data-theme="light"] .wh-mode-switch a:hover:not(.active) { color: #0369a1; }
+    [data-theme="light"] .cs-legend-bar .legend-title { color: #334155; }
+    [data-theme="light"] .status-chip.chip-red { background: #fee2e2; border-color: #f87171; color: #b91c1c; }
+    [data-theme="light"] .status-chip.chip-orange { background: #ffedd5; border-color: #fb923c; color: #c2410c; }
+    [data-theme="light"] .status-chip.chip-yellow { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+    [data-theme="light"] .status-chip.chip-green { background: #dcfce7; border-color: #4ade80; color: #15803d; }
+    [data-theme="light"] .status-chip.chip-blue { background: #dbeafe; border-color: #60a5fa; color: #1d4ed8; }
+    [data-theme="light"] .status-chip.chip-muted { background: #e7e5e4; border-color: #a8a29e; color: #44403c; }
+    [data-theme="light"] .wh-table td span[style*="color:#94a3b8"],
+    [data-theme="light"] .wh-table td[style*="color:#94a3b8"] { color: #57534e !important; }
+    [data-theme="light"] .wh-gauge-val { filter: brightness(0.68) saturate(1.35); }
+    [data-theme="light"] .cal-weekdays { color: #57534e; border-bottom-color: #dcd3c2; }
+    [data-theme="light"] .cal-day { color: #292524; }
+    [data-theme="light"] .cal-day.day-green { background: #dcfce7; border-color: #22c55e; color: #14532d; }
+    [data-theme="light"] .cal-day.day-yellow { background: #fef9c3; border-color: #eab308; color: #713f12; }
+    [data-theme="light"] .cal-day.day-orange { background: #ffedd5; border-color: #f97316; color: #7c2d12; }
+    [data-theme="light"] .cal-day.day-red { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
+    [data-theme="light"] .cal-nav-btn { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    [data-theme="light"] .cal-body div[style*="color:#94a3b8"] { color: #57534e !important; }
+    [data-theme="light"] .cs-legend-item.leg-red { background: #fee2e2; color: #b91c1c; border-color: #f87171; }
+    [data-theme="light"] .cs-legend-item.leg-orange { background: #ffedd5; color: #c2410c; border-color: #fb923c; }
+    [data-theme="light"] .cs-legend-item.leg-yellow { background: #fef9c3; color: #854d0e; border-color: #eab308; }
+    [data-theme="light"] .cs-legend-item.leg-green { background: #dcfce7; color: #15803d; border-color: #4ade80; }
+    [data-theme="light"] .cs-legend-item.leg-blue { background: #dbeafe; color: #1d4ed8; border-color: #60a5fa; }
+
+    @media screen and (max-width: 991px) {
+        .wh-kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .wh-main-grid { grid-template-columns: 1fr; overflow: visible; }
+        .wh-dashboard-root { height: auto; overflow: visible; }
+    }
+</style>
+
+<div class="wh-dashboard-root">
+    <!-- Top Control Bar -->
+    <div class="wh-top-bar">
+        <div class="wh-filter-group">
+            <div class="wh-mode-switch" title="Switch Warehouse Dashboard">
+                <a href="{% url 'warehouse_inbound_dashboard' %}" class="active"><i class="fas fa-arrow-down"></i> Inbound</a>
+                <a href="{% url 'warehouse_outbound_dashboard' %}"><i class="fas fa-arrow-up"></i> Outbound</a>
+            </div>
+
+            <div class="filter-pill">
+                <label><i class="fas fa-code-branch"></i> Branch:</label>
+                <select id="wh-filter-branch">
+                    <option value="all">All Branches</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if b.id|stringformat:"s" == default_branch_id %}selected{% endif %}>{{ b.loc_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="filter-pill">
+                <label><i class="fas fa-calendar-alt"></i> From:</label>
+                <input type="date" id="wh-filter-from" value="{{ default_from_date }}">
+            </div>
+
+            <div class="filter-pill">
+                <label><i class="fas fa-calendar-alt"></i> To:</label>
+                <input type="date" id="wh-filter-to" value="{{ default_to_date }}">
+            </div>
+
+            <button type="button" class="btn-preset-filter" data-preset="30d">Last 30D</button>
+            <button type="button" class="btn-preset-filter active" data-preset="month">MTD</button>
+            <button type="button" class="btn-preset-filter" data-preset="week">This Week</button>
+            <button type="button" class="btn-preset-filter" data-preset="today">Today</button>
+
+            <span id="wh-loading-spinner" style="display:none; color:#38bdf8; font-size:0.78rem; margin-left:4px;">
+                <i class="fas fa-spinner fa-spin"></i>
+            </span>
+        </div>
+
+        <div class="cs-legend-bar" title="Performance Scale">
+            <span class="legend-title"><i class="fas fa-tachometer-alt"></i> Scale:</span>
+            <span class="cs-legend-item leg-red">0-50%</span>
+            <span class="cs-legend-item leg-orange">51-70%</span>
+            <span class="cs-legend-item leg-yellow">71-99%</span>
+            <span class="cs-legend-item leg-green">100%</span>
+            <span class="cs-legend-item leg-blue">&gt;100%</span>
+        </div>
+    </div>
+
+    <!-- Top KPI Cards Row (Incoming Dashboard Metrics) -->
+    <div class="wh-kpi-row">
+        <div class="wh-kpi-card card-enquiry">
+            <i class="fas fa-truck kpi-bg-icon"></i>
+            <span class="wh-kpi-label">Total Inbound</span>
+            <span class="wh-kpi-val" id="kpi-total-inbound">0</span>
+            <span class="wh-kpi-sub" id="kpi-period-sub">Overall: 0%</span>
+        </div>
+        <div class="wh-kpi-card card-cnote">
+            <i class="fas fa-envelope-open-text kpi-bg-icon"></i>
+            <span class="wh-kpi-label">Pregate Mail vs In</span>
+            <span class="wh-kpi-val" id="kpi-pregate-pct">0%</span>
+            <span class="wh-kpi-sub">Within 30 mins</span>
+        </div>
+        <div class="wh-kpi-card card-ready">
+            <i class="fas fa-truck-moving kpi-bg-icon"></i>
+            <span class="wh-kpi-label">Dock-in vs Gate-in</span>
+            <span class="wh-kpi-val" id="kpi-dockin-pct">0%</span>
+            <span class="wh-kpi-sub">Within 30 mins</span>
+        </div>
+        <div class="wh-kpi-card card-orange">
+            <i class="fas fa-stopwatch kpi-bg-icon"></i>
+            <span class="wh-kpi-label">Dock-out vs Dock-in</span>
+            <span class="wh-kpi-val" id="kpi-dockout-pct">0%</span>
+            <span class="wh-kpi-sub">30 / 45 / 90 mins</span>
+        </div>
+        <div class="wh-kpi-card card-settled">
+            <i class="fas fa-file-invoice kpi-bg-icon"></i>
+            <span class="wh-kpi-label">E-Way Bill Valid</span>
+            <span class="wh-kpi-val" id="kpi-eway-pct">0%</span>
+            <span class="wh-kpi-sub"><span id="kpi-eway-count">0</span> valid</span>
+        </div>
+        <div class="wh-kpi-card card-teal">
+            <i class="fas fa-file-signature kpi-bg-icon"></i>
+            <span class="wh-kpi-label">Inward POD</span>
+            <span class="wh-kpi-val" id="kpi-pod-pct">0%</span>
+            <span class="wh-kpi-sub">Within 15 mins</span>
+        </div>
+        <div class="wh-kpi-card card-trips-cancelled">
+            <i class="fas fa-exclamation-triangle kpi-bg-icon"></i>
+            <span class="wh-kpi-label">Dmg / Dev / Ratif</span>
+            <span class="wh-kpi-val" id="kpi-dmg-count">0</span>
+            <span class="wh-kpi-sub" id="kpi-dmg-sub">0 dev · 0 ratif</span>
+        </div>
+        <div class="wh-kpi-card card-cancelled">
+            <i class="fas fa-warehouse kpi-bg-icon"></i>
+            <span class="wh-kpi-label">Storage Putaway</span>
+            <span class="wh-kpi-val" id="kpi-storage-pct">0%</span>
+            <span class="wh-kpi-sub">Ace&lt;45m · 17/20FT&lt;90m</span>
+        </div>
+        <div class="wh-kpi-card card-invoiced">
+            <i class="fas fa-paper-plane kpi-bg-icon"></i>
+            <span class="wh-kpi-label">DSR Sent</span>
+            <span class="wh-kpi-val" id="kpi-dsr-pct">0%</span>
+            <span class="wh-kpi-sub" id="kpi-dsr-sub">0 days sent</span>
+        </div>
+    </div>
+
+    <!-- Main 3-Column Grid -->
+    <div class="wh-main-grid">
+        <!-- Left Column: Incoming Metrics Matrix -->
+        <div class="wh-panel">
+            <div class="wh-panel-header">
+                <div class="wh-panel-title"><i class="fas fa-clipboard-check"></i> Incoming Metrics Matrix</div>
+                <span class="wh-badge" id="overall-score-badge">Overall: 0%</span>
+            </div>
+            <div class="wh-table-wrap">
+                <table class="wh-table" id="inbound-metrics-matrix">
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Target Threshold</th>
+                            <th class="col-num">Met / Total</th>
+                            <th class="col-num">%</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inbound-matrix-body">
+                        <tr><td colspan="4" style="text-align:center; padding:1rem; color:#94a3b8;">Loading data...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Center Column: Radial Gauges + Dock-out & Storage Breakdown Charts -->
+        <div class="wh-center-col">
+            <div class="wh-panel" style="flex:1;">
+                <div class="wh-panel-header">
+                    <div class="wh-panel-title"><i class="fas fa-tachometer-alt"></i> Incoming Performance Gauges</div>
+                    <span class="wh-badge" id="branch-name-badge">Loading...</span>
+                </div>
+                <div class="wh-gauges-grid" id="inbound-gauges-grid"></div>
+            </div>
+
+            <div class="wh-breakdown-row">
+                <div class="wh-panel">
+                    <div class="wh-panel-header">
+                        <div class="wh-panel-title"><i class="fas fa-boxes"></i> Dock-out vs Dock-in</div>
+                    </div>
+                    <div class="chart-canvas-wrap" style="padding:0.25rem 0.4rem;">
+                        <canvas id="inboundDockChart"></canvas>
+                    </div>
+                </div>
+                <div class="wh-panel">
+                    <div class="wh-panel-header">
+                        <div class="wh-panel-title"><i class="fas fa-dolly-flatbed"></i> Storage Putaway</div>
+                    </div>
+                    <div class="chart-canvas-wrap" style="padding:0.25rem 0.4rem;">
+                        <canvas id="inboundStorageChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Monthly Compliance Calendar -->
+        <div class="wh-panel">
+            <div class="cal-header-bar">
+                <button type="button" class="cal-nav-btn" id="cal-prev-btn"><i class="fas fa-chevron-left"></i></button>
+                <span class="cal-current-month" id="cal-month-label">Month Year</span>
+                <button type="button" class="cal-nav-btn" id="cal-next-btn"><i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div class="cal-body">
+                <div class="cal-weekdays">
+                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                </div>
+                <div class="cal-days-grid" id="cal-days-grid"></div>
+                <div style="font-size:0.56rem; color:#94a3b8; text-align:center; padding-top:2px;">
+                    Click a date to filter · Hover for daily E-Way &amp; POD stats
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Panel: Recent Inbound Shipments -->
+    <div class="wh-panel wh-recent-panel">
+        <div class="wh-panel-header">
+            <div class="wh-panel-title"><i class="fas fa-list-alt"></i> Inbound Jobs Status</div>
+            <span class="wh-badge" id="recent-count-badge">0 Records</span>
+        </div>
+        <div class="wh-table-wrap">
+            <table class="wh-table">
+                <thead>
+                    <tr>
+                        <th>Job No</th>
+                        <th>Customer</th>
+                        <th>Truck</th>
+                        <th>Pregate-in (&le;30m)</th>
+                        <th>Dock-in (&le;30m)</th>
+                        <th>Dock-out</th>
+                        <th>E-Way Bill</th>
+                        <th>Inward POD (&le;15m)</th>
+                        <th>Dmg / Dev / Ratif</th>
+                        <th>Storage</th>
+                    </tr>
+                </thead>
+                <tbody id="inbound-recent-body">
+                    <tr><td colspan="10" style="text-align:center; padding:0.75rem; color:#94a3b8;">Loading records...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="wh-cal-tooltip"></div>
+
+<script>
+(function() {
+    const API_URL = "{% url 'get_warehouse_inbound_dashboard_data' %}";
+    const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+    let currentCalYear = new Date().getFullYear();
+    let currentCalMonth = new Date().getMonth() + 1;
+    let calendarData = {};
+    let dockChart = null;
+    let storageChart = null;
+
+    function statusChip(status, text) {
+        if (status === 'met' || status === 'valid') return `<span class="status-chip chip-green">${text}</span>`;
+        if (status === 'breached' || status === 'expired' || status === 'missing') return `<span class="status-chip chip-red">${text}</span>`;
+        return `<span class="status-chip chip-muted">${text}</span>`;
+    }
+
+    function pctChipClass(pct) {
+        if (pct <= 50) return 'chip-red';
+        if (pct <= 70) return 'chip-orange';
+        if (pct <= 99) return 'chip-yellow';
+        if (pct <= 100) return 'chip-green';
+        return 'chip-blue';
+    }
+
+    function renderGaugeSvg(pct, hex) {
+        const clamped = Math.max(0, Math.min(pct, 100));
+        const r = 28;
+        const circ = Math.PI * r;
+        const dashOffset = circ - (clamped / 100) * circ;
+        return `
+            <svg class="wh-gauge-svg" viewBox="0 0 74 44">
+                <path d="M 9 37 A 28 28 0 0 1 65 37" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="7" stroke-linecap="round"/>
+                <path d="M 9 37 A 28 28 0 0 1 65 37" fill="none" stroke="${hex}" stroke-width="7" stroke-linecap="round"
+                      stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"/>
+            </svg>
+        `;
+    }
+
+    function renderCharts(dockBreak, storBreak) {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        const tickColor = isLight ? '#475569' : '#cbd5e1';
+        const gridColor = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.07)';
+
+        const dockLabels = Object.keys(dockBreak);
+        const dockPctData = dockLabels.map(k => {
+            const d = dockBreak[k];
+            return d.total > 0 ? Math.round((d.met / d.total) * 100) : 0;
+        });
+
+        const dockCtx = document.getElementById('inboundDockChart').getContext('2d');
+        if (dockChart) dockChart.destroy();
+        dockChart = new Chart(dockCtx, {
+            type: 'bar',
+            data: {
+                labels: dockLabels.map(k => `${k} (${dockBreak[k].target}m)`),
+                datasets: [{
+                    label: 'On-Time %',
+                    data: dockPctData,
+                    backgroundColor: ['#38bdf8', '#f59e0b', '#10b981', '#a78bfa'],
+                    borderRadius: 4,
+                    barThickness: 18
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { min: 0, max: 100, ticks: { color: tickColor, font: { size: 9 }, callback: v => v + '%' }, grid: { color: gridColor } },
+                    x: { ticks: { color: tickColor, font: { size: 8.5 } }, grid: { display: false } }
+                }
+            }
+        });
+
+        const storLabels = Object.keys(storBreak);
+        const storPctData = storLabels.map(k => {
+            const s = storBreak[k];
+            return s.total > 0 ? Math.round((s.met / s.total) * 100) : 0;
+        });
+
+        const storCtx = document.getElementById('inboundStorageChart').getContext('2d');
+        if (storageChart) storageChart.destroy();
+        storageChart = new Chart(storCtx, {
+            type: 'bar',
+            data: {
+                labels: storLabels.map(k => `${k} (<${storBreak[k].target}m)`),
+                datasets: [{
+                    label: 'On-Time %',
+                    data: storPctData,
+                    backgroundColor: ['#22c55e', '#3b82f6'],
+                    borderRadius: 4,
+                    barThickness: 28
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { min: 0, max: 100, ticks: { color: tickColor, font: { size: 9 }, callback: v => v + '%' }, grid: { color: gridColor } },
+                    x: { ticks: { color: tickColor, font: { size: 9 } }, grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    function renderCalendar(year, month) {
+        $('#cal-month-label').text(`${MONTH_NAMES[month - 1]} ${year}`);
+        const grid = $('#cal-days-grid').empty();
+        const firstDay = new Date(year, month - 1, 1).getDay();
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const todayStr = "{{ today_date }}";
+        const selFrom = $('#wh-filter-from').val();
+        const selTo = $('#wh-filter-to').val();
+
+        for (let i = 0; i < firstDay; i++) {
+            grid.append(`<div class="cal-day other-month"></div>`);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const info = calendarData[dStr];
+            let cls = 'cal-day';
+            let inner = `<span>${d}</span>`;
+            if (info) {
+                cls += ` day-${info.color}`;
+                inner += `<span class="cal-day-pct">${Math.round(info.score)}%</span>`;
+            }
+            if (dStr === todayStr) cls += ' today';
+            if (selFrom === dStr && selTo === dStr) cls += ' selected';
+
+            const el = $(`<div class="${cls}" data-date="${dStr}">${inner}</div>`);
+            el.on('click', function() {
+                $('#wh-filter-from').val(dStr);
+                $('#wh-filter-to').val(dStr);
+                $('.btn-preset-filter').removeClass('active');
+                loadDashboard();
+            });
+            if (info) {
+                el.on('mousemove', function(e) {
+                    $('#wh-cal-tooltip').show().css({ left: e.clientX + 12, top: e.clientY + 12 }).html(
+                        `<strong>${dStr}</strong><br>Score: <strong>${info.score}%</strong><br>Jobs: ${info.total}<br>E-Way OK: ${info.eway_ok}/${info.total}<br>POD OK: ${info.pod_ok}/${info.total}`
+                    );
+                }).on('mouseleave', () => $('#wh-cal-tooltip').hide());
+            }
+            grid.append(el);
+        }
+    }
+
+    function loadDashboard() {
+        $('#wh-loading-spinner').show();
+        $.ajax({
+            url: API_URL,
+            data: {
+                branch_id: $('#wh-filter-branch').val(),
+                from_date: $('#wh-filter-from').val(),
+                to_date: $('#wh-filter-to').val(),
+                cal_year: currentCalYear,
+                cal_month: currentCalMonth,
+            },
+            success: function(res) {
+                const k = res.kpis;
+                $('#kpi-total-inbound').text(k.total_inbound);
+                $('#kpi-period-sub').text(`Overall: ${k.overall_score_pct}% (${k.overall_label})`);
+                $('#kpi-pregate-pct').text(`${k.pregate_pct}%`);
+                $('#kpi-dockin-pct').text(`${k.dockin_pct}%`);
+                $('#kpi-dockout-pct').text(`${k.dockout_pct}%`);
+                $('#kpi-eway-pct').text(`${k.eway_pct}%`);
+                $('#kpi-eway-count').text(k.eway_valid);
+                $('#kpi-pod-pct').text(`${k.inward_pod_pct}%`);
+                $('#kpi-dmg-count').text(k.damage_count);
+                $('#kpi-dmg-sub').text(`${k.deviation_count} dev · ${k.ratified_count} ratif`);
+                $('#kpi-storage-pct').text(`${k.storage_pct}%`);
+                $('#kpi-dsr-pct').text(`${k.dsr_sent_days} / ${res.gauges.find(g => g.key === 'dsr')?.total || 0}`);
+                $('#kpi-dsr-sub').text(`${k.dsr_pct}% · Before 9 PM`);
+
+                $('#overall-score-badge').text(`Overall: ${k.overall_score_pct}%`);
+                $('#branch-name-badge').text(res.branch_name);
+
+                // Matrix Table (with Dock-out & Storage subdivisions nested under their parent rows)
+                const mb = $('#inbound-matrix-body').empty();
+                res.gauges.forEach(g => {
+                    mb.append(`
+                        <tr>
+                            <td><i class="fas ${g.icon}" style="color:${g.hex}; margin-right:5px;"></i><strong>${g.title}</strong></td>
+                            <td style="font-size:0.6rem; color:#94a3b8;">${g.target}</td>
+                            <td class="col-num">${g.met} / ${g.total}</td>
+                            <td class="col-num"><span class="status-chip ${pctChipClass(g.pct)}">${g.pct}%</span></td>
+                        </tr>
+                    `);
+                    if (g.key === 'dockout' && res.dockout_breakdown) {
+                        Object.keys(res.dockout_breakdown).forEach(cat => {
+                            const b = res.dockout_breakdown[cat];
+                            const p = b.total > 0 ? ((b.met / b.total) * 100).toFixed(1) : '0.0';
+                            mb.append(`
+                                <tr>
+                                    <td style="padding-left:1.35rem; font-size:0.59rem;">↳ ${cat}</td>
+                                    <td style="font-size:0.56rem; color:#94a3b8;">&le; ${b.target} mins</td>
+                                    <td class="col-num" style="font-size:0.59rem;">${b.met} / ${b.total}</td>
+                                    <td class="col-num"><span class="status-chip ${b.total > 0 ? pctChipClass(parseFloat(p)) : 'chip-muted'}">${p}%</span></td>
+                                </tr>
+                            `);
+                        });
+                    }
+                    if (g.key === 'storage' && res.storage_breakdown) {
+                        Object.keys(res.storage_breakdown).forEach(cat => {
+                            const b = res.storage_breakdown[cat];
+                            const p = b.total > 0 ? ((b.met / b.total) * 100).toFixed(1) : '0.0';
+                            mb.append(`
+                                <tr>
+                                    <td style="padding-left:1.35rem; font-size:0.59rem;">↳ ${cat}</td>
+                                    <td style="font-size:0.56rem; color:#94a3b8;">&lt; ${b.target} mins</td>
+                                    <td class="col-num" style="font-size:0.59rem;">${b.met} / ${b.total}</td>
+                                    <td class="col-num"><span class="status-chip ${b.total > 0 ? pctChipClass(parseFloat(p)) : 'chip-muted'}">${p}%</span></td>
+                                </tr>
+                            `);
+                        });
+                    }
+                });
+
+                // Radial Gauges
+                const gg = $('#inbound-gauges-grid').empty();
+                res.gauges.forEach(g => {
+                    gg.append(`
+                        <div class="wh-gauge-card" title="${g.title} — ${g.target}">
+                            <div class="wh-gauge-title">${g.title}</div>
+                            <div class="wh-gauge-target">${g.target}</div>
+                            ${renderGaugeSvg(g.pct, g.hex)}
+                            <div class="wh-gauge-val" style="color:${g.hex};">${g.pct}%</div>
+                            <div class="wh-gauge-sub">${g.met} / ${g.total} Met</div>
+                        </div>
+                    `);
+                });
+
+                // Charts & Calendar
+                lastDockBreak = res.dockout_breakdown;
+                lastStorBreak = res.storage_breakdown;
+                renderCharts(res.dockout_breakdown, res.storage_breakdown);
+                calendarData = res.calendar_data || {};
+                currentCalYear = res.cal_year;
+                currentCalMonth = res.cal_month;
+                renderCalendar(currentCalYear, currentCalMonth);
+
+                // Recent Records (scrollable job status)
+                const rb = $('#inbound-recent-body').empty();
+                $('#recent-count-badge').text(`${res.recent_rows.length} Records`);
+                if (!res.recent_rows.length) {
+                    rb.append(`<tr><td colspan="10" style="text-align:center; padding:0.75rem; color:#94a3b8;">No inbound gate-in records found for selected period.</td></tr>`);
+                } else {
+                    res.recent_rows.forEach(r => {
+                        const dmgTags = [];
+                        if (r.damage) dmgTags.push('<span class="status-chip chip-red">DMG</span>');
+                        if (r.deviation) dmgTags.push('<span class="status-chip chip-orange">DEV</span>');
+                        if (r.ratified) dmgTags.push('<span class="status-chip chip-blue">RATIF</span>');
+                        const dmgHtml = dmgTags.length ? dmgTags.join(' ') : '<span class="status-chip chip-green">Clean</span>';
+
+                        rb.append(`
+                            <tr>
+                                <td><strong>${r.job_no}</strong></td>
+                                <td>${r.customer}</td>
+                                <td>${r.truck_no} <span style="font-size:0.56rem; color:#94a3b8;">(${r.truck_type})</span></td>
+                                <td>${statusChip(r.pregate_status, r.pregate_mins !== null ? r.pregate_mins + 'm' : r.pregate_status)}</td>
+                                <td>${statusChip(r.dockin_status, r.dockin_mins !== null ? r.dockin_mins + 'm' : r.dockin_status)}</td>
+                                <td>${statusChip(r.dockout_status, r.dockout_mins !== null ? r.dockout_mins + 'm / ' + r.dockout_target + 'm' : 'pending')}</td>
+                                <td>${statusChip(r.eway_status, r.eway_status.toUpperCase())}</td>
+                                <td>${statusChip(r.pod_status, r.pod_mins !== null ? r.pod_mins + 'm / 15m' : (r.pod_status === 'met' ? 'Done' : (r.pod_status === 'pending' ? 'pending' : 'Pending')))}</td>
+                                <td>${dmgHtml}</td>
+                                <td>${statusChip(r.storage_status, r.storage_mins !== null ? r.storage_mins + 'm / ' + r.storage_target + 'm' : r.storage_status)}</td>
+                            </tr>
+                        `);
+                    });
+                }
+            },
+            complete: function() {
+                $('#wh-loading-spinner').hide();
+            }
+        });
+    }
+
+    // Event Bindings
+    $('#wh-filter-branch, #wh-filter-from, #wh-filter-to').on('change', loadDashboard);
+
+    $('.btn-preset-filter').on('click', function() {
+        $('.btn-preset-filter').removeClass('active');
+        $(this).addClass('active');
+        const preset = $(this).data('preset');
+        if (preset === 'today') {
+            $('#wh-filter-from').val("{{ today_date }}");
+            $('#wh-filter-to').val("{{ today_date }}");
+        } else if (preset === 'week') {
+            $('#wh-filter-from').val("{{ current_week_start }}");
+            $('#wh-filter-to').val("{{ current_week_end }}");
+        } else if (preset === 'month') {
+            $('#wh-filter-from').val("{{ month_start_date }}");
+            $('#wh-filter-to').val("{{ today_date }}");
+        } else if (preset === '30d') {
+            $('#wh-filter-from').val("{{ last_30_start_date }}");
+            $('#wh-filter-to').val("{{ today_date }}");
+        }
+        loadDashboard();
+    });
+
+    $('#cal-prev-btn').on('click', function() {
+        currentCalMonth -= 1;
+        if (currentCalMonth < 1) { currentCalMonth = 12; currentCalYear -= 1; }
+        loadDashboard();
+    });
+
+    $('#cal-next-btn').on('click', function() {
+        currentCalMonth += 1;
+        if (currentCalMonth > 12) { currentCalMonth = 1; currentCalYear += 1; }
+        loadDashboard();
+    });
+
+    let lastDockBreak = null;
+    let lastStorBreak = null;
+    new MutationObserver(() => {
+        if (lastDockBreak && lastStorBreak) renderCharts(lastDockBreak, lastStorBreak);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    $(document).ready(loadDashboard);
+})();
+</script>
+{% endblock %}

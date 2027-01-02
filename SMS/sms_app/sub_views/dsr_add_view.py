@@ -581,6 +581,8 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
 
                     ]
                 elif "JEENA" in customer_name_str:
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
+                    seen_jobs.add(stock_value.wh_job_no)
                     row = [
                         i + 1,
                         format_dt_excel(stock_value.wh_gate_injob_no_id.gatein_arrival_date),
@@ -813,8 +815,9 @@ def dsr_send_email_view(request, pre_gatein_id=None, customer_name=None, subject
                         per_dimension_cartons = stock_value.wh_goods_pieces or 0
 
                     # Show QTY AS PER INV only for the first row of each job
+                    is_first_job_row = stock_value.wh_job_no not in seen_jobs
                     qty_as_per_inv = ""
-                    if stock_value.wh_job_no not in seen_jobs:
+                    if is_first_job_row:
                         qty_as_per_inv = getattr(gate, "gatein_no_of_pcs", "")
                         seen_jobs.add(stock_value.wh_job_no)
 

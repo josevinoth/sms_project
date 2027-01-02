@@ -1,0 +1,260 @@
+{% extends "asset_mgt_app/base_modern.html" %}
+{% load widget_tweaks %}
+{% block content %}
+
+<div class="container-fluid py-4">
+  <!-- ══ Header ══ -->
+  <div class="modern-header d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0 text-white">
+      <i class="fas fa-tools mr-2"></i> {{ page_title }}
+    </h2>
+    <div class="d-flex" style="gap: 12px;">
+      <a href="{% url 'vehicle_maintenance_edit' record.id %}" class="btn-modern btn-cancel py-2 px-3" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+        <i class="fas fa-arrow-left"></i> FORM 1
+      </a>
+      <a href="{% url 'vehicle_maintenance_list' %}" class="btn-modern btn-cancel py-2 px-4" style="font-size: 0.9rem; text-decoration: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white !important;">
+        <i class="fas fa-list"></i> LIST
+      </a>
+    </div>
+  </div>
+
+  <!-- ══ 7-Stage Maintenance Flow Pipeline ══ -->
+  {% include "asset_mgt_app/_vm_stepper.html" %}
+
+  <!-- ══ Cost Approval Status Notices (Read-Only on Form 2) ══ -->
+  {% if receiving and receiving.approval_required and receiving.repair_approval == "Rejected" %}
+  <div class="alert alert-danger d-flex align-items-center mb-4 shadow-sm" role="alert">
+    <i class="fas fa-exclamation-triangle mr-2"></i>
+    <div>
+      <strong>Repair Cost Rejected</strong>{% if receiving.approval_by %} by {{ receiving.approval_by }}{% endif %}.
+      Please revise the estimated cost/details and click <strong>Resubmit for Cost Approval</strong>. Approval is completed by an authorised person on the separate <strong>Vehicle Maintenance Approval</strong> page.
+    </div>
+  </div>
+  {% elif receiving and receiving.approval_required and receiving.repair_approval == "Pending" %}
+  <div class="alert alert-warning d-flex align-items-center mb-4 shadow-sm" role="alert">
+    <i class="fas fa-hourglass-half mr-2"></i>
+    <div>
+      <strong>Awaiting Cost Approval.</strong>
+      This complaint has been queued on the separate <strong>Vehicle Maintenance Approval</strong> page. Only authorised approvers can approve or reject repair costs.
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ══ Auto-Linked Complaint Summary ══ -->
+  <div class="modern-card p-3 mb-4" style="border-left: 4px solid #2563eb;">
+    <div class="row text-left small">
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Complaint ID</div>
+        <div class="font-weight-bold text-primary">{{ record.vmr_complaint_id }}</div>
+      </div>
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Veh No</div>
+        <div class="font-weight-bold">{{ record.vmr_vehicle }}</div>
+      </div>
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Veh Type</div>
+        <div class="font-weight-bold">{{ record.vmr_vehicle_type|default:"—" }}</div>
+      </div>
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Category</div>
+        <div class="font-weight-bold">{{ record.vmr_complaint_category }}</div>
+      </div>
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Classification</div>
+        <div class="font-weight-bold">{{ record.vmr_complaint_classification }}</div>
+      </div>
+      <div class="col-md-2 col-6 mb-2">
+        <div class="text-muted">Driver</div>
+        <div class="font-weight-bold">{{ record.vmr_driver|default:"—" }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Form ══ -->
+  <form method="POST" id="receivingForm">
+    {% csrf_token %}
+    <div class="modern-card p-4">
+      <div class="row g-4">
+
+        <!-- COLUMN 1 -->
+        <div class="col-12 col-lg-6 mb-4 mb-lg-0">
+          <div class="form-section h-100 p-3" style="border-radius:12px; background:var(--bg-section, rgba(0,0,0,0.02)); border:1px solid var(--border-light, #e2e8f0);">
+            <div class="form-section-title mb-3">
+              <i class="fas fa-warehouse text-primary mr-2"></i> Stage 2: Workshop Handover &amp; Inspection
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Complaint ID</label>
+              <input type="text" class="form-control form-control-modern" value="{{ record.vmr_complaint_id }}" readonly style="background-color: var(--input-disabled-bg, #f1f5f9);">
+              <small class="text-muted">Auto-linked from Form 1.</small>
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Workshop Name <span class="text-danger">*</span></label>
+              {% render_field form.workshop_name class="form-control form-control-modern" %}
+              {% if form.workshop_name.errors %}<small class="text-danger">{{ form.workshop_name.errors|join:", " }}</small>{% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Vehicle Received Date &amp; Time <span class="text-danger">*</span></label>
+              {% render_field form.received_datetime class="form-control form-control-modern" %}
+              {% if form.received_datetime.errors %}<small class="text-danger">{{ form.received_datetime.errors|join:", " }}</small>{% endif %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Initial Inspection Remarks</label>
+              {% render_field form.initial_inspection_remarks class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Root Cause</label>
+              {% render_field form.root_cause class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Repair Required</label>
+              {% render_field form.repair_required class="form-control form-control-modern" %}
+            </div>
+
+            <div class="form-group-modern mb-0">
+              <label class="form-label-modern font-weight-bold">Spare Parts Required</label>
+              {% render_field form.spare_parts_required class="form-control form-control-modern" %}
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUMN 2 -->
+        <div class="col-12 col-lg-6">
+          <div class="form-section h-100 p-3" style="border-radius:12px; background:var(--bg-section, rgba(0,0,0,0.02)); border:1px solid var(--border-light, #e2e8f0);">
+            <div class="form-section-title mb-3">
+              <i class="fas fa-clipboard-check text-primary mr-2"></i> Stages 3–4: Cost Approval &amp; Repair Progress
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Estimated Repair Cost</label>
+              {% render_field form.estimated_repair_cost class="form-control form-control-modern" id="id_estimated_repair_cost" %}
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <div class="custom-control custom-checkbox p-2 pl-4 rounded" style="background: rgba(217, 119, 6, 0.08); border: 1px solid rgba(217, 119, 6, 0.25);">
+                {% render_field form.approval_required class="custom-control-input" id="id_approval_required" %}
+                <label class="custom-control-label font-weight-bold" for="id_approval_required">
+                  Cost Approval Required <small class="text-muted font-weight-normal">(enable wherever cost approval is needed before repairs)</small>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group-modern mb-3">
+              <label class="form-label-modern font-weight-bold">Estimated Completion Date</label>
+              {% render_field form.estimated_completion_date class="form-control form-control-modern" %}
+            </div>
+
+            <!-- Read-only Approval Status (approvals are performed only on the separate Approval page) -->
+            <div class="p-3 rounded mb-3" id="approvalStatusBox"
+                 data-approval-status="{{ receiving.repair_approval|default:'Pending' }}"
+                 style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-light, #e2e8f0);">
+              <div class="d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
+                <div>
+                  <div class="small text-muted font-weight-bold">REPAIR APPROVAL (AUTHORISED APPROVER ONLY)</div>
+                  <div class="mt-1">
+                    {% if receiving and receiving.repair_approval == "Approved" %}
+                      <span class="badge badge-success px-3 py-1">Approved</span>
+                    {% elif receiving and receiving.repair_approval == "Rejected" %}
+                      <span class="badge badge-danger px-3 py-1">Rejected</span>
+                    {% elif receiving and receiving.approval_required %}
+                      <span class="badge badge-warning px-3 py-1">Pending Approval</span>
+                    {% else %}
+                      <span class="badge badge-secondary px-3 py-1">Not Submitted</span>
+                    {% endif %}
+                    {% if receiving and receiving.approval_by %}
+                      <span class="small text-muted ml-2">by <strong>{{ receiving.approval_by }}</strong></span>
+                    {% endif %}
+                  </div>
+                </div>
+                {% if can_access_vm_approval %}
+                  <a href="{% url 'vehicle_maintenance_approval_list' %}"
+                     class="btn-modern btn-submit py-1 px-3"
+                     style="background: #d97706; font-size: 0.84rem; text-decoration: none; white-space: nowrap;">
+                    <i class="fas fa-user-check mr-1"></i> Go to Approval Page <i class="fas fa-arrow-right ml-1"></i>
+                  </a>
+                {% else %}
+                  <small class="text-muted"><i class="fas fa-lock mr-1"></i>Handled on Approval page</small>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="form-group-modern mb-0">
+              <label class="form-label-modern font-weight-bold">Repair Status</label>
+              {% render_field form.repair_status class="form-control form-control-modern" id="id_repair_status" %}
+              <small class="text-muted">Updating to <strong>In Progress</strong> or <strong>Completed</strong> advances the flow automatically.</small>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ══ SMART WORKFLOW ACTION BUTTONS ══ -->
+      <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap" style="gap: 12px;">
+        <a href="{% url 'vehicle_maintenance_edit' record.id %}" class="btn-modern btn-cancel py-2 px-4" style="text-decoration: none;">
+          <i class="fas fa-arrow-left mr-1"></i> PREVIOUS: FORM 1
+        </a>
+        <div class="d-flex flex-wrap justify-content-end" style="gap: 10px;">
+          <button type="submit" name="save_action" value="save" class="btn-modern btn-submit py-2 px-3">
+            <i class="fas fa-save mr-1"></i> SAVE
+          </button>
+
+          {% if flow_step_num <= 2 %}
+            <button type="submit" name="save_action" value="send_for_approval" class="btn-modern btn-submit py-2 px-3" style="background: #d97706;">
+              <i class="fas fa-hourglass-half mr-1"></i> SEND FOR COST APPROVAL
+            </button>
+            <button type="submit" name="save_action" value="start_repair" class="btn-modern btn-submit py-2 px-3" style="background: #2563eb;">
+              <i class="fas fa-tools mr-1"></i> START REPAIR
+            </button>
+          {% elif flow_step_num == 3 %}
+            {% if receiving and receiving.repair_approval == "Rejected" %}
+              <button type="submit" name="save_action" value="send_for_approval" class="btn-modern btn-submit py-2 px-3" style="background: #d97706;">
+                <i class="fas fa-redo mr-1"></i> RESUBMIT FOR COST APPROVAL
+              </button>
+            {% endif %}
+          {% elif flow_step_num == 4 %}
+            <button type="submit" name="save_action" value="complete_repair" class="btn-modern btn-submit py-2 px-3" style="background: #7c3aed;">
+              <i class="fas fa-wrench mr-1"></i> MARK REPAIR COMPLETED <i class="fas fa-arrow-right ml-1"></i>
+            </button>
+          {% endif %}
+
+          {% if receiving %}
+            <a href="{% url 'vehicle_maintenance_completion' record.id %}" class="btn-modern btn-cancel py-2 px-3" style="text-decoration: none;">
+              FORM 3 <i class="fas fa-arrow-right ml-1"></i>
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <!-- ══ Status Transition Timeline ══ -->
+  {% include "asset_mgt_app/_vm_status_timeline.html" %}
+</div>
+
+<script>
+  $(document).ready(function () {
+    const costInput = $('#id_estimated_repair_cost');
+    const approvalChk = $('#id_approval_required');
+    const approvalStatus = $('#approvalStatusBox').data('approval-status') || 'Pending';
+    let userTouchedApproval = false;
+
+    approvalChk.on('change', function () {
+      userTouchedApproval = true;
+    });
+
+    // Auto-enable "Cost Approval Required" when an estimated cost > 0 is entered on a pending record
+    costInput.on('input', function () {
+      const val = parseFloat($(this).val());
+      if (!userTouchedApproval && !isNaN(val) && val > 0 && approvalStatus === 'Pending') {
+        approvalChk.prop('checked', true);
+      }
+    });
+  });
+</script>
+
+{% endblock content %}

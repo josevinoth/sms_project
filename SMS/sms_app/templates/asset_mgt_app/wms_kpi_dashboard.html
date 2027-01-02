@@ -1573,6 +1573,11 @@
             <button type="button" class="btn-wms-secondary" id="btn-open-calendar">
                 <i class="fas fa-calendar-check"></i> Calendar
             </button>
+
+            <!-- Subtle Live Loading Indicator -->
+            <span id="wms-loading-spinner" style="display:none; color:#38bdf8; font-size:0.75rem; margin-left:4px;" title="Fetching live data...">
+                <i class="fas fa-spinner fa-spin"></i>
+            </span>
         </div>
     </div>
 
@@ -1956,6 +1961,7 @@
 $(document).ready(function() {
     let throughputChart = null;
     let currentDate = new Date();
+    let wmsActiveRequests = 0;
     let monthlyCalendarMap = {};
 
     const initialDateStr = "{{ to_date_default }}";
@@ -2379,6 +2385,9 @@ $(document).ready(function() {
         const calYear = currentDate.getFullYear();
         const calMonth = currentDate.getMonth() + 1;
 
+        wmsActiveRequests++;
+        $('#wms-loading-spinner').show();
+
         $.ajax({
             url: "{% url 'get_wms_kpi_dashboard_data' %}",
             type: "GET",
@@ -2459,6 +2468,12 @@ $(document).ready(function() {
             },
             error: function(err) {
                 console.error("Failed to load WMS dashboard data", err);
+            },
+            complete: function() {
+                wmsActiveRequests = Math.max(0, wmsActiveRequests - 1);
+                if (wmsActiveRequests === 0) {
+                    $('#wms-loading-spinner').hide();
+                }
             }
         });
     }

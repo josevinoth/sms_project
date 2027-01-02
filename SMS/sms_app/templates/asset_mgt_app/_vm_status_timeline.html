@@ -1,0 +1,56 @@
+{% if status_logs %}
+<div class="table-container-modern mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap: 8px;">
+    <div class="form-section-title mb-0">
+      <i class="fas fa-history text-primary"></i> Maintenance Flow Timeline
+    </div>
+    <span class="badge badge-primary px-3 py-1" style="font-size: 0.85rem; border-radius: 999px;">
+      {{ status_logs|length }} Update{{ status_logs|length|pluralize }}
+    </span>
+  </div>
+  <div class="table-responsive">
+    <table class="table modern-table w-100 mb-0">
+      <thead>
+        <tr style="white-space: nowrap;">
+          <th class="text-center" style="width: 185px;">Date &amp; Time</th>
+          <th class="text-center" style="width: 260px;">Status</th>
+          <th class="text-left">Details</th>
+          <th class="text-center" style="width: 200px;">Updated By</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in status_logs %}
+        <tr>
+          <td class="text-center" style="white-space: nowrap; font-size: 0.92rem;">
+            <i class="far fa-clock text-muted mr-1"></i>{{ log.changed_at|date:"d-m-Y H:i" }}
+          </td>
+          <td class="text-center" style="white-space: nowrap;">
+            {% if log.status == "Closed – Vehicle Available" %}
+              <span class="badge px-3 py-1 text-white" style="background-color: #16a34a; font-size: 0.85rem;">{{ log.status }}</span>
+            {% elif log.status == "Awaiting Operations Clearance" %}
+              <span class="badge px-3 py-1 text-white" style="background-color: #ea580c; font-size: 0.85rem;">{{ log.status }}</span>
+            {% elif log.status == "Repair Completed" %}
+              <span class="badge px-3 py-1 text-white" style="background-color: #7c3aed; font-size: 0.85rem;">{{ log.status }}</span>
+            {% elif log.status == "Repair In Progress" %}
+              <span class="badge px-3 py-1 text-white" style="background-color: #2563eb; font-size: 0.85rem;">{{ log.status }}</span>
+            {% elif log.status == "Repair Approval Pending" %}
+              <span class="badge px-3 py-1 text-white" style="background-color: #d97706; font-size: 0.85rem;">{{ log.status }}</span>
+            {% elif log.status == "Vehicle Under Inspection" %}
+              <span class="badge px-3 py-1 text-white" style="background-color: #0284c7; font-size: 0.85rem;">{{ log.status }}</span>
+            {% else %}
+              <span class="badge px-3 py-1 text-white" style="background-color: #64748b; font-size: 0.85rem;">{{ log.status }}</span>
+            {% endif %}
+          </td>
+          <td class="text-left" style="font-size: 0.94rem;">
+            {{ log.note|default:"—" }}
+          </td>
+          <td class="text-center" style="white-space: nowrap; font-size: 0.92rem;">
+            <i class="far fa-user text-muted mr-1"></i>{{ log.changed_by|default:"—" }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}

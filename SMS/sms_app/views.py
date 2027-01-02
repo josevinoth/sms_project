@@ -193,6 +193,20 @@ from .sub_views.driver_log_sheet_view import (
 )
 from .sub_views.dmr_report_view import get_dmr_email_details
 from .sub_views.maintenance_view import maintenance_add,maintenance_delete,maintenance_edit,maintenance_list,fetch_vehicle_details,fetch_filtered_vehicles,maintenance_pdf,manager_approval_list,manager_approve,finance_approval_list,finance_approve
+from .sub_views.vehicle_maintenance_view import (
+    vehicle_maintenance_list,
+    vehicle_maintenance_add,
+    vehicle_maintenance_edit,
+    vehicle_maintenance_receiving,
+    vehicle_maintenance_completion,
+    vehicle_maintenance_delete,
+    vehicle_maintenance_photo_delete,
+    vehicle_maintenance_approval_list,
+    vehicle_maintenance_approve,
+    vehicle_maintenance_reject,
+    fetch_vm_vehicle_info,
+    fetch_vm_driver_info,
+)
 from .sub_views.stock_maintenance_view import stock_maintenance_list, stock_maintenance_add, stock_maintenance_add_for_vendor, stock_maintenance_edit, stock_maintenance_delete, get_part_details
 from .sub_views.trans_invoice_view import (trans_invoice_add,trans_invoice_list,trans_invoice_list_ajax,trans_invoice_delete,fetch_customer_details,trans_invoice_list_woh,trans_invoice_remove_woh,trans_invoice_add_woh,trans_invoice_excel,trans_invoice_edit,trans_invoice_tally_excel,trans_invoice_cnote_pdf,trans_invoice_ann1_pdf,trans_invoice_upload_pdf,trans_invoice_combined_pdf)
 from .sub_views.sales_return_invoice_view import (sales_return_invoice_add,sales_return_invoice_edit,sales_return_invoice_list,sales_return_invoice_delete,fetch_customer_invoices,fetch_invoice_trip_charges,)
@@ -228,6 +242,8 @@ from .sub_views.pk_manpower_view import add_manpower_consumption, get_manpower_c
 from .sub_views.cs_kpi_dashboard_view import cs_kpi_dashboard, get_cs_kpi_dashboard_data
 from .sub_views.ops_dashboard_view import ops_dashboard, get_ops_dashboard_data
 from .sub_views.wms_kpi_dashboard_view import wms_kpi_dashboard, get_wms_kpi_dashboard_data
+from .sub_views.warehouse_inbound_dashboard_view import warehouse_inbound_dashboard, get_warehouse_inbound_dashboard_data
+from .sub_views.warehouse_outbound_dashboard_view import warehouse_outbound_dashboard, get_warehouse_outbound_dashboard_data
 warehouse_dashboard = wms_kpi_dashboard
 from .sub_views.pk_consumption_report_view import export_consumption_excel, export_consumption_pdf
 from .sub_views.transport_reports_view import vendor_rate_report, customer_rate_report, vendor_rate_report_ajax, customer_rate_report_ajax

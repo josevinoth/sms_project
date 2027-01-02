@@ -104,7 +104,7 @@
     .filter-company-pill { width: 140px; }
     .filter-branch-pill { width: 110px; }
     .filter-emp-pill { width: 135px; }
-    .filter-date-range { width: 215px; }
+    .filter-date-range { width: auto; min-width: 215px; }
 
     .filter-pill label {
         font-size: 0.56rem;
@@ -516,18 +516,25 @@
     }
 
     .stage-inline-search {
-        background: rgba(14, 28, 75, 0.7);
+        background: rgba(14, 28, 75, 0.7) !important;
         border: 1px solid rgba(54, 209, 255, 0.25);
         border-radius: 4px;
-        color: #fff;
-        font-size: 0.58rem;
+        color: #fff !important;
+        font-size: 0.58rem !important;
+        font-weight: 500 !important;
         padding: 2px 6px;
         width: 105px;
         outline: none;
     }
 
+    .stage-inline-search::placeholder {
+        color: #94a3b8;
+        font-weight: 400;
+    }
+
     .stage-inline-search:focus {
         border-color: #38bdf8;
+        box-shadow: 0 0 6px rgba(56, 189, 248, 0.3);
     }
 
     .stage-inline-list {
@@ -1052,14 +1059,20 @@
 
     .won-search-box input {
         width: 100%;
-        background: rgba(14, 28, 75, 0.7);
+        background: rgba(14, 28, 75, 0.7) !important;
         border: 1px solid rgba(54, 209, 255, 0.3);
         border-radius: 4px;
         padding: 4px 8px 4px 26px;
-        color: #ffffff;
-        font-size: 0.68rem;
+        color: #ffffff !important;
+        font-size: 0.68rem !important;
+        font-weight: 500 !important;
         outline: none;
         transition: border-color 0.15s;
+    }
+
+    .won-search-box input::placeholder {
+        color: #94a3b8;
+        font-weight: 400;
     }
 
     .won-search-box input:focus {
@@ -1481,6 +1494,14 @@
         border-color: #0284c7;
         color: #ffffff;
     }
+    [data-theme="light"] .stage-inline-search {
+        background: #faf7f0 !important;
+        border-color: #d6ccba;
+        color: #1c1917 !important;
+    }
+    [data-theme="light"] .stage-inline-search::placeholder {
+        color: #78716c;
+    }
 
     /* Center & Right Split Panels, Gauges, Won Card */
     [data-theme="light"] .center-top-split,
@@ -1612,9 +1633,12 @@
     [data-theme="light"] .won-modal-subtitle,
     [data-theme="light"] .won-modal-info { color: #57534e; }
     [data-theme="light"] .won-search-box input {
-        background: #faf7f0;
+        background: #faf7f0 !important;
         border-color: #d6ccba;
-        color: #1c1917;
+        color: #1c1917 !important;
+    }
+    [data-theme="light"] .won-search-box input::placeholder {
+        color: #78716c;
     }
     [data-theme="light"] .won-modal-table th {
         background: #f4efe4;
@@ -1746,6 +1770,11 @@
                     <i class="fas fa-undo"></i>
                 </button>
             </div>
+
+            <!-- Subtle Live Loading Indicator -->
+            <span id="sms-loading-spinner" style="display:none; color:#38bdf8; font-size:0.75rem; margin-left:6px; line-height:1; flex-shrink:0;" title="Fetching live data...">
+                <i class="fas fa-spinner fa-spin"></i>
+            </span>
         </div>
 
         <div class="filter-group-right">
@@ -2171,6 +2200,8 @@ $(document).ready(function() {
     let selectedStageCompany = 'ALL';
     let inlineStageData = null;
     let inlineSelectedCompany = 'ALL';
+    let smsActiveRequests = 0;
+    let activeDashboardXhr = null;
 
     // Active Sales Representatives passed from backend (strictly active with recorded activity)
     const activeEmployees = [
@@ -2283,7 +2314,14 @@ $(document).ready(function() {
         const fromDate = $('#filter-from-date').val() || '';
         const toDate = $('#filter-to-date').val() || '';
 
-        $.ajax({
+        if (activeDashboardXhr && activeDashboardXhr.readyState !== 4) {
+            activeDashboardXhr.abort();
+        }
+
+        smsActiveRequests++;
+        $('#sms-loading-spinner').show();
+
+        activeDashboardXhr = $.ajax({
             url: "{% url 'get_sales_metrics_dashboard_data' %}",
             method: "GET",
             data: {
@@ -2308,8 +2346,16 @@ $(document).ready(function() {
                 }
                 renderMatrixTable(resp.rows, resp.totals);
             },
-            error: function(err) {
-                console.error("Dashboard fetch error:", err);
+            error: function(err, textStatus) {
+                if (textStatus !== 'abort') {
+                    console.error("Dashboard fetch error:", err);
+                }
+            },
+            complete: function() {
+                smsActiveRequests = Math.max(0, smsActiveRequests - 1);
+                if (smsActiveRequests === 0) {
+                    $('#sms-loading-spinner').hide();
+                }
             }
         });
     }
